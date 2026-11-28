@@ -1,0 +1,555 @@
+'use client';
+import { useEffect, useState, useRef } from 'react';
+import { useParams } from 'next/navigation';
+import { api, downloadDoc } from '@/lib/api';
+import { Protected } from '@/components/Chrome';
+import DashboardShell from '@/components/DashboardShell';
+import WorkbenchDrawer from '@/components/Workbench';
+import AuditBrief from '@/components/AuditBrief';
+import DecisionGame from '@/components/DecisionGame';
+import { initialGameState } from '@/lib/gameEngine';
+import { openSolutionsPdf } from '@/lib/solutionsPdf';
+
+function Table({ data }) {
+  if (!data?.headers) return null;
+  return (
+    <div className="scroll" style={{ margin: '10px 0' }}>
+      <table>
+        <thead><tr>{data.headers.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+        <tbody>{data.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+// Fig. 1 style buyer activity timeline (Month 1..T)
+function Timeline({ data }) {
+  if (!data?.buyers?.length) return null;
+  const T = data.totalMonths || 12;
+  return (
+    <div className="scroll" style={{ margin: '10px 0' }}>
+      <table style={{ minWidth: 560, textAlign: 'center' }}>
+        <thead>
+          <tr><th style={{ textAlign: 'left' }}>Buyer</th>{[...Array(T)].map((_, i) => <th key={i} style={{ textAlign: 'center', padding: '9px 4px' }}>M{i + 1}</th>)}</tr>
+        </thead>
+        <tbody>
+          {data.buyers.map((b) => {
+            const active = new Set(b.activeMonths || []);
+            return (
+              <tr key={b.id}>
+                <td style={{ textAlign: 'left' }}><b>{b.name}</b><br /><small className="muted">n={b.purchases}, t=M{b.lastPurchaseMonth}</small></td>
+                {[...Array(T)].map((_, i) => <td key={i} style={{ padding: '9px 4px' }}>{active.has(i + 1) ? '●' : '·'}</td>)}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function QuestionCard({ q, qi, answers, verified, workings, submitted, unlocked, onAnswer, onVerify, onOpenWorkbench }) {
+  return (
+    <div className="card" key={q.id}>
+      <h3>{q.questionNumber ? `Question ${q.questionNumber}: ` : qi !== undefined ? `${qi + 1}. ` : ''}{q.title}</h3>
+      {q.scenario && <p style={{ whiteSpace: 'pre-line' }}>{q.scenario}</p>}
+      {q.figureTitle && <small className="muted"><b>{q.figureTitle}</b></small>}
+      <Table data={q.tableData} />
+      <Timeline data={q.timelineData} />
+      {(q.subQuestions || []).map((s) => (
+        <div className="sub" key={s.id}>
+          <b>({s.label}) {s.prompt}</b> <span className="muted">[{s.points || 0} marks]</span>
+          {s.type === 'CALCULATION' ? (s.targets || []).map((t) => {
+            const k = `${q.id}::${s.id}::${t.id}`;
+            const v = verified[k];
+            const hasWorking = Array.isArray(workings?.[k]) && workings[k].some((pg) => {
+              if (Array.isArray(pg)) return pg.length > 0;
+              if (pg && typeof pg === 'object') return (Array.isArray(pg.strokes) && pg.strokes.length > 0) || Boolean(pg.text?.trim());
+              return false;
+            });
+            return (
+              <div key={t.id} className={`sub ${v ? (v.isCorrect ? 'correct' : 'wrong') : ''}`}>
+                <label style={{ marginTop: 0 }}>{t.label} {t.unit && <span className="muted">({t.unit})</span>}</label>
+                <div className="row">
+                  <input
+                    className="grow"
+                    inputMode="decimal"
+                    disabled={submitted}
+                    value={answers[k] ?? ''}
+                    onChange={(e) => onAnswer(k, e.target.value)}
+                    placeholder="Enter final answer…"
+                  />
+                  <button className="btn" disabled={submitted || !answers[k]} onClick={() => onVerify(q, s, t)}>Verify</button>
+                </div>
+                <div className="row" style={{ marginTop: 8, justifyContent: 'space-between' }}>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn light"
+                      style={{ fontSize: 12, padding: '6px 11px' }}
+                      onClick={() => onOpenWorkbench({
+                        key: k,
+                        questionNumber: q.questionNumber || (qi !== undefined ? qi + 1 : ''),
+                        questionTitle: q.title || '',
+                        questionPrompt: s.prompt || '',
+                        questionScenario: q.scenario || '',
+                        figureTitle: q.figureTitle || '',
+                        tableData: q.tableData || null,
+                        timelineData: q.timelineData || null,
+                        label: t.label || s.prompt,
+                        unit: t.unit || ''
+                      })}
+                    >
+                      ✎ {submitted ? 'View Working Sheet' : 'Mathematical Working Sheet'}
+                    </button>
+                    {hasWorking && <span className="tag" style={{ fontSize: 11 }}>Working saved</span>}
+                  </div>
+                  {v && <span className={v.isCorrect ? 'ok' : 'err'}>{v.isCorrect ? '✓ Correct' : '✗ Not correct — try again'}</span>}
+                </div>
+                {unlocked && t.expectedValue !== undefined && (
+                  <p className="muted" style={{ marginTop: 6 }}>
+                    Official answer: <b>{t.expectedValue}{t.unit === '%' ? '%' : t.unit ? ` ${t.unit}` : ''}</b>
+                  </p>
+                )}
+              </div>
+            );
+          }) : (
+            <textarea
+              rows={5}
+              disabled={submitted}
+              value={answers[`essay::${q.id}::${s.id}`] ?? ''}
+              onChange={(e) => onAnswer(`essay::${q.id}::${s.id}`, e.target.value)}
+              placeholder="Write your response…"
+            />
+          )}
+          {unlocked && s.officialWorking && <p className="muted" style={{ marginTop: 8 }}><b>Working:</b> {s.officialWorking}</p>}
+          {unlocked && s.rubricGuide && <p className="muted" style={{ marginTop: 8 }}><b>Guide:</b> {s.rubricGuide}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Play() {
+  const { id } = useParams();
+  const [activeTab, setActiveTab] = useState('cases');
+  const [modKey, setModKey] = useState(null);
+  const [sim, setSim] = useState(null);
+  const [run, setRun] = useState(null);
+  const [unlocked, setUnlocked] = useState(false);
+  const [err, setErr] = useState('');
+  const [answers, setAnswers] = useState({});
+  const [verified, setVerified] = useState({});
+  const [gameState, setGameState] = useState(null);
+  const [memo, setMemo] = useState('');
+  const [workings, setWorkings] = useState({});
+  const [activeWb, setActiveWb] = useState(null);
+  const [showSubmit, setShowSubmit] = useState(false);
+  const [sid, setSid] = useState({ studentName: '', studentId: '' });
+  const [submitErr, setSubmitErr] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState('');
+  const saveTimer = useRef(null);
+
+  const load = () =>
+    api(`/simulations/${id}`).then((d) => {
+      setSim(d.simulation); setRun(d.run); setUnlocked(d.solutionsUnlocked);
+      setAnswers(d.run?.answers || {}); setVerified(d.run?.verified || {});
+      const st = d.run?.state || {};
+      setGameState(st.game || initialGameState());
+      setMemo(st.memo || '');
+      setWorkings(st.workings || {});
+    }).catch((e) => setErr(e.message));
+
+  useEffect(() => { load(); }, [id]);
+
+  const submitted = run && run.status !== 'DRAFT';
+  const keyOf = (q, s, t) => `${q}::${s}::${t}`;
+
+  const persistProgress = async (nextAnswers, nextState) => {
+    if (submitted) return;
+    try {
+      await api(`/simulations/${id}/progress`, {
+        method: 'PUT',
+        body: { answers: nextAnswers, state: nextState }
+      });
+    } catch {}
+  };
+
+  const setAnswer = (k, v) => {
+    setAnswers((p) => ({ ...p, [k]: v }));
+    setVerified((p) => { const n = { ...p }; delete n[k]; return n; });
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => persistProgress({ [k]: v }, { game: gameState, memo, workings }), 800);
+  };
+
+  const handleWorkingChange = (k, nextPages) => {
+    setWorkings((prev) => {
+      const nextWorkings = { ...prev, [k]: nextPages };
+      clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => persistProgress(answers, { game: gameState, memo, workings: nextWorkings }), 800);
+      return nextWorkings;
+    });
+  };
+
+  const handleGameChange = (nextGame) => {
+    setGameState(nextGame);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => persistProgress(answers, { game: nextGame, memo, workings }), 600);
+  };
+
+  const handleMemoChange = (nextMemo) => {
+    setMemo(nextMemo);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => persistProgress(answers, { game: gameState, memo: nextMemo, workings }), 800);
+  };
+
+  const handleSaveNow = async () => {
+    setSaving(true); setSaveMsg('');
+    await persistProgress(answers, { game: gameState, memo, workings });
+    setSaving(false); setSaveMsg('Saved ✓');
+    setTimeout(() => setSaveMsg(''), 2000);
+  };
+
+  const verify = async (q, s, t) => {
+    const k = keyOf(q.id, s.id, t.id);
+    const d = await api(`/simulations/${id}/verify`, { method: 'POST', body: { questionId: q.id, subId: s.id, targetId: t.id, value: answers[k] } });
+    setVerified((p) => ({ ...p, [k]: { isCorrect: d.isCorrect } }));
+  };
+
+  const submit = async () => {
+    setSubmitErr('');
+    try {
+      await persistProgress(answers, { game: gameState, memo, workings });
+      await api(`/simulations/${id}/submit`, { method: 'POST', body: sid });
+      setShowSubmit(false); load();
+    } catch (e) { setSubmitErr(e.message); }
+  };
+
+  if (err) return <div className="card"><p className="err">{err}</p></div>;
+  if (!sim) return <p className="muted">Loading…</p>;
+
+  const c = sim.content || {};
+  const modules = c.modules || [];
+  const hasAuditLab = Boolean(c.auditLab?.questions?.length);
+  const hasFullSuite = modules.length > 0 || hasAuditLab;
+  const activeMod = modules.find((m) => m.key === modKey) || modules[0];
+  const shownQuestions = modules.length ? (c.questions || []).filter((q) => q.topicKey === activeMod?.key) : (c.questions || []);
+
+  // Compute overall accuracy across cases + audit lab
+  const allCalcTargets = [...(c.questions || []), ...(c.auditLab?.questions || [])].flatMap((q) =>
+    (q.subQuestions || []).filter((s) => s.type === 'CALCULATION').flatMap((s) => (s.targets || []).map((t) => `${q.id}::${s.id}::${t.id}`))
+  );
+  const auditTargets = (c.auditLab?.questions || []).flatMap((q) =>
+    (q.subQuestions || []).filter((s) => s.type === 'CALCULATION').flatMap((s) => (s.targets || []).map((t) => `${q.id}::${s.id}::${t.id}`))
+  );
+  const totalCorrect = allCalcTargets.filter((k) => verified[k]?.isCorrect).length;
+  const auditCorrect = auditTargets.filter((k) => verified[k]?.isCorrect).length;
+
+  const rounds = gameState?.roundsHistory || [];
+  const latestRound = rounds[rounds.length - 1] || {};
+  const cumulativeProfit = rounds.reduce((acc, r) => acc + (Number(r.netProfit) || 0), 0);
+  const wordCount = memo.trim() ? memo.trim().split(/\s+/).length : 0;
+  const accuracyPct = allCalcTargets.length ? Math.round((totalCorrect / allCalcTargets.length) * 100) : 0;
+  const workingsCount = Object.values(workings || {}).filter(
+    (pgs) => Array.isArray(pgs) && pgs.some((pg) => (Array.isArray(pg) ? pg.length > 0 : (pg?.strokes?.length > 0 || Boolean(pg?.text?.trim()))))
+  ).length;
+
+  const sideNavItems = [
+    { href: '/simulations', label: 'Back to Simulations', icon: 'M19 12H5M12 19l-7-7 7-7' },
+    { label: 'Cases & Questions', active: activeTab === 'cases', onClick: () => setActiveTab('cases'), icon: 'M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z' },
+    ...(hasAuditLab
+      ? [{ label: 'Audit Lab', active: activeTab === 'audit', onClick: () => setActiveTab('audit'), icon: 'M9 17v-6m4 6V7m4 10v-4' }]
+      : []),
+    { label: 'Decision Game', active: activeTab === 'game', onClick: () => setActiveTab('game'), icon: 'M12 2l3 7h7l-5.5 4.5L18.5 21 12 17l-6.5 4 2-7.5L2 9h7l3-7z' },
+    { label: 'Executive Memo & Submit', active: activeTab === 'memo', onClick: () => setActiveTab('memo'), icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }
+  ];
+
+  return (
+    <DashboardShell
+      title={sim.title}
+      subtitle={`${sim.subject.name}${submitted ? ` · ${run.status === 'GRADED' ? `Graded ${run.score}/100` : 'Submitted'}` : ''}${run?.studentId ? ` · ID: ${run.studentId}` : ''}`}
+      sideNavItems={sideNavItems}
+      headerActions={
+        <>
+          <button
+            type="button"
+            className="btn light"
+            disabled={!unlocked}
+            title={unlocked ? 'Download Solutions & Report PDF' : 'Solutions PDF unlocks after you submit'}
+            onClick={() => unlocked && openSolutionsPdf({ sim, run, answers, verified, gameState, memo })}
+          >
+            {unlocked ? '📄 Solutions PDF' : '🔒 Solutions PDF'}
+          </button>
+          {!submitted && (
+            <>
+              <button type="button" className="btn light" disabled={saving} onClick={handleSaveNow}>
+                {saving ? 'Saving…' : saveMsg || 'Save Progress'}
+              </button>
+              <button type="button" className="btn" onClick={() => setShowSubmit(true)}>
+                Submit Simulation
+              </button>
+            </>
+          )}
+        </>
+      }
+      kpis={[
+        {
+          label: 'Verified Answers',
+          sub: 'Cases + Audit Lab',
+          value: `${totalCorrect}/${allCalcTargets.length}`,
+          badge: `${accuracyPct}%`,
+          foot: `${allCalcTargets.length - totalCorrect} remaining`,
+          color: '#2563eb',
+          bg: '#eff6ff',
+          icon: '✓'
+        },
+        {
+          label: 'Audit Lab',
+          sub: '19-metric benchmark',
+          value: `${auditCorrect}/${auditTargets.length}`,
+          badge: hasAuditLab ? 'Active' : 'N/A',
+          foot: 'Independent working',
+          color: '#06b6d4',
+          bg: '#ecfeff',
+          icon: '📊'
+        },
+        {
+          label: 'Decision Net Profit',
+          sub: `Round ${gameState?.currentRound || 1}`,
+          value: `GH₵${cumulativeProfit.toLocaleString()}`,
+          badge: `${latestRound.marketShare ?? '—'}% MS`,
+          badgeTone: 'muted',
+          foot: `${wordCount} memo words`,
+          color: '#94a3b8',
+          bg: '#f1f5f9',
+          icon: '💼'
+        }
+      ]}
+      ring={{
+        label: 'Accuracy',
+        percent: accuracyPct,
+        displayValue: `${accuracyPct}%`,
+        sub: `${totalCorrect}/${allCalcTargets.length}`,
+        color: '#10b981'
+      }}
+      rightStats={[
+        { value: totalCorrect, label: 'Verified', tone: 'blue' },
+        { value: Math.max(0, allCalcTargets.length - totalCorrect), label: 'Pending', tone: 'amber' },
+        { value: workingsCount, label: 'Working Sheets', tone: 'gray' }
+      ]}
+    >
+      {/* Intro & Attached Documents */}
+      {(sim.description || c.intro || sim.documents.length > 0 || run?.feedback) && (
+        <div className="card" style={{ marginBottom: 0 }}>
+          {sim.description && <p className="muted" style={{ marginTop: 0 }}>{sim.description}</p>}
+          {c.intro && <p style={{ marginBottom: sim.documents.length ? 10 : 0 }}>{c.intro}</p>}
+          {sim.documents.length > 0 && (
+            <div className="row">{sim.documents.map((d) => <button key={d.id} className="btn light" onClick={() => downloadDoc(d)}>📄 {d.filename}</button>)}</div>
+          )}
+          {run?.feedback && <p style={{ marginBottom: 0 }}><b>Feedback:</b> {run.feedback}</p>}
+        </div>
+      )}
+
+      {/* Primary Lab Tabs */}
+      {hasFullSuite && (
+        <div className="row" style={{ marginBottom: 14, overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 4 }}>
+          <button className={`btn ${activeTab === 'cases' ? '' : 'light'}`} onClick={() => setActiveTab('cases')}>
+            1. Cases &amp; Questions ({(c.questions || []).length})
+          </button>
+          {hasAuditLab && (
+            <button className={`btn ${activeTab === 'audit' ? '' : 'light'}`} onClick={() => setActiveTab('audit')}>
+              2. Audit Lab ({auditCorrect}/{auditTargets.length})
+            </button>
+          )}
+          <button className={`btn ${activeTab === 'game' ? '' : 'light'}`} onClick={() => setActiveTab('game')}>
+            3. Decision Game (R{gameState?.currentRound || 1})
+          </button>
+          <button className={`btn ${activeTab === 'memo' ? '' : 'light'}`} onClick={() => setActiveTab('memo')}>
+            4. Memo &amp; Submit
+          </button>
+        </div>
+      )}
+
+      {/* TAB 1: CASES & CURRICULUM MODULES */}
+      {activeTab === 'cases' && (
+        <>
+          {modules.length > 0 && (
+            <div className="card">
+              <h3>Table of contents</h3>
+              {(c.categories || [{ id: 'all', number: '', title: 'Modules', modules: modules.map((m) => m.key) }]).map((cat) => (
+                <div key={cat.id} style={{ marginBottom: 10 }}>
+                  <small className="muted"><b>{cat.number && `Category ${cat.number} · `}{cat.title}</b></small>
+                  <div className="row" style={{ marginTop: 6 }}>
+                    {modules.filter((m) => cat.modules.includes(m.key)).map((m) => (
+                      <button key={m.key} className={`btn ${activeMod?.key === m.key ? '' : 'light'}`} onClick={() => setModKey(m.key)}>
+                        {m.number}. {m.shortTitle}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeMod && modules.length > 0 && (
+            <div className="card">
+              <span className="tag gold">Module {activeMod.number}</span><span className="tag">{activeMod.badge}</span>
+              <h3 style={{ marginTop: 8 }}>{activeMod.title}</h3>
+              <p>{activeMod.summary}</p>
+              {(activeMod.formulas || []).map((f, i) => (
+                <div className="sub" key={i}>
+                  <b>{f.name}</b>
+                  <div style={{ background: 'var(--forest)', color: 'var(--gold2)', padding: '8px 12px', borderRadius: 10, fontFamily: 'monospace', margin: '8px 0', overflowX: 'auto' }}>{f.expression}</div>
+                  <small className="muted">{f.legend}</small>
+                </div>
+              ))}
+              {activeMod.methodologicalNote && <p className="muted" style={{ marginTop: 10 }}><i>{activeMod.methodologicalNote}</i></p>}
+            </div>
+          )}
+          {modules.length > 0 && shownQuestions.length === 0 && <p className="muted">No questions in this module yet.</p>}
+
+          {shownQuestions.map((q, qi) => (
+            <QuestionCard
+              key={q.id}
+              q={q}
+              qi={qi}
+              answers={answers}
+              verified={verified}
+              workings={workings}
+              submitted={submitted}
+              unlocked={unlocked}
+              onAnswer={setAnswer}
+              onVerify={verify}
+              onOpenWorkbench={setActiveWb}
+            />
+          ))}
+        </>
+      )}
+
+      {/* TAB 2: 19-METRIC MARKETING AUDIT LAB */}
+      {activeTab === 'audit' && hasAuditLab && (
+        <>
+          <AuditBrief brief={c.auditLab.brief} />
+          {(c.auditLab.questions || []).map((q, qi) => (
+            <QuestionCard
+              key={q.id}
+              q={q}
+              qi={qi}
+              answers={answers}
+              verified={verified}
+              workings={workings}
+              submitted={submitted}
+              unlocked={unlocked}
+              onAnswer={setAnswer}
+              onVerify={verify}
+              onOpenWorkbench={setActiveWb}
+            />
+          ))}
+        </>
+      )}
+
+      {/* TAB 3: MULTI-ROUND DECISION GAME */}
+      {activeTab === 'game' && (
+        <DecisionGame value={gameState} onChange={handleGameChange} readOnly={submitted} />
+      )}
+
+      {/* TAB 4: EXECUTIVE MEMO & SUBMISSION */}
+      {activeTab === 'memo' && (
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <div>
+              <h3>Executive Strategy Memo to the Board</h3>
+              <p className="muted">Synthesize your calculation findings and managerial decision choices into a structured board recommendation.</p>
+            </div>
+            <span className="tag gold">Final Report</span>
+          </div>
+
+          <div className="grid" style={{ margin: '14px 0', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+            <div className="sub" style={{ marginTop: 0 }}>
+              <small className="muted">Problem Accuracy</small>
+              <div style={{ fontWeight: 800, fontSize: 18 }}>
+                {totalCorrect}/{allCalcTargets.length} ({allCalcTargets.length ? Math.round((totalCorrect / allCalcTargets.length) * 100) : 0}%)
+              </div>
+            </div>
+            <div className="sub" style={{ marginTop: 0 }}>
+              <small className="muted">Final Market Share</small>
+              <div style={{ fontWeight: 800, fontSize: 18 }}>{latestRound.marketShare ?? '—'}%</div>
+            </div>
+            <div className="sub" style={{ marginTop: 0 }}>
+              <small className="muted">Final Customer Base</small>
+              <div style={{ fontWeight: 800, fontSize: 18 }}>{Number(latestRound.activeCustomers || 0).toLocaleString()}</div>
+            </div>
+            <div className="sub" style={{ marginTop: 0 }}>
+              <small className="muted">Cumulative Net Profit</small>
+              <div style={{ fontWeight: 800, fontSize: 18 }}>GH₵{cumulativeProfit.toLocaleString()}</div>
+            </div>
+          </div>
+
+          <label>Executive Strategic Defense (300–500 words)</label>
+          <textarea
+            rows={9}
+            disabled={submitted}
+            value={memo}
+            onChange={(e) => handleMemoChange(e.target.value)}
+            placeholder={'Memo to the Board of Directors:\n\n1. Diagnosis & Baseline Calculations...\n2. Strategic Capital Allocation...\n3. Impact on CLV & Share of Wallet...\n4. Recommendations for Next Fiscal Year...'}
+          />
+          <div className="row" style={{ justifyContent: 'space-between', marginTop: 10 }}>
+            <small className="muted">Word count: <b>{wordCount}</b> words</small>
+            {!submitted && (
+              <button type="button" className="btn" onClick={() => setShowSubmit(true)}>
+                Submit Final Simulation
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!submitted && activeTab !== 'memo' && (
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+          <button className="btn" onClick={() => setShowSubmit(true)}>Submit simulation</button>
+        </div>
+      )}
+
+      {/* Left-Docked Digital Mathematical Examination Sheet */}
+      {activeWb && (
+        <WorkbenchDrawer
+          questionNumber={activeWb.questionNumber}
+          questionTitle={activeWb.questionTitle}
+          questionPrompt={activeWb.questionPrompt}
+          questionScenario={activeWb.questionScenario}
+          figureTitle={activeWb.figureTitle}
+          tableData={activeWb.tableData}
+          timelineData={activeWb.timelineData}
+          label={activeWb.label}
+          unit={activeWb.unit}
+          initialAnswer={answers[activeWb.key] ?? ''}
+          initialPages={workings[activeWb.key]}
+          readOnly={submitted}
+          storageKey={`sgh_wb_${id}_${activeWb.key}`}
+          onSaveWorking={(pages) => handleWorkingChange(activeWb.key, pages)}
+          onApply={(val) => setAnswer(activeWb.key, val)}
+          onClose={() => setActiveWb(null)}
+        />
+      )}
+
+      {/* Student ID Submission Modal */}
+      {showSubmit && (
+        <div className="modal-bg" onClick={() => setShowSubmit(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Enter Student ID</h3>
+            <p className="muted">Your lecturer uses this to grade you. You cannot change answers after submitting.</p>
+            <label>Full name</label><input value={sid.studentName} onChange={(e) => setSid({ ...sid, studentName: e.target.value })} />
+            <label>Student ID</label><input autoFocus value={sid.studentId} onChange={(e) => setSid({ ...sid, studentId: e.target.value })} />
+            {submitErr && <p className="err">{submitErr}</p>}
+            <div className="row" style={{ marginTop: 14 }}>
+              <button className="btn" onClick={submit}>Confirm &amp; submit</button>
+              <button className="btn light" onClick={() => setShowSubmit(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </DashboardShell>
+  );
+}
+export default function Page() { return <Protected><Play /></Protected>; }

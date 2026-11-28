@@ -1,0 +1,151 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { api } from '@/lib/api';
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const newTarget = () => ({ id: uid(), label: '', expectedValue: '', unit: '' });
+const newSub = (label = 'a') => ({ id: uid(), label, type: 'CALCULATION', prompt: '', points: 20, decimalPlaces: 2, formulaHint: '', officialWorking: '', rubricGuide: '', targets: [newTarget()] });
+const newQuestion = () => ({ id: uid(), title: '', scenario: '', tableText: '', subQuestions: [newSub()] });
+
+// CSV-ish helper: first line headers, others rows, comma separated
+const toTable = (t) => {
+  const lines = (t || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return undefined;
+  return { headers: lines[0].split(',').map((x) => x.trim()), rows: lines.slice(1).map((l) => l.split(',').map((x) => x.trim())) };
+};
+const fromTable = (td) => (td ? [td.headers.join(', '), ...td.rows.map((r) => r.join(', '))].join('\n') : '');
+
+export default function Builder({ simId }) {
+  const router = useRouter();
+  const [subjects, setSubjects] = useState([]);
+  const [docs, setDocs] = useState([]);
+  const [f, setF] = useState({ title: '', description: '', subjectId: '', isFree: false, intro: '' });
+  const [questions, setQuestions] = useState([newQuestion()]);
+  const [id, setId] = useState(simId || null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api('/platform/subjects').then((d) => { setSubjects(d.subjects); if (!simId && d.subjects[0]) setF((p) => ({ ...p, subjectId: d.subjects[0].id })); });
+    if (simId)
+      api(`/simulations/${simId}`).then((d) => {
+        const s = d.simulation;
+        setF({ title: s.title, description: s.description || '', subjectId: s.subjectId, isFree: s.isFree, intro: s.content?.intro || '' });
+        setQuestions((s.content?.questions || []).map((q) => ({ ...q, tableText: fromTable(q.tableData) })));
+        setDocs(s.documents);
+      });
+  }, [simId]);
+
+  const upQ = (qi, patch) => setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
+  const upS = (qi, si, patch) => upQ(qi, { subQuestions: questions[qi].subQuestions.map((s, i) => (i === si ? { ...s, ...patch } : s)) });
+  const upT = (qi, si, ti, patch) => upS(qi, si, { targets: questions[qi].subQuestions[si].targets.map((t, i) => (i === ti ? { ...t, ...patch } : t)) });
+
+  const save = async (status) => {
+    setBusy(true); setMsg('');
+    try {
+      const content = {
+        intro: f.intro,
+        questions: questions.map(({ tableText, ...q }) => ({
+          ...q, tableData: toTable(tableText),
+          subQuestions: q.subQuestions.map((s) => ({
+            ...s, points: Number(s.points) || 0, decimalPlaces: Number(s.decimalPlaces) || 0,
+            targets: s.type === 'CALCULATION' ? s.targets.map((t) => ({ ...t, expectedValue: Number(String(t.expectedValue).replace(/[%,]/g, '')) })) : []
+          }))
+        }))
+      };
+      const body = { title: f.title, description: f.description, subjectId: f.subjectId, isFree: f.isFree, content, ...(status ? { status } : {}) };
+      if (id) await api(`/simulations/${id}`, { method: 'PUT', body });
+      else { const d = await api('/simulations', { method: 'POST', body }); setId(d.simulation.id); router.replace(`/creator/${d.simulation.id}/edit`); }
+      setMsg(status === 'PUBLISHED' ? 'Published ✓' : 'Saved ✓');
+    } catch (e) { setMsg(e.message); }
+    setBusy(false);
+  };
+
+  const upload = async (file) => {
+    if (!id) return setMsg('Save the simulation first, then upload documents.');
+    const form = new FormData(); form.append('file', file);
+    try { const d = await api(`/simulations/${id}/documents`, { method: 'POST', form }); setDocs((p) => [...p, d.document]); setMsg(''); }
+    catch (e) { setMsg(e.message); }
+  };
+  const delDoc = async (d) => { await api(`/simulations/documents/${d.id}`, { method: 'DELETE' }); setDocs((p) => p.filter((x) => x.id !== d.id)); };
+
+  return (
+    <>
+      <h2>{simId ? 'Edit simulation' : 'New simulation'}</h2>
+      <div className="card">
+        <label>Title</label><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+        <label>Subject</label>
+        <select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <label>Short description</label><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+        <label>Introduction / case background</label><textarea rows={4} value={f.intro} onChange={(e) => setF({ ...f, intro: e.target.value })} />
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={f.isFree} onChange={(e) => setF({ ...f, isFree: e.target.checked })} />
+          Always free (stays open even when the platform is in paid mode)
+        </label>
+      </div>
+
+      <div className="card">
+        <h3>Documents</h3>
+        <p className="muted">Upload case documents, datasets or readings (PDF, Word, Excel, PowerPoint, images — max 15MB).</p>
+        <input type="file" onChange={(e) => e.target.files[0] && upload(e.target.files[0])} />
+        {docs.map((d) => <div className="row" key={d.id}><span className="grow">📄 {d.filename}</span><button className="btn danger" onClick={() => delDoc(d)}>Remove</button></div>)}
+      </div>
+
+      {questions.map((q, qi) => (
+        <div className="card" key={q.id}>
+          <div className="row" style={{ justifyContent: 'space-between' }}><h3>Question {qi + 1}</h3>
+            {questions.length > 1 && <button className="btn danger" onClick={() => setQuestions((qs) => qs.filter((_, i) => i !== qi))}>Remove</button>}</div>
+          <label>Title</label><input value={q.title} onChange={(e) => upQ(qi, { title: e.target.value })} />
+          <label>Scenario</label><textarea rows={4} value={q.scenario} onChange={(e) => upQ(qi, { scenario: e.target.value })} />
+          <label>Data table (optional) — first line = headers, comma separated</label>
+          <textarea rows={4} placeholder={'Firm, Revenue, Volume\nAqua A, 12000000, 400000'} value={q.tableText} onChange={(e) => upQ(qi, { tableText: e.target.value })} />
+
+          {q.subQuestions.map((s, si) => (
+            <div className="sub" key={s.id}>
+              <div className="row">
+                <div style={{ width: 70 }}><label style={{ marginTop: 0 }}>Part</label><input value={s.label} onChange={(e) => upS(qi, si, { label: e.target.value })} /></div>
+                <div className="grow"><label style={{ marginTop: 0 }}>Type</label>
+                  <select value={s.type} onChange={(e) => upS(qi, si, { type: e.target.value })}><option value="CALCULATION">Calculation (auto-verified)</option><option value="ESSAY">Essay / analysis</option></select></div>
+                <div style={{ width: 90 }}><label style={{ marginTop: 0 }}>Marks</label><input type="number" value={s.points} onChange={(e) => upS(qi, si, { points: e.target.value })} /></div>
+              </div>
+              <label>Prompt</label><textarea rows={2} value={s.prompt} onChange={(e) => upS(qi, si, { prompt: e.target.value })} />
+              {s.type === 'CALCULATION' ? (
+                <>
+                  <div className="row">
+                    <div className="grow"><label>Formula hint (shown to students)</label><input value={s.formulaHint} onChange={(e) => upS(qi, si, { formulaHint: e.target.value })} /></div>
+                    <div style={{ width: 120 }}><label>Decimal places</label><input type="number" min={0} max={6} value={s.decimalPlaces} onChange={(e) => upS(qi, si, { decimalPlaces: e.target.value })} /></div>
+                  </div>
+                  <label>Official working (revealed after submit)</label><textarea rows={2} value={s.officialWorking} onChange={(e) => upS(qi, si, { officialWorking: e.target.value })} />
+                  <label>Answers to verify</label>
+                  {s.targets.map((t, ti) => (
+                    <div className="row" key={t.id} style={{ marginBottom: 6 }}>
+                      <input className="grow" placeholder="Label e.g. Market share" value={t.label} onChange={(e) => upT(qi, si, ti, { label: e.target.value })} />
+                      <input style={{ width: 130 }} placeholder="Correct value" value={t.expectedValue} onChange={(e) => upT(qi, si, ti, { expectedValue: e.target.value })} />
+                      <input style={{ width: 80 }} placeholder="Unit" value={t.unit} onChange={(e) => upT(qi, si, ti, { unit: e.target.value })} />
+                      {s.targets.length > 1 && <button className="btn danger" onClick={() => upS(qi, si, { targets: s.targets.filter((_, i) => i !== ti) })}>✕</button>}
+                    </div>
+                  ))}
+                  <button className="btn light" onClick={() => upS(qi, si, { targets: [...s.targets, newTarget()] })}>+ Add answer</button>
+                </>
+              ) : (
+                <><label>Marking guide (revealed after submit)</label><textarea rows={3} value={s.rubricGuide} onChange={(e) => upS(qi, si, { rubricGuide: e.target.value })} /></>
+              )}
+              {q.subQuestions.length > 1 && <p><button className="btn danger" onClick={() => upQ(qi, { subQuestions: q.subQuestions.filter((_, i) => i !== si) })}>Remove part</button></p>}
+            </div>
+          ))}
+          <p><button className="btn light" onClick={() => upQ(qi, { subQuestions: [...q.subQuestions, newSub(String.fromCharCode(97 + q.subQuestions.length))] })}>+ Add part</button></p>
+        </div>
+      ))}
+      <button className="btn light" onClick={() => setQuestions((qs) => [...qs, newQuestion()])}>+ Add question</button>
+
+      <div className="card" style={{ marginTop: 16, position: 'sticky', bottom: 8 }}>
+        <div className="row">
+          <button className="btn light" disabled={busy || !f.title} onClick={() => save()}>Save draft</button>
+          <button className="btn" disabled={busy || !f.title} onClick={() => save('PUBLISHED')}>Publish</button>
+          {msg && <span className={msg.includes('✓') ? 'ok' : 'err'}>{msg}</span>}
+        </div>
+      </div>
+    </>
+  );
+}

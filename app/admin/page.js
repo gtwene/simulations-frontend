@@ -1,0 +1,268 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { Protected } from '@/components/Chrome';
+import DashboardShell from '@/components/DashboardShell';
+
+function Admin() {
+  const [settings, setSettings] = useState(null);
+  const [creators, setCreators] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [q, setQ] = useState('');
+  const [newSubject, setNewSubject] = useState('');
+  const [msg, setMsg] = useState('');
+
+  const load = () => {
+    api('/platform/settings').then((d) => setSettings(d.settings));
+    api('/platform/creators').then((d) => setCreators(d.creators));
+    api('/platform/subjects').then((d) => setSubjects(d.subjects));
+  };
+  const loadUsers = (query = q) =>
+    api(`/platform/users?q=${encodeURIComponent(query)}`).then((d) => setUsers(d.users));
+
+  useEffect(() => {
+    load();
+    loadUsers('');
+  }, []);
+
+  const saveSettings = async (patch) => {
+    const d = await api('/platform/settings', { method: 'PUT', body: patch });
+    setSettings(d.settings);
+    setMsg('Saved ✓');
+    setTimeout(() => setMsg(''), 1500);
+  };
+  const setCreator = async (id, status) => {
+    await api(`/platform/creators/${id}`, { method: 'PUT', body: { status } });
+    load();
+  };
+  const addSubject = async () => {
+    if (!newSubject.trim()) return;
+    try {
+      await api('/platform/subjects', { method: 'POST', body: { name: newSubject } });
+      setNewSubject('');
+      load();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  };
+  const delSubject = async (id) => {
+    try {
+      await api(`/platform/subjects/${id}`, { method: 'DELETE' });
+      load();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  };
+  const setSub = async (u, active) => {
+    await api(`/platform/users/${u.id}/subscription`, { method: 'PUT', body: { active } });
+    loadUsers();
+  };
+
+  if (!settings) return <p className="muted pad">Loading…</p>;
+
+  const paid = settings.mode === 'PAID';
+  const pendingCreators = creators.filter((c) => c.creatorStatus === 'PENDING').length;
+  const approvedCreators = creators.filter((c) => c.creatorStatus === 'APPROVED').length;
+  const totalSims = subjects.reduce((acc, s) => acc + (s._count?.simulations || 0), 0);
+  const approvalPct = creators.length ? Math.round((approvedCreators / creators.length) * 100) : 100;
+
+  return (
+    <DashboardShell
+      title="Admin Dashboard"
+      subtitle="Platform mode, creator approvals, subjects & user access"
+      searchValue={q}
+      onSearchChange={(val) => {
+        setQ(val);
+        loadUsers(val);
+      }}
+      searchPlaceholder="Search users by name or email…"
+      kpis={[
+        {
+          label: 'Creators',
+          sub: 'All registered',
+          value: creators.length,
+          badge: `${approvedCreators} approved`,
+          foot: `${pendingCreators} pending review`,
+          color: '#2563eb',
+          bg: '#eff6ff',
+          icon: '👥'
+        },
+        {
+          label: 'Subjects',
+          sub: 'Curriculum areas',
+          value: subjects.length,
+          badge: `${totalSims} sims`,
+          foot: `Mode: ${paid ? 'PAID' : 'FREE'}`,
+          color: '#06b6d4',
+          bg: '#ecfeff',
+          icon: '📚'
+        },
+        {
+          label: 'Platform Users',
+          sub: 'Directory',
+          value: users.length,
+          badge: `${settings.billingDays}d cycle`,
+          badgeTone: 'muted',
+          foot: `GH₵${settings.priceGhs} fee`,
+          color: '#94a3b8',
+          bg: '#f1f5f9',
+          icon: '🛡'
+        }
+      ]}
+      ring={{
+        label: 'Approved',
+        percent: approvalPct,
+        displayValue: `${approvalPct}%`,
+        sub: 'Creators',
+        color: '#10b981'
+      }}
+      rightStats={[
+        { value: creators.length, label: 'Creators', tone: 'blue' },
+        { value: pendingCreators, label: 'Pending', tone: 'amber' },
+        { value: subjects.length, label: 'Subjects', tone: 'gray' }
+      ]}
+    >
+      {msg && <p className="ok" style={{ margin: 0 }}>{msg}</p>}
+
+      <div id="mode" className="card" style={{ marginBottom: 0 }}>
+        <h3>Platform mode</h3>
+        <p style={{ marginTop: 4 }}>
+          Currently <span className={`tag ${paid ? 'gold' : 'good'}`}>{paid ? 'PAID' : 'FREE'}</span>
+        </p>
+        <p className="muted" style={{ fontSize: 13 }}>
+          FREE: every signed-in user can play everything. PAID: students need an active subscription, except simulations marked “always free”.
+        </p>
+        <div className="row">
+          <button className={`btn ${paid ? 'light' : ''}`} onClick={() => saveSettings({ mode: 'FREE' })}>
+            Switch to FREE
+          </button>
+          <button className={`btn ${paid ? '' : 'light'}`} onClick={() => saveSettings({ mode: 'PAID' })}>
+            Switch to PAID
+          </button>
+        </div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <div>
+            <label>Price (GH₵)</label>
+            <input type="number" defaultValue={settings.priceGhs} onBlur={(e) => saveSettings({ priceGhs: e.target.value })} />
+          </div>
+          <div>
+            <label>Access period (days)</label>
+            <input type="number" defaultValue={settings.billingDays} onBlur={(e) => saveSettings({ billingDays: e.target.value })} />
+          </div>
+        </div>
+      </div>
+
+      <div id="creators" className="card scroll" style={{ marginBottom: 0 }}>
+        <h3>Creators</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Status</th>
+              <th>Sims</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {creators.map((c) => (
+              <tr key={c.id}>
+                <td><b>{c.name}</b></td>
+                <td>{c.email}</td>
+                <td>
+                  <span className={`tag ${c.creatorStatus === 'APPROVED' ? 'good' : c.creatorStatus === 'REJECTED' ? 'bad' : 'gold'}`}>
+                    {c.creatorStatus}
+                  </span>
+                </td>
+                <td>{c._count.simulations}</td>
+                <td className="row">
+                  {c.creatorStatus !== 'APPROVED' && (
+                    <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setCreator(c.id, 'APPROVED')}>
+                      Approve
+                    </button>
+                  )}
+                  {c.creatorStatus !== 'REJECTED' && (
+                    <button className="btn danger" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setCreator(c.id, 'REJECTED')}>
+                      Reject
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {creators.length === 0 && <p className="muted">No creators yet.</p>}
+      </div>
+
+      <div id="subjects" className="card" style={{ marginBottom: 0 }}>
+        <h3>Subjects</h3>
+        <div className="row">
+          {subjects.map((s) => (
+            <span key={s.id} className="tag">
+              {s.name} ({s._count.simulations}){' '}
+              <a style={{ cursor: 'pointer', marginLeft: 4 }} onClick={() => delSubject(s.id)}>
+                ✕
+              </a>
+            </span>
+          ))}
+        </div>
+        <div className="row" style={{ marginTop: 12 }}>
+          <input
+            className="grow"
+            placeholder="New subject e.g. Auditing"
+            value={newSubject}
+            onChange={(e) => setNewSubject(e.target.value)}
+          />
+          <button className="btn" onClick={addSubject}>
+            Add subject
+          </button>
+        </div>
+      </div>
+
+      <div id="users" className="card scroll" style={{ marginBottom: 0 }}>
+        <h3>Users &amp; paid access</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Paid access</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td><b>{u.name}</b></td>
+                <td>{u.email}</td>
+                <td><span className="tag">{u.role}</span></td>
+                <td>{u.subscriptionActive ? `Until ${u.subscriptionEndsAt ? new Date(u.subscriptionEndsAt).toLocaleDateString() : '—'}` : 'No'}</td>
+                <td>
+                  {u.role === 'STUDENT' &&
+                    (u.subscriptionActive ? (
+                      <button className="btn danger" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setSub(u, false)}>
+                        Revoke
+                      </button>
+                    ) : (
+                      <button className="btn light" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setSub(u, true)}>
+                        Grant access
+                      </button>
+                    ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </DashboardShell>
+  );
+}
+export default function Page() {
+  return (
+    <Protected roles={['ADMIN']}>
+      <Admin />
+    </Protected>
+  );
+}

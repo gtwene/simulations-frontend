@@ -1,0 +1,175 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+import { useAuth } from '@/lib/auth';
+
+const getInitials = (name = '') =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase() || '')
+    .join('') || 'U';
+
+export default function DashboardShell({
+  title,
+  subtitle,
+  searchValue,
+  onSearchChange,
+  searchPlaceholder = 'Search…',
+  headerActions,
+  kpis = [],
+  sideNavItems,
+  children
+}) {
+  const { user, logout } = useAuth();
+  const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  const defaultNav = [
+    { href: '/', label: 'Home', icon: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z' },
+    { href: '/simulations', label: 'Simulations', icon: 'M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z' },
+    ...(user?.role === 'CREATOR' || user?.role === 'ADMIN'
+      ? [{ href: '/creator', label: 'Lecturer', icon: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z' }]
+      : []),
+    ...(user?.role === 'ADMIN'
+      ? [{ href: '/admin', label: 'Admin', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.5-2-3.4-2.4 1a7.4 7.4 0 0 0-2-.9L14.5 3h-5l-.4 3a7.4 7.4 0 0 0-2 .9l-2.4-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.4l-2 1.5 2 3.4 2.4-1a7.4 7.4 0 0 0 2 .9l.4 3h5l.4-3a7.4 7.4 0 0 0 2-.9l2.4 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z' }]
+      : [])
+  ];
+
+  const navItems = sideNavItems || defaultNav;
+
+  return (
+    <div className={`min-shell ${sidebarOpen ? 'has-sidebar' : 'no-sidebar'}`}>
+      {/* Clean White Collapsible Sidebar */}
+      {sidebarOpen && (
+        <aside className="min-sidebar" aria-label="Workspace Navigation">
+          <div className="min-sidebar-top">
+            <Link href="/" className="min-brand">
+              <span className="min-brand-mark" aria-hidden="true">S</span>
+              <span>SimulationsGH</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="min-icon-btn"
+              title="Hide sidebar"
+              aria-label="Hide sidebar"
+            >
+              ✕
+            </button>
+          </div>
+
+          <nav className="min-nav">
+            {navItems.map((item, idx) => {
+              const active = item.active !== undefined ? item.active : pathname === item.href;
+              const inner = (
+                <>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={item.icon} />
+                  </svg>
+                  <span>{item.label}</span>
+                </>
+              );
+              if (item.onClick) {
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={item.onClick}
+                    className={`min-nav-item ${active ? 'is-active' : ''}`}
+                  >
+                    {inner}
+                  </button>
+                );
+              }
+              return (
+                <Link
+                  key={item.href || idx}
+                  href={item.href}
+                  className={`min-nav-item ${active ? 'is-active' : ''}`}
+                >
+                  {inner}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="min-sidebar-foot">
+            <div className="min-user-row">
+              <span className="min-avatar">{getInitials(user?.name)}</span>
+              <div className="min-user-meta">
+                <div className="min-user-name">{user?.name || 'User'}</div>
+                <div className="min-user-role">{user?.role}</div>
+              </div>
+            </div>
+            <button type="button" onClick={logout} className="min-logout-btn">
+              Sign out
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* Main Content Area */}
+      <div className="min-workspace">
+        <header className="min-topbar">
+          <div className="min-topbar-left">
+            {!sidebarOpen && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="min-icon-btn"
+                title="Show sidebar"
+                aria-label="Show sidebar"
+              >
+                ☰
+              </button>
+            )}
+            <div className="min-title-wrap">
+              <h1 className="min-page-title">{title}</h1>
+              {subtitle && <p className="min-page-sub">{subtitle}</p>}
+            </div>
+          </div>
+
+          <div className="min-topbar-right">
+            {onSearchChange && (
+              <div className="min-search-wrap">
+                <span className="min-search-ico" aria-hidden="true">⌕</span>
+                <input
+                  type="search"
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  className="min-search-input"
+                />
+              </div>
+            )}
+            {headerActions && <div className="row">{headerActions}</div>}
+          </div>
+        </header>
+
+        <main className="min-content">
+          {/* Clean Minimalist Stat Cards */}
+          {kpis.length > 0 && (
+            <div className="min-kpi-grid">
+              {kpis.map((k, idx) => (
+                <div key={idx} className="min-kpi-card">
+                  <div className="min-kpi-top">
+                    <span className="min-kpi-label">{k.label}</span>
+                    {k.badge && <span className="min-kpi-pill">{k.badge}</span>}
+                  </div>
+                  <div className="min-kpi-val">{k.value}</div>
+                  {k.foot && <div className="min-kpi-foot">{k.foot}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
