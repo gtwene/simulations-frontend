@@ -151,6 +151,26 @@ function Admin() {
             <input type="number" defaultValue={settings.billingDays} onBlur={(e) => saveSettings({ billingDays: e.target.value })} />
           </div>
         </div>
+
+        <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>Instructor Approval Gate</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                {settings.requireInstructorApproval
+                  ? 'ON: New instructors must be approved by an admin before creating simulations.'
+                  : 'OFF: New instructors are approved automatically on sign-up.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className={`btn ${settings.requireInstructorApproval ? '' : 'light'}`}
+              onClick={() => saveSettings({ requireInstructorApproval: !settings.requireInstructorApproval })}
+            >
+              {settings.requireInstructorApproval ? 'Approval Required: ON' : 'Approval Required: OFF'}
+            </button>
+          </div>
+        </div>
       </div>
 
       <div id="creators" className="card scroll" style={{ marginBottom: 0 }}>

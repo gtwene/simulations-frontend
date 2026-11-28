@@ -48,7 +48,7 @@ export default function DashboardShell({
         <aside className="min-sidebar" aria-label="Workspace Navigation">
           <div className="min-sidebar-top">
             <Link href="/" className="min-brand">
-              <span className="min-brand-mark" aria-hidden="true">S</span>
+              <img src="/logo.svg" alt="" width={28} height={28} style={{ borderRadius: 8, display: 'block' }} />
               <span>SimulationsGH</span>
             </Link>
             <button

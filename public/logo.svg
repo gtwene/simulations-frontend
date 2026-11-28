@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sghGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="sghBlue" x1="16" y1="46" x2="50" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sghGrad)" />
+  <path
+    d="M18 42C18 46.5 22.8 49 29.5 49C37.2 49 43 45 43 39.2C43 34 38.8 31.4 31.8 30.2L27.2 29.4C23.4 28.7 21.8 27.3 21.8 25.1C21.8 22.1 25 20.1 29.4 20.1C34.2 20.1 37.3 22 38 25"
+    stroke="#ffffff"
+    stroke-width="4.4"
+    stroke-linecap="round"
+  />
+  <path
+    d="M45 16L48 16L48 19"
+    stroke="url(#sghBlue)"
+    stroke-width="3.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M36 27L47.5 16.5"
+    stroke="url(#sghBlue)"
+    stroke-width="3.6"
+    stroke-linecap="round"
+  />
+  <circle cx="19" cy="46" r="2.8" fill="#38bdf8" />
+</svg>

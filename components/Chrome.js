@@ -4,20 +4,24 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 
-const isDashboardRoute = (pathname = '') =>
+const isFullScreenRoute = (pathname = '') =>
   pathname.startsWith('/simulations') ||
   pathname === '/creator' ||
-  pathname === '/admin';
+  pathname === '/admin' ||
+  pathname === '/login' ||
+  pathname === '/signup' ||
+  pathname === '/forgot-password' ||
+  pathname === '/reset-password';
 
 export function Nav() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
-  if (isDashboardRoute(pathname)) return null;
+  if (isFullScreenRoute(pathname)) return null;
 
   return (
     <header className="nav">
       <Link href="/" className="brand">
-        <span className="brand-mark" aria-hidden="true">S</span>
+        <img src="/logo.svg" alt="" width={28} height={28} style={{ borderRadius: 8, display: 'block' }} />
         <span>Simulations<span className="brand-accent">GH</span></span>
       </Link>
       <nav>

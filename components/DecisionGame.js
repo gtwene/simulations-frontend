@@ -2,37 +2,19 @@
 
 import { useState } from 'react';
 import {
+  DEPARTMENT_CATALOG,
+  MAX_ACTIVE_DEPARTMENTS,
   STRATEGIC_INITIATIVES,
   normalizeGameState,
   totalBudget,
+  toggleDepartment,
+  addCustomDepartment,
+  setDepartmentBudget,
   toggleInitiative,
   executeRound,
   resetBudget,
   resetGame,
 } from '../lib/gameEngine';
-
-const DEPARTMENTS = [
-  {
-    key: 'acquisitionBudget',
-    title: 'Targeted Paid Acquisition',
-    subtitle: 'Drives top-of-funnel leads and new customer growth.',
-  },
-  {
-    key: 'retentionBudget',
-    title: 'Loyalty & Retention Programs',
-    subtitle: 'Directly protects your customer base against defection.',
-  },
-  {
-    key: 'careBudget',
-    title: 'Customer Success & Care Desk',
-    subtitle: 'Enhances satisfaction scores and shortens AIPT.',
-  },
-  {
-    key: 'socialBudget',
-    title: 'Social Media Community & Content',
-    subtitle: 'Drives viral organic word-of-mouth and brand trust.',
-  },
-];
 
 export default function DecisionGame({ value, onChange, readOnly = false }) {
   const state = normalizeGameState(value);
@@ -40,7 +22,15 @@ export default function DecisionGame({ value, onChange, readOnly = false }) {
 
   const [isEditingMaxBudget, setIsEditingMaxBudget] = useState(false);
   const [customMaxBudgetInput, setCustomMaxBudgetInput] = useState(String(maxRoundBudget));
+  const [customDeptName, setCustomDeptName] = useState('');
   const [notice, setNotice] = useState(null);
+
+  const allDepartments = [...DEPARTMENT_CATALOG, ...(roundDecisions.customDepartments || [])];
+  const selectedKeys = roundDecisions.selectedDepartments || [];
+  const activeDepartments = selectedKeys
+    .map((k) => allDepartments.find((d) => d.key === k))
+    .filter(Boolean);
+  const atMaxDepartments = selectedKeys.length >= MAX_ACTIVE_DEPARTMENTS;
 
   const currentTotalBudget = totalBudget(roundDecisions);
   const isOverBudget = currentTotalBudget > maxRoundBudget;
@@ -53,15 +43,21 @@ export default function DecisionGame({ value, onChange, readOnly = false }) {
   };
 
   const handleBudgetFieldChange = (key, rawVal) => {
-    const parsed = Math.max(0, Number(rawVal) || 0);
     setNotice(null);
-    commit({
-      ...state,
-      roundDecisions: {
-        ...roundDecisions,
-        [key]: parsed,
-      },
-    });
+    commit(setDepartmentBudget(state, key, rawVal));
+  };
+
+  const handleToggleDepartment = (key) => {
+    if (readOnly) return;
+    setNotice(null);
+    commit(toggleDepartment(state, key));
+  };
+
+  const handleAddCustomDept = () => {
+    if (readOnly || !customDeptName.trim() || atMaxDepartments) return;
+    setNotice(null);
+    commit(addCustomDepartment(state, customDeptName));
+    setCustomDeptName('');
   };
 
   const handleToggle = (id) => {
@@ -316,10 +312,15 @@ export default function DecisionGame({ value, onChange, readOnly = false }) {
           marginBottom: 16,
         }}
       >
-        {/* Column 1: Departmental Budget Allocations */}
+        {/* Column 1: Dynamic Departmental Budget Allocations (Max 5) */}
         <div className="card" style={{ marginBottom: 0 }}>
-          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-            <h3 style={{ margin: 0 }}>Departmental Budget Allocation (GH₵)</h3>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>Departmental Budget Allocation (GH₵)</h3>
+              <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                Choose up to {MAX_ACTIVE_DEPARTMENTS} departments to fund this round ({selectedKeys.length}/{MAX_ACTIVE_DEPARTMENTS} selected).
+              </p>
+            </div>
             {!readOnly && (
               <button
                 type="button"
@@ -333,68 +334,156 @@ export default function DecisionGame({ value, onChange, readOnly = false }) {
             )}
           </div>
 
-          {DEPARTMENTS.map((dept) => {
-            const val = Number(roundDecisions[dept.key] || 0);
-            return (
-              <div key={dept.key} className="sub">
-                <div
-                  className="row"
-                  style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}
-                >
-                  <div className="grow">
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{dept.title}</div>
-                    <div className="muted" style={{ fontSize: 12 }}>
-                      {dept.subtitle}
+          {/* Dynamic Department Picker */}
+          {!readOnly && (
+            <div style={{ margin: '10px 0 12px', padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid var(--line)' }}>
+              <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+                Select Departments (Max {MAX_ACTIVE_DEPARTMENTS})
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                {DEPARTMENT_CATALOG.map((dept) => {
+                  const isPicked = selectedKeys.includes(dept.key);
+                  const disabled = !isPicked && atMaxDepartments;
+                  return (
+                    <button
+                      key={dept.key}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => handleToggleDepartment(dept.key)}
+                      className={`btn ${isPicked ? '' : 'light'}`}
+                      style={{ padding: '5px 11px', fontSize: 12 }}
+                    >
+                      {isPicked ? '✓ ' : '+ '}
+                      {dept.title}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!atMaxDepartments && (
+                <div className="row" style={{ marginTop: 10, gap: 6 }}>
+                  <input
+                    className="grow"
+                    placeholder="Or add a custom department (e.g. Events & Field Marketing)…"
+                    value={customDeptName}
+                    onChange={(e) => setCustomDeptName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomDept();
+                      }
+                    }}
+                    style={{ padding: '7px 10px', fontSize: 12 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn light"
+                    style={{ padding: '7px 12px', fontSize: 12 }}
+                    disabled={!customDeptName.trim()}
+                    onClick={handleAddCustomDept}
+                  >
+                    + Add
+                  </button>
+                </div>
+              )}
+              {atMaxDepartments && (
+                <p className="muted" style={{ fontSize: 11, margin: '8px 0 0' }}>
+                  Maximum of {MAX_ACTIVE_DEPARTMENTS} departments reached — remove one below to swap.
+                </p>
+              )}
+            </div>
+          )}
+
+          {activeDepartments.length === 0 ? (
+            <div className="sub" style={{ textAlign: 'center', padding: 20 }}>
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                No departments selected yet. Pick up to {MAX_ACTIVE_DEPARTMENTS} departments above to allocate your budget.
+              </p>
+            </div>
+          ) : (
+            activeDepartments.map((dept) => {
+              const val = Number(roundDecisions.departmentBudgets?.[dept.key] || 0);
+              return (
+                <div key={dept.key} className="sub">
+                  <div
+                    className="row"
+                    style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}
+                  >
+                    <div className="grow">
+                      <div className="row" style={{ gap: 8 }}>
+                        <span style={{ fontWeight: 700, fontSize: 14 }}>{dept.title}</span>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleDepartment(dept.key)}
+                            style={{
+                              border: 'none',
+                              background: 'transparent',
+                              color: 'var(--bad)',
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                            title="Remove department"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        {dept.subtitle}
+                      </div>
+                    </div>
+                    <div style={{ flex: '1 1 130px', maxWidth: 180, minWidth: 120 }}>
+                      <label
+                        htmlFor={`input-${dept.key}`}
+                        style={{ margin: '0 0 3px', fontSize: 11 }}
+                        className="muted"
+                      >
+                        GH₵ Amount
+                      </label>
+                      <input
+                        id={`input-${dept.key}`}
+                        type="number"
+                        min="0"
+                        max={maxRoundBudget}
+                        step="1000"
+                        disabled={readOnly}
+                        value={val}
+                        onChange={(e) => handleBudgetFieldChange(dept.key, e.target.value)}
+                        style={{
+                          fontFamily: 'monospace',
+                          fontWeight: 700,
+                          padding: '7px 10px',
+                          fontSize: 13,
+                        }}
+                      />
                     </div>
                   </div>
-                  <div style={{ flex: '1 1 130px', maxWidth: 180, minWidth: 120 }}>
-                    <label
-                      htmlFor={`input-${dept.key}`}
-                      style={{ margin: '0 0 3px', fontSize: 11 }}
-                      className="muted"
-                    >
-                      GH₵ Amount
-                    </label>
-                    <input
-                      id={`input-${dept.key}`}
-                      type="number"
-                      min="0"
-                      max={maxRoundBudget}
-                      step="1000"
-                      disabled={readOnly}
-                      value={val}
-                      onChange={(e) => handleBudgetFieldChange(dept.key, e.target.value)}
-                      style={{
-                        fontFamily: 'monospace',
-                        fontWeight: 700,
-                        padding: '7px 10px',
-                        fontSize: 13,
-                      }}
-                    />
-                  </div>
-                </div>
 
-                <input
-                  type="range"
-                  min="0"
-                  max={maxRoundBudget}
-                  step="1000"
-                  disabled={readOnly}
-                  value={Math.min(val, maxRoundBudget)}
-                  onChange={(e) => handleBudgetFieldChange(dept.key, e.target.value)}
-                  aria-label={dept.title}
-                  style={{
-                    width: '100%',
-                    padding: 0,
-                    border: 'none',
-                    background: 'transparent',
-                    accentColor: 'var(--forest2)',
-                    cursor: readOnly ? 'not-allowed' : 'pointer',
-                  }}
-                />
-              </div>
-            );
-          })}
+                  <input
+                    type="range"
+                    min="0"
+                    max={maxRoundBudget}
+                    step="1000"
+                    disabled={readOnly}
+                    value={Math.min(val, maxRoundBudget)}
+                    onChange={(e) => handleBudgetFieldChange(dept.key, e.target.value)}
+                    aria-label={dept.title}
+                    style={{
+                      width: '100%',
+                      padding: 0,
+                      border: 'none',
+                      background: 'transparent',
+                      accentColor: '#0f172a',
+                      cursor: readOnly ? 'not-allowed' : 'pointer',
+                    }}
+                  />
+                </div>
+              );
+            })
+          )}
         </div>
 
         {/* Column 2: Strategic Action Levers */}

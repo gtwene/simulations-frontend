@@ -109,18 +109,34 @@ function List() {
             <p className="muted" style={{ margin: 0 }}>No simulations here yet.</p>
           </div>
         ) : (
-          <div className="grid">
-            {shown.map((s) => (
-              <Link key={s.id} href={`/simulations/${s.id}`} className="card card-hover" style={{ marginBottom: 0 }}>
-                <div style={{ marginBottom: 8 }}>
-                  <span className="tag">{s.subject.name}</span>
-                  {s.isFree && <span className="tag good">Free</span>}
-                </div>
-                <h3>{s.title}</h3>
-                <p className="muted" style={{ fontSize: 13 }}>{s.description}</p>
-                <small className="muted">by {s.creator.name}</small>
-              </Link>
-            ))}
+          <div className="sim-card-grid">
+            {shown.map((s) => {
+              const initials = (s.creator?.name || 'I')
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((n) => n[0]?.toUpperCase() || '')
+                .join('');
+              return (
+                <Link key={s.id} href={`/simulations/${s.id}`} className="sim-card">
+                  <div className="sim-card-head">
+                    <span className="sim-card-subject">{s.subject.name}</span>
+                    {s.isFree && <span className="sim-card-free">Free</span>}
+                  </div>
+                  <h3 className="sim-card-title">{s.title}</h3>
+                  <p className="sim-card-desc">{s.description}</p>
+                  <div className="sim-card-foot">
+                    <div className="sim-card-author">
+                      <span className="sim-card-avatar" aria-hidden="true">{initials}</span>
+                      <span>{s.creator.name}</span>
+                    </div>
+                    <span className="sim-card-cta">
+                      Open <span className="sim-card-arrow" aria-hidden="true">→</span>
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         )}
       </div>
