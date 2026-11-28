@@ -4,16 +4,16 @@ import { Nav } from '@/components/Chrome';
 
 export const metadata = {
   metadataBase: new URL('https://simulations-frontend.vercel.app'),
-  title: 'SimulationsGH — Practical Business, Marketing & Finance Simulations',
-  description: 'Work through real business, marketing, accounting, and finance case studies on a digital examination sheet.',
+  title: 'SimulationsGH — Practical Business & Management Simulations',
+  description: 'Work through real business and management case studies on a digital examination sheet.',
   icons: {
     icon: '/logo.svg',
     shortcut: '/logo.svg',
     apple: '/logo.svg'
   },
   openGraph: {
-    title: 'SimulationsGH — Practical Business & Finance Simulations',
-    description: 'Solve real case studies in Marketing, Accounting, and Finance on a digital examination sheet.',
+    title: 'SimulationsGH — Practical Business & Management Simulations',
+    description: 'Solve real business and management case studies on a digital examination sheet.',
     url: 'https://simulations-frontend.vercel.app',
     siteName: 'SimulationsGH',
     images: [
@@ -21,15 +21,15 @@ export const metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'SimulationsGH Logo and Platform Preview'
+        alt: 'SimulationsGH — Practical Business & Management Simulations'
       }
     ],
     type: 'website'
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SimulationsGH — Practical Business & Finance Simulations',
-    description: 'Solve real case studies in Marketing, Accounting, and Finance on a digital examination sheet.',
+    title: 'SimulationsGH — Practical Business & Management Simulations',
+    description: 'Solve real business and management case studies on a digital examination sheet.',
     images: ['/og-image.png']
   }
 };
