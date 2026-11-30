@@ -8,6 +8,7 @@ import DashboardShell from '@/components/DashboardShell';
 function List() {
   const [subjects, setSubjects] = useState([]);
   const [sims, setSims] = useState([]);
+  const [myHistory, setMyHistory] = useState({ submitted: [], received: [] });
   const [subject, setSubject] = useState('');
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
@@ -15,6 +16,7 @@ function List() {
   useEffect(() => {
     setSubject(new URLSearchParams(window.location.search).get('subject') || '');
     api('/platform/subjects').then((d) => setSubjects(d.subjects));
+    api('/simulations/my-history').then((d) => setMyHistory(d)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -140,6 +142,74 @@ function List() {
           </div>
         )}
       </div>
+
+      {/* My Submission History */}
+      {myHistory.submitted.length > 0 && (
+        <div className="card scroll" style={{ marginBottom: 0 }}>
+          <h3 style={{ marginBottom: 10 }}>My Submission History ({myHistory.submitted.length})</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Simulation</th>
+                <th>Attempt</th>
+                <th>Submitted To</th>
+                <th>Auto-Score</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {myHistory.submitted.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <Link href={`/simulations/${r.simulation?.id}`} style={{ fontWeight: 600 }}>
+                      {r.simulation?.title || 'Simulation'}
+                    </Link>
+                  </td>
+                  <td>#{r.attemptNumber || 1}</td>
+                  <td>{r.recipientName || r.recipientEmail || 'Lecturer'}</td>
+                  <td>{r.autoCorrect}/{r.autoTotal}</td>
+                  <td>
+                    <span className={`tag ${r.status === 'GRADED' ? 'good' : 'gold'}`}>
+                      {r.status === 'GRADED' ? `${r.score}/100` : 'Submitted'}
+                    </span>
+                  </td>
+                  <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Submissions Sent to Me (as a Colleague or Lecturer) */}
+      {myHistory.received.length > 0 && (
+        <div className="card scroll" style={{ marginBottom: 0 }}>
+          <h3 style={{ marginBottom: 10 }}>Submitted to Me ({myHistory.received.length})</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>From</th>
+                <th>Student ID</th>
+                <th>Simulation</th>
+                <th>Auto-Score</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {myHistory.received.map((r) => (
+                <tr key={r.id}>
+                  <td><b>{r.studentName || r.user?.name}</b><br /><small className="muted">{r.user?.email}</small></td>
+                  <td>{r.studentId || '—'}</td>
+                  <td>{r.simulation?.title || 'Simulation'}</td>
+                  <td>{r.autoCorrect}/{r.autoTotal}</td>
+                  <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </DashboardShell>
   );
 }

@@ -136,6 +136,8 @@ function Play() {
   const [modKey, setModKey] = useState(null);
   const [sim, setSim] = useState(null);
   const [run, setRun] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [recipients, setRecipients] = useState({ instructors: [], colleagues: [] });
   const [unlocked, setUnlocked] = useState(false);
   const [err, setErr] = useState('');
   const [answers, setAnswers] = useState({});
@@ -145,25 +147,40 @@ function Play() {
   const [workings, setWorkings] = useState({});
   const [activeWb, setActiveWb] = useState(null);
   const [showSubmit, setShowSubmit] = useState(false);
-  const [sid, setSid] = useState({ studentName: '', studentId: '' });
+  const [sid, setSid] = useState({
+    studentName: '',
+    studentId: '',
+    recipientMode: 'creator',
+    recipientId: '',
+    recipientEmail: ''
+  });
   const [submitErr, setSubmitErr] = useState('');
+  const [submitSuccess, setSubmitSuccess] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const saveTimer = useRef(null);
 
   const load = () =>
     api(`/simulations/${id}`).then((d) => {
-      setSim(d.simulation); setRun(d.run); setUnlocked(d.solutionsUnlocked);
-      setAnswers(d.run?.answers || {}); setVerified(d.run?.verified || {});
+      setSim(d.simulation);
+      setRun(d.run);
+      setHistory(d.history || []);
+      setUnlocked(d.solutionsUnlocked);
+      setAnswers(d.run?.answers || {});
+      setVerified(d.run?.verified || {});
       const st = d.run?.state || {};
       setGameState(st.game || initialGameState());
       setMemo(st.memo || '');
       setWorkings(st.workings || {});
     }).catch((e) => setErr(e.message));
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    load();
+    api('/simulations/recipients').then((d) => setRecipients(d)).catch(() => {});
+  }, [id]);
 
-  const submitted = run && run.status !== 'DRAFT';
+  // Active workspace is always open for a fresh attempt (submitted runs move to History)
+  const submitted = false;
   const keyOf = (q, s, t) => `${q}::${s}::${t}`;
 
   const persistProgress = async (nextAnswers, nextState) => {
@@ -217,13 +234,51 @@ function Play() {
     setVerified((p) => ({ ...p, [k]: { isCorrect: d.isCorrect } }));
   };
 
+  const clearLocalWorkingSheets = () => {
+    if (typeof window === 'undefined') return;
+    const prefix = `sgh_wb_${id}_`;
+    Object.keys(window.localStorage).forEach((k) => {
+      if (k.startsWith(prefix)) window.localStorage.removeItem(k);
+    });
+  };
+
   const submit = async () => {
     setSubmitErr('');
     try {
+      clearTimeout(saveTimer.current);
       await persistProgress(answers, { game: gameState, memo, workings });
-      await api(`/simulations/${id}/submit`, { method: 'POST', body: sid });
-      setShowSubmit(false); load();
-    } catch (e) { setSubmitErr(e.message); }
+
+      const payload = {
+        studentName: sid.studentName,
+        studentId: sid.studentId
+      };
+      if (sid.recipientMode === 'instructor' && sid.recipientId) {
+        payload.recipientId = sid.recipientId;
+      } else if (sid.recipientMode === 'colleague') {
+        if (sid.recipientId) payload.recipientId = sid.recipientId;
+        else if (sid.recipientEmail.trim()) payload.recipientEmail = sid.recipientEmail.trim();
+      }
+
+      const res = await api(`/simulations/${id}/submit`, { method: 'POST', body: payload });
+      const submittedRun = res.run;
+
+      // Clear active simulation workspace so the student can practise again immediately
+      clearLocalWorkingSheets();
+      setAnswers({});
+      setVerified({});
+      setWorkings({});
+      setMemo('');
+      setGameState(initialGameState());
+      setActiveWb(null);
+      setShowSubmit(false);
+      setSubmitSuccess(
+        `Attempt #${submittedRun?.attemptNumber || history.length + 1} submitted to ${submittedRun?.recipientName || sim?.creator?.name || 'Lecturer'}. Your workspace has been cleared for a fresh attempt.`
+      );
+      setActiveTab('history');
+      load();
+    } catch (e) {
+      setSubmitErr(e.message);
+    }
   };
 
   if (err) return <div className="card"><p className="err">{err}</p></div>;
@@ -262,7 +317,8 @@ function Play() {
       ? [{ label: 'Audit Lab', active: activeTab === 'audit', onClick: () => setActiveTab('audit'), icon: 'M9 17v-6m4 6V7m4 10v-4' }]
       : []),
     { label: 'Decision Game', active: activeTab === 'game', onClick: () => setActiveTab('game'), icon: 'M12 2l3 7h7l-5.5 4.5L18.5 21 12 17l-6.5 4 2-7.5L2 9h7l3-7z' },
-    { label: 'Executive Memo & Submit', active: activeTab === 'memo', onClick: () => setActiveTab('memo'), icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }
+    { label: 'Executive Memo & Submit', active: activeTab === 'memo', onClick: () => setActiveTab('memo'), icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' },
+    { label: `History (${history.length})`, active: activeTab === 'history', onClick: () => setActiveTab('history'), icon: 'M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' }
   ];
 
   return (
@@ -351,6 +407,18 @@ function Play() {
         </div>
       )}
 
+      {/* Submission Confirmation Banner */}
+      {submitSuccess && (
+        <div className="card" style={{ marginBottom: 0, borderColor: '#86efac', background: '#f0fdf4' }}>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="ok" style={{ fontSize: 13 }}>✓ {submitSuccess}</span>
+            <button type="button" className="btn light" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setSubmitSuccess('')}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Primary Lab Tabs */}
       {hasFullSuite && (
         <div className="row" style={{ marginBottom: 14, overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 4 }}>
@@ -367,6 +435,9 @@ function Play() {
           </button>
           <button className={`btn ${activeTab === 'memo' ? '' : 'light'}`} onClick={() => setActiveTab('memo')}>
             4. Memo &amp; Submit
+          </button>
+          <button className={`btn ${activeTab === 'history' ? '' : 'light'}`} onClick={() => setActiveTab('history')}>
+            5. Submission History ({history.length})
           </button>
         </div>
       )}
@@ -505,7 +576,81 @@ function Play() {
         </div>
       )}
 
-      {!submitted && activeTab !== 'memo' && (
+      {/* TAB 5: SUBMISSION HISTORY */}
+      {activeTab === 'history' && (
+        <div className="card" style={{ marginBottom: 0 }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>Your Submission History</h3>
+              <p className="muted" style={{ margin: '2px 0 0', fontSize: 13 }}>
+                Every submitted attempt is preserved here. Your active simulation area is cleared after each submission so you can practise again anytime.
+              </p>
+            </div>
+            <button type="button" className="btn" onClick={() => setActiveTab('cases')}>
+              Start New Attempt →
+            </button>
+          </div>
+
+          {history.length === 0 ? (
+            <p className="muted">You haven&apos;t submitted an attempt for this simulation yet.</p>
+          ) : (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Attempt</th>
+                    <th>Submitted</th>
+                    <th>Submitted To</th>
+                    <th>Student ID</th>
+                    <th>Auto-Score</th>
+                    <th>Grade</th>
+                    <th>Report</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((h) => (
+                    <tr key={h.id}>
+                      <td><b>#{h.attemptNumber || 1}</b></td>
+                      <td>{h.submittedAt ? new Date(h.submittedAt).toLocaleString() : '—'}</td>
+                      <td>
+                        <b>{h.recipientName || sim.creator?.name || 'Lecturer'}</b>
+                        {h.recipientEmail && <><br /><small className="muted">{h.recipientEmail}</small></>}
+                      </td>
+                      <td>{h.studentId || '—'}</td>
+                      <td>{h.autoCorrect}/{h.autoTotal}</td>
+                      <td>
+                        <span className={`tag ${h.status === 'GRADED' ? 'good' : 'gold'}`}>
+                          {h.status === 'GRADED' ? `${h.score}/100` : 'Submitted'}
+                        </span>
+                        {h.feedback && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{h.feedback}</div>}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn light"
+                          style={{ padding: '5px 10px', fontSize: 12 }}
+                          onClick={() => openSolutionsPdf({
+                            sim,
+                            run: h,
+                            answers: h.answers || {},
+                            verified: h.verified || {},
+                            gameState: h.state?.game || initialGameState(),
+                            memo: h.state?.memo || ''
+                          })}
+                        >
+                          📄 PDF
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!submitted && activeTab !== 'memo' && activeTab !== 'history' && (
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
           <button className="btn" onClick={() => setShowSubmit(true)}>Submit simulation</button>
         </div>
@@ -533,16 +678,97 @@ function Play() {
         />
       )}
 
-      {/* Student ID Submission Modal */}
+      {/* Student ID & Recipient Submission Modal */}
       {showSubmit && (
         <div className="modal-bg" onClick={() => setShowSubmit(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Enter Student ID</h3>
-            <p className="muted">Your lecturer uses this to grade you. You cannot change answers after submitting.</p>
-            <label>Full name</label><input value={sid.studentName} onChange={(e) => setSid({ ...sid, studentName: e.target.value })} />
-            <label>Student ID</label><input autoFocus value={sid.studentId} onChange={(e) => setSid({ ...sid, studentId: e.target.value })} />
+          <div className="modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <h3>Submit Simulation</h3>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Your submission will be saved to your history and sent to your chosen recipient. Your workspace will then clear so you can practise again.
+            </p>
+            <label>Full name</label>
+            <input value={sid.studentName} onChange={(e) => setSid({ ...sid, studentName: e.target.value })} placeholder="Your full name" />
+            <label>Student ID</label>
+            <input autoFocus value={sid.studentId} onChange={(e) => setSid({ ...sid, studentId: e.target.value })} placeholder="e.g. 10928374" />
+
+            <label>Submit to</label>
+            <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+              <button
+                type="button"
+                className={`btn ${sid.recipientMode === 'creator' ? '' : 'light'}`}
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => setSid({ ...sid, recipientMode: 'creator', recipientId: '', recipientEmail: '' })}
+              >
+                Course Lecturer ({sim.creator?.name})
+              </button>
+              <button
+                type="button"
+                className={`btn ${sid.recipientMode === 'instructor' ? '' : 'light'}`}
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => setSid({ ...sid, recipientMode: 'instructor', recipientId: recipients.instructors[0]?.id || '', recipientEmail: '' })}
+              >
+                Choose Lecturer
+              </button>
+              <button
+                type="button"
+                className={`btn ${sid.recipientMode === 'colleague' ? '' : 'light'}`}
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => setSid({ ...sid, recipientMode: 'colleague', recipientId: '', recipientEmail: '' })}
+              >
+                Send to Colleague
+              </button>
+            </div>
+
+            {sid.recipientMode === 'instructor' && (
+              <>
+                <label>Select Lecturer / Instructor</label>
+                <select
+                  value={sid.recipientId}
+                  onChange={(e) => setSid({ ...sid, recipientId: e.target.value })}
+                >
+                  {recipients.instructors.map((ins) => (
+                    <option key={ins.id} value={ins.id}>
+                      {ins.name} ({ins.email})
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            {sid.recipientMode === 'colleague' && (
+              <>
+                {recipients.colleagues.length > 0 && (
+                  <>
+                    <label>Choose Colleague (or enter email below)</label>
+                    <select
+                      value={sid.recipientId}
+                      onChange={(e) => setSid({ ...sid, recipientId: e.target.value, recipientEmail: '' })}
+                    >
+                      <option value="">— Enter colleague email manually —</option>
+                      {recipients.colleagues.map((col) => (
+                        <option key={col.id} value={col.id}>
+                          {col.name} ({col.email})
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                {!sid.recipientId && (
+                  <>
+                    <label>Colleague&apos;s Email</label>
+                    <input
+                      type="email"
+                      value={sid.recipientEmail}
+                      onChange={(e) => setSid({ ...sid, recipientEmail: e.target.value })}
+                      placeholder="colleague@university.edu"
+                    />
+                  </>
+                )}
+              </>
+            )}
+
             {submitErr && <p className="err">{submitErr}</p>}
-            <div className="row" style={{ marginTop: 14 }}>
+            <div className="row" style={{ marginTop: 16 }}>
               <button className="btn" onClick={submit}>Confirm &amp; submit</button>
               <button className="btn light" onClick={() => setShowSubmit(false)}>Cancel</button>
             </div>
