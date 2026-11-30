@@ -80,7 +80,8 @@ export default function WorkbenchDrawer({
     Array.isArray(initialPages) && initialPages.length > 0 ? initialPages : [[]]
   );
   const [finalAnswer, setFinalAnswer] = useState(initialAnswer ?? '');
-  const [showCaseDetails, setShowCaseDetails] = useState(true);
+  const [showCaseDetails, setShowCaseDetails] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loadedKey, setLoadedKey] = useState(null);
@@ -179,7 +180,7 @@ export default function WorkbenchDrawer({
             aria-label="Click outside to close sheet"
           />
 
-          <div className="wb-drawer wb-exam-drawer">
+          <div className={`wb-drawer wb-exam-drawer ${isExpanded ? 'is-expanded' : ''}`}>
             {/* Examination Sheet Header */}
             <div className="exam-sheet-header">
               <div className="exam-sheet-title-wrap">
@@ -191,11 +192,19 @@ export default function WorkbenchDrawer({
               <div className="wb-header-actions">
                 <button
                   type="button"
+                  onClick={() => setIsExpanded((v) => !v)}
+                  className="exam-peek-btn"
+                  title={isExpanded ? 'Switch to compact width' : 'Expand working sheet'}
+                >
+                  {isExpanded ? '⤡ Compact' : '⤢ Expand'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setIsMinimized(true)}
                   className="exam-peek-btn"
                   title="Minimize sheet to view case study"
                 >
-                  👁 Peek at Case
+                  👁 Peek
                 </button>
                 <button
                   type="button"

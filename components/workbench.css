@@ -1750,3 +1750,33 @@
 .wb-resume-btn:hover {
   background: #1e293b;
 }
+
+/* Compact Default Working Sheet + Expandable Toggle */
+.wb-exam-drawer {
+  width: 100%;
+  max-width: 94vw;
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 641px) {
+  .wb-exam-drawer {
+    width: 460px;
+  }
+  .wb-exam-drawer.is-expanded {
+    width: 860px;
+    max-width: 96vw;
+  }
+}
+
+.wb-exam-drawer .exam-sheet-body {
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+.wb-exam-drawer .exam-paper-surface {
+  min-height: 210px;
+}
+
+.wb-exam-drawer.is-expanded .exam-paper-surface {
+  min-height: 360px;
+}
