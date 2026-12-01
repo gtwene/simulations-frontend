@@ -95,13 +95,14 @@ export default function Home() {
         <div className="hm-hero-grid">
           <div className="hm-hero-left">
             <div className="hm-meta-line hm-enter" style={{ '--d': '0ms' }}>
-              <span>SimulationsGH</span>
-              <span className="hm-meta-sep">/</span>
+              <span className="hm-pill-dot" aria-hidden="true" />
               <span>
                 {settings?.mode === 'PAID'
                   ? `GH₵${settings.priceGhs} per ${settings.billingDays} days`
                   : 'Open Academic Access'}
               </span>
+              <span className="hm-meta-sep">·</span>
+              <span>Built for Ghanaian universities</span>
             </div>
 
             <h1 className="hm-display hm-enter" style={{ '--d': '90ms' }}>
@@ -118,14 +119,20 @@ export default function Home() {
                 <span className="hm-arrow" aria-hidden="true">→</span>
               </Link>
               {!user ? (
-                <Link className="hm-text-link" href="/login">
-                  Already have an account? Sign in
+                <Link className="hm-ghost-btn" href="/login">
+                  Sign in
                 </Link>
               ) : (
-                <a className="hm-text-link" href="#catalog">
+                <a className="hm-ghost-btn" href="#catalog">
                   Browse subjects ↓
                 </a>
               )}
+            </div>
+
+            <div className="hm-trust hm-enter" style={{ '--d': '340ms' }}>
+              <span>✓ Timed graded tests</span>
+              <span>✓ Auto-marked answers</span>
+              <span>✓ Handwritten working sheets</span>
             </div>
           </div>
 
@@ -230,6 +237,96 @@ export default function Home() {
           </div>
         </div>
       </section>
+      {/* How it works */}
+      <section className="hm-band hm-band-tint">
+        <div className="hm-wrap">
+          <div className="hm-catalog-head" data-reveal style={{ '--d': '0ms' }}>
+            <span className="hm-col-label">How it works</span>
+            <h2 className="hm-section-title">From case study to graded result in three steps</h2>
+          </div>
+          <div className="hm-steps">
+            {[
+              ['01', 'Read the case', 'Open a simulation, study the financial tables and case brief, then pick the question you want to tackle.'],
+              ['02', 'Show your working', 'Type or hand-write on a lined digital examination sheet. Your formula, substitution and answer are all captured.'],
+              ['03', 'Submit & get marked', 'Send it to your lecturer or a colleague, or sit a timed Graded Test and get an instant score like 7/10.']
+            ].map(([n, t, d], i) => (
+              <div className="hm-step" key={n} data-reveal style={{ '--d': `${i * 100}ms` }}>
+                <span className="hm-step-num">{n}</span>
+                <h3>{t}</h3>
+                <p>{d}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Feature grid */}
+      <section className="hm-band">
+        <div className="hm-wrap">
+          <div className="hm-catalog-head" data-reveal style={{ '--d': '0ms' }}>
+            <span className="hm-col-label">Platform</span>
+            <h2 className="hm-section-title">Everything an exam-style practice needs</h2>
+          </div>
+          <div className="hm-features">
+            {[
+              ['✎', 'Digital working sheet', 'Draggable, resizable sheet with typing, pen, eraser, multi-page and one-click cleanup.'],
+              ['⏱', 'Timed Graded Tests', 'Admin-regulated timers, anti-leave auto-submit and instant X/N scoring.'],
+              ['✓', 'Server-verified marking', 'Answers are checked on the server with rounding and tolerance rules.'],
+              ['⚖', 'Boardroom decision game', 'Multi-round budget allocation across departments with an executive memo.'],
+              ['⇄', 'Send to lecturer or peer', 'Choose who receives your submission and let them review your full working as a PDF.'],
+              ['◎', 'Role-based control', 'Admins, lecturers and students each get a dashboard built for their job.']
+            ].map(([ico, t, d], i) => (
+              <div className="hm-feature" key={t} data-reveal style={{ '--d': `${(i % 3) * 90}ms` }}>
+                <span className="hm-feature-ico" aria-hidden="true">{ico}</span>
+                <h3>{t}</h3>
+                <p>{d}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Closing CTA */}
+      <section className="hm-cta-band">
+        <div className="hm-wrap hm-cta-inner" data-reveal style={{ '--d': '0ms' }}>
+          <h2>Ready to practise the way exams are really marked?</h2>
+          <p>Join students and lecturers already using SimulationsGH to turn case studies into confidence.</p>
+          <div className="hm-actions" style={{ justifyContent: 'center' }}>
+            <Link className="hm-cta-btn" href={user ? '/simulations' : '/signup'}>
+              {user ? 'Open dashboard' : 'Create free account'} →
+            </Link>
+            {!user && <Link className="hm-cta-ghost" href="/signup?creator=1">I&apos;m a lecturer</Link>}
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="hm-footer">
+        <div className="hm-wrap hm-footer-grid">
+          <div>
+            <div className="hm-footer-brand">
+              <img src="/logo.svg" alt="" width={28} height={28} style={{ borderRadius: 8 }} />
+              <span>SimulationsGH</span>
+            </div>
+            <p className="hm-footer-tag">Practical Business &amp; Management Simulations.</p>
+          </div>
+          <div>
+            <span className="hm-footer-h">Platform</span>
+            <Link href={user ? '/simulations' : '/login'}>Simulations</Link>
+            <a href="#catalog">Subjects</a>
+          </div>
+          <div>
+            <span className="hm-footer-h">Account</span>
+            <Link href="/login">Sign in</Link>
+            <Link href="/signup">Student sign up</Link>
+            <Link href="/signup?creator=1">Lecturer sign up</Link>
+          </div>
+        </div>
+        <div className="hm-wrap hm-footer-base">
+          <span>© {new Date().getFullYear()} simulationsgh.com. All rights reserved.</span>
+          <span>Made for students in Ghana</span>
+        </div>
+      </footer>
     </div>
   );
 }

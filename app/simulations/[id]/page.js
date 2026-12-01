@@ -569,7 +569,7 @@ function Play() {
 
       {/* Primary Lab Tabs */}
       {hasFullSuite && (
-        <div className="row" style={{ marginBottom: 14, overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 4 }}>
+        <div className="row lab-tabs">
           <button className={`btn ${activeTab === 'cases' ? '' : 'light'}`} onClick={() => switchTab('cases')}>
             1. Cases &amp; Questions ({(c.questions || []).length})
           </button>
@@ -604,7 +604,7 @@ function Play() {
               {(c.categories || [{ id: 'all', number: '', title: 'Modules', modules: modules.map((m) => m.key) }]).map((cat) => (
                 <div key={cat.id} style={{ marginBottom: 10 }}>
                   <small className="muted"><b>{cat.number && `Category ${cat.number} · `}{cat.title}</b></small>
-                  <div className="row" style={{ marginTop: 6 }}>
+                  <div className="row toc-chips" style={{ marginTop: 8 }}>
                     {modules.filter((m) => cat.modules.includes(m.key)).map((m) => (
                       <button key={m.key} className={`btn ${activeMod?.key === m.key ? '' : 'light'}`} onClick={() => setModKey(m.key)}>
                         {m.number}. {m.shortTitle}
@@ -624,7 +624,7 @@ function Play() {
               {(activeMod.formulas || []).map((f, i) => (
                 <div className="sub" key={i}>
                   <b>{f.name}</b>
-                  <div style={{ background: 'var(--forest)', color: 'var(--gold2)', padding: '8px 12px', borderRadius: 10, fontFamily: 'monospace', margin: '8px 0', overflowX: 'auto' }}>{f.expression}</div>
+                  <div className="formula-box">{f.expression}</div>
                   <small className="muted">{f.legend}</small>
                 </div>
               ))}
