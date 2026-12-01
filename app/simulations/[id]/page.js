@@ -156,6 +156,10 @@ function Play() {
   });
   const [submitErr, setSubmitErr] = useState('');
   const [submitSuccess, setSubmitSuccess] = useState('');
+  const [testAnswers, setTestAnswers] = useState({});
+  const [testResult, setTestResult] = useState(null);
+  const [testErr, setTestErr] = useState('');
+  const [testBusy, setTestBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const saveTimer = useRef(null);
@@ -287,9 +291,47 @@ function Play() {
   const c = sim.content || {};
   const modules = c.modules || [];
   const hasAuditLab = Boolean(c.auditLab?.questions?.length);
-  const hasFullSuite = modules.length > 0 || hasAuditLab;
+  const hasGradedTest = Boolean(c.gradedTest?.questions?.length);
+  const hasFullSuite = modules.length > 0 || hasAuditLab || hasGradedTest;
   const activeMod = modules.find((m) => m.key === modKey) || modules[0];
   const shownQuestions = modules.length ? (c.questions || []).filter((q) => q.topicKey === activeMod?.key) : (c.questions || []);
+
+  const testQuestions = c.gradedTest?.questions || [];
+  const testTargets = testQuestions.flatMap((q) =>
+    (q.subQuestions || []).filter((s) => s.type === 'CALCULATION').flatMap((s) => (s.targets || []).map((t) => `${q.id}::${s.id}::${t.id}`))
+  );
+  const testAnsweredCount = testTargets.filter((k) => String(testAnswers[k] ?? '').trim() !== '').length;
+
+  const handleTestSubmit = async () => {
+    setTestErr('');
+    if (testAnsweredCount < testTargets.length) {
+      setTestErr(`Please answer all ${testTargets.length} questions before submitting (${testTargets.length - testAnsweredCount} remaining).`);
+      return;
+    }
+    setTestBusy(true);
+    try {
+      const d = await api(`/simulations/${id}/test-submit`, {
+        method: 'POST',
+        body: {
+          answers: testAnswers,
+          workings,
+          studentName: sid.studentName || undefined,
+          studentId: sid.studentId || undefined
+        }
+      });
+      setTestResult(d.result);
+      load();
+    } catch (e) {
+      setTestErr(e.message);
+    }
+    setTestBusy(false);
+  };
+
+  const handleRetakeTest = () => {
+    setTestAnswers({});
+    setTestResult(null);
+    setTestErr('');
+  };
 
   // Compute overall accuracy across cases + audit lab
   const allCalcTargets = [...(c.questions || []), ...(c.auditLab?.questions || [])].flatMap((q) =>
@@ -315,6 +357,9 @@ function Play() {
     { label: 'Cases & Questions', active: activeTab === 'cases', onClick: () => setActiveTab('cases'), icon: 'M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z' },
     ...(hasAuditLab
       ? [{ label: 'Audit Lab', active: activeTab === 'audit', onClick: () => setActiveTab('audit'), icon: 'M9 17v-6m4 6V7m4 10v-4' }]
+      : []),
+    ...(hasGradedTest
+      ? [{ label: `Graded Test (${testTargets.length})`, active: activeTab === 'test', onClick: () => setActiveTab('test'), icon: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' }]
       : []),
     { label: 'Decision Game', active: activeTab === 'game', onClick: () => setActiveTab('game'), icon: 'M12 2l3 7h7l-5.5 4.5L18.5 21 12 17l-6.5 4 2-7.5L2 9h7l3-7z' },
     { label: 'Executive Memo & Submit', active: activeTab === 'memo', onClick: () => setActiveTab('memo'), icon: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' },
@@ -430,6 +475,11 @@ function Play() {
               2. Audit Lab ({auditCorrect}/{auditTargets.length})
             </button>
           )}
+          {hasGradedTest && (
+            <button className={`btn ${activeTab === 'test' ? '' : 'light'}`} onClick={() => setActiveTab('test')}>
+              Graded Test ({testResult ? testResult.scoreText : `${testAnsweredCount}/${testTargets.length}`})
+            </button>
+          )}
           <button className={`btn ${activeTab === 'game' ? '' : 'light'}`} onClick={() => setActiveTab('game')}>
             3. Decision Game (R{gameState?.currentRound || 1})
           </button>
@@ -517,6 +567,161 @@ function Play() {
               onOpenWorkbench={setActiveWb}
             />
           ))}
+        </>
+      )}
+
+      {/* GRADED TEST TAB (No Verify Buttons — Answer All & Auto-Grade X/N) */}
+      {activeTab === 'test' && hasGradedTest && (
+        <>
+          <div className="card" style={{ marginBottom: 0 }}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <span className="tag gold">Timed / Exam Mode · No Pre-Verification</span>
+                <h3 style={{ marginTop: 8 }}>{c.gradedTest.title || 'Graded Assessment Test'}</h3>
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  {c.gradedTest.instructions || 'Answer every question below and submit all at once for automatic marking.'}
+                </p>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Progress</div>
+                <div style={{ fontSize: 20, fontWeight: 700 }}>{testAnsweredCount} / {testTargets.length}</div>
+              </div>
+            </div>
+          </div>
+
+          {testResult ? (
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div>
+                  <span className={`tag ${testResult.percentage >= 50 ? 'good' : 'bad'}`}>Test Marked &amp; Graded</span>
+                  <h2 style={{ margin: '8px 0 4px' }}>
+                    Your Score: {testResult.correct} / {testResult.total} ({testResult.percentage}%)
+                  </h2>
+                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                    Saved to your Submission History automatically.
+                  </p>
+                </div>
+                <button type="button" className="btn" onClick={handleRetakeTest}>
+                  Retake Test →
+                </button>
+              </div>
+
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Q#</th>
+                      <th>Question</th>
+                      <th>Your Answer</th>
+                      <th>Official Answer</th>
+                      <th>Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {testResult.breakdown.map((b) => (
+                      <tr key={b.key}>
+                        <td><b>Q{b.questionNumber}</b></td>
+                        <td>{b.questionTitle}<br /><small className="muted">{b.label}</small></td>
+                        <td><b>{b.submittedValue}</b>{b.unit ? ` ${b.unit}` : ''}</td>
+                        <td><b>{b.expectedValue}</b>{b.unit ? ` ${b.unit}` : ''}</td>
+                        <td>
+                          <span className={`tag ${b.isCorrect ? 'good' : 'bad'}`}>
+                            {b.isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <>
+              {testQuestions.map((q, qi) => (
+                <div className="card" key={q.id} style={{ marginBottom: 0 }}>
+                  <h3>Question {q.questionNumber || qi + 1}: {q.title}</h3>
+                  {q.scenario && <p style={{ whiteSpace: 'pre-line' }}>{q.scenario}</p>}
+                  <Table data={q.tableData} />
+                  {(q.subQuestions || []).map((s) => (
+                    <div className="sub" key={s.id}>
+                      <b>({s.label}) {s.prompt}</b>
+                      {(s.targets || []).map((t) => {
+                        const k = `${q.id}::${s.id}::${t.id}`;
+                        const val = testAnswers[k] ?? '';
+                        const hasWorking = Array.isArray(workings?.[k]) && workings[k].some((pg) =>
+                          Array.isArray(pg) ? pg.length > 0 : (pg?.strokes?.length > 0 || Boolean(pg?.text?.trim()))
+                        );
+                        return (
+                          <div key={t.id} style={{ marginTop: 10 }}>
+                            <label style={{ marginTop: 0 }}>
+                              {t.label} {t.unit && <span className="muted">({t.unit})</span>}
+                            </label>
+                            <div className="row">
+                              <input
+                                className="grow"
+                                inputMode="decimal"
+                                value={val}
+                                onChange={(e) => {
+                                  setTestAnswers((prev) => ({ ...prev, [k]: e.target.value }));
+                                  if (testErr) setTestErr('');
+                                }}
+                                placeholder="Enter your answer…"
+                              />
+                              <button
+                                type="button"
+                                className="btn light"
+                                style={{ fontSize: 12, padding: '8px 12px' }}
+                                onClick={() => setActiveWb({
+                                  key: k,
+                                  isTest: true,
+                                  questionNumber: q.questionNumber || qi + 1,
+                                  questionTitle: q.title || '',
+                                  questionPrompt: s.prompt || '',
+                                  questionScenario: q.scenario || '',
+                                  tableData: q.tableData || null,
+                                  label: t.label || s.prompt,
+                                  unit: t.unit || ''
+                                })}
+                              >
+                                ✎ Working Sheet{hasWorking ? ' ✓' : ''}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              ))}
+
+              <div className="card" style={{ marginBottom: 0 }}>
+                <div className="row" style={{ gap: 12, marginBottom: 12 }}>
+                  <div className="grow">
+                    <label style={{ marginTop: 0 }}>Full Name (optional)</label>
+                    <input value={sid.studentName} onChange={(e) => setSid({ ...sid, studentName: e.target.value })} placeholder="Your full name" />
+                  </div>
+                  <div className="grow">
+                    <label style={{ marginTop: 0 }}>Student ID (optional)</label>
+                    <input value={sid.studentId} onChange={(e) => setSid({ ...sid, studentId: e.target.value })} placeholder="e.g. 10928374" />
+                  </div>
+                </div>
+                {testErr && <p className="err">{testErr}</p>}
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="muted" style={{ fontSize: 13 }}>
+                    Answered <b>{testAnsweredCount} of {testTargets.length}</b> questions.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={testBusy}
+                    onClick={handleTestSubmit}
+                  >
+                    {testBusy ? 'Marking Test…' : `Submit All ${testTargets.length} Answers & Grade`}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </>
       )}
 
@@ -650,7 +855,7 @@ function Play() {
         </div>
       )}
 
-      {!submitted && activeTab !== 'memo' && activeTab !== 'history' && (
+      {!submitted && activeTab !== 'memo' && activeTab !== 'history' && activeTab !== 'test' && (
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
           <button className="btn" onClick={() => setShowSubmit(true)}>Submit simulation</button>
         </div>
@@ -668,12 +873,16 @@ function Play() {
           timelineData={activeWb.timelineData}
           label={activeWb.label}
           unit={activeWb.unit}
-          initialAnswer={answers[activeWb.key] ?? ''}
+          initialAnswer={activeWb.isTest ? (testAnswers[activeWb.key] ?? '') : (answers[activeWb.key] ?? '')}
           initialPages={workings[activeWb.key]}
           readOnly={submitted}
           storageKey={`sgh_wb_${id}_${activeWb.key}`}
           onSaveWorking={(pages) => handleWorkingChange(activeWb.key, pages)}
-          onApply={(val) => setAnswer(activeWb.key, val)}
+          onApply={(val) =>
+            activeWb.isTest
+              ? setTestAnswers((prev) => ({ ...prev, [activeWb.key]: val }))
+              : setAnswer(activeWb.key, val)
+          }
           onClose={() => setActiveWb(null)}
         />
       )}
