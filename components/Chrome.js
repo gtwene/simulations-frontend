@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 
 const isFullScreenRoute = (pathname = '') =>
+  pathname === '/' ||
   pathname.startsWith('/simulations') ||
   pathname === '/creator' ||
   pathname === '/admin' ||

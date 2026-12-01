@@ -1,330 +1,482 @@
 'use client';
+import './landing.css';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
+/* ---------- small animation helpers ---------- */
+function useReveal(dep) {
+  useEffect(() => {
+    const nodes = document.querySelectorAll('[data-rv]');
+    if (!('IntersectionObserver' in window)) {
+      nodes.forEach((n) => n.classList.add('in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (es) =>
+        es.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add('in');
+            io.unobserve(e.target);
+          }
+        }),
+      { threshold: 0.14, rootMargin: '0px 0px -40px 0px' }
+    );
+    nodes.forEach((n) => io.observe(n));
+    return () => io.disconnect();
+  }, [dep]);
+}
+
+function CountUp({ to, suffix = '', duration = 1600 }) {
+  const ref = useRef(null);
+  const [val, setVal] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let raf = 0;
+    const run = () => {
+      const t0 = performance.now();
+      const tick = (t) => {
+        const p = Math.min(1, (t - t0) / duration);
+        const eased = 1 - Math.pow(1 - p, 4);
+        setVal(Math.round(eased * to));
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          run();
+          io.disconnect();
+        }
+      },
+      { threshold: 0.4 }
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [to, duration]);
+  return (
+    <span ref={ref}>
+      {val}
+      {suffix}
+    </span>
+  );
+}
+
+function Words({ text, start = 0, step = 55, className = '' }) {
+  return (
+    <>
+      {text.split(' ').map((w, i) => (
+        <span className="v2-word" key={i}>
+          <span className={`v2-word-in ${className}`} style={{ '--i': start + i * step + 'ms' }}>
+            {w}&nbsp;
+          </span>
+        </span>
+      ))}
+    </>
+  );
+}
+
 export default function Home() {
   const { user } = useAuth();
   const [subjects, setSubjects] = useState([]);
   const [settings, setSettings] = useState(null);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const pageRef = useRef(null);
-  const videoRef = useRef(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const heroCard = useRef(null);
+  const vidWrap = useRef(null);
 
   useEffect(() => {
     api('/platform/subjects').then((d) => setSubjects(d.subjects)).catch(() => {});
     api('/platform/settings').then((d) => setSettings(d.settings)).catch(() => {});
   }, []);
 
-  // Scroll-triggered reveal animations via IntersectionObserver
+  useReveal(subjects.length);
+
   useEffect(() => {
-    const root = pageRef.current;
-    if (!root) return;
-
-    const nodes = root.querySelectorAll('[data-reveal]');
-    if (!('IntersectionObserver' in window)) {
-      nodes.forEach((el) => el.classList.add('is-visible'));
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
-    );
-
-    nodes.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [subjects.length]);
-
-  // Subtle scroll progress bar + hero video parallax
-  useEffect(() => {
-    let rafId = 0;
+    let raf = 0;
     const onScroll = () => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const y = window.scrollY || 0;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        setScrolled(y > 24);
         const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        setScrollProgress(Math.min(100, Math.max(0, (y / max) * 100)));
-        if (videoRef.current) {
-          const shift = Math.min(120, y * 0.22);
-          videoRef.current.style.transform = `translate3d(0, ${shift}px, 0) scale(1.06)`;
+        setProgress((y / max) * 100);
+        if (vidWrap.current) {
+          const r = vidWrap.current.getBoundingClientRect();
+          const vh = window.innerHeight;
+          const p = Math.min(1, Math.max(0, 1 - r.top / vh));
+          vidWrap.current.style.setProperty('--p', p.toFixed(3));
         }
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => {
-      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(raf);
       window.removeEventListener('scroll', onScroll);
     };
   }, []);
 
-  const totalSimulations = subjects.reduce((sum, s) => sum + (s._count?.simulations || 0), 0);
+  // 3D tilt on hero sheet
+  const onTilt = (e) => {
+    const el = heroCard.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`);
+    el.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`);
+  };
+  const resetTilt = () => {
+    const el = heroCard.current;
+    if (!el) return;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+  };
+
+  // cursor spotlight on cards
+  const spot = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+  };
+
+  // magnetic buttons
+  const magnet = (e) => {
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const x = e.clientX - (r.left + r.width / 2);
+    const y = e.clientY - (r.top + r.height / 2);
+    el.style.transform = `translate(${x * 0.18}px, ${y * 0.28}px)`;
+  };
+  const unmagnet = (e) => {
+    e.currentTarget.style.transform = '';
+  };
+
+  const totalSims = subjects.reduce((s, x) => s + (x._count?.simulations || 0), 0);
+  const marquee = (subjects.length ? subjects.map((s) => s.name) : ['Marketing', 'Finance', 'Accounting', 'Management', 'Economics'])
+    .concat(['Case Studies', 'Graded Tests', 'Decision Games', 'Audit Labs']);
+
+  const cta = user ? '/simulations' : '/signup';
 
   return (
-    <div ref={pageRef} className="hm-page">
-      {/* Subtle Top Scroll Progress Hairline */}
-      <div className="hm-scroll-bar" aria-hidden="true">
-        <div className="hm-scroll-fill" style={{ width: `${scrollProgress}%` }} />
-      </div>
+    <div className="v2">
+      <div className="v2-progress" style={{ transform: `scaleX(${progress / 100})` }} />
 
-      {/* Full-Viewport Video Hero */}
-      <section className="hm-hero">
-        <video
-          ref={videoRef}
-          className="hm-video"
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="metadata"
-          aria-hidden="true"
-        >
-          <source src="/simulation-vid1.mp4" type="video/mp4" />
-        </video>
-        <div className="hm-video-veil" aria-hidden="true" />
+      {/* NAV */}
+      <header className={`v2-nav ${scrolled ? 'is-scrolled' : ''}`}>
+        <Link href="/" className="v2-brand">
+          <img src="/logo.svg" alt="" width={30} height={30} />
+          <span>Simulations<b>GH</b></span>
+        </Link>
+        <nav className="v2-links">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#catalog">Subjects</a>
+          <a href="#audience">For lecturers</a>
+        </nav>
+        <div className="v2-nav-cta">
+          {user ? (
+            <Link href="/simulations" className="v2-btn v2-btn-dark">Open dashboard</Link>
+          ) : (
+            <>
+              <Link href="/login" className="v2-link-quiet">Log in</Link>
+              <Link href="/signup" className="v2-btn v2-btn-dark">Get started</Link>
+            </>
+          )}
+        </div>
+      </header>
 
-        <div className="hm-hero-grid">
-          <div className="hm-hero-left">
-            <div className="hm-meta-line hm-enter" style={{ '--d': '0ms' }}>
-              <span className="hm-pill-dot" aria-hidden="true" />
-              <span>
-                {settings?.mode === 'PAID'
-                  ? `GH₵${settings.priceGhs} per ${settings.billingDays} days`
-                  : 'Open Academic Access'}
-              </span>
-              <span className="hm-meta-sep">·</span>
-              <span>Built for Ghanaian universities</span>
+      {/* HERO */}
+      <section className="v2-hero">
+        <div className="v2-mesh" aria-hidden="true">
+          <i className="b1" /><i className="b2" /><i className="b3" />
+          <span className="v2-grid" />
+        </div>
+
+        <div className="v2-hero-inner">
+          <div className="v2-hero-copy">
+            <div className="v2-eyebrow v2-fade" style={{ '--d': '0ms' }}>
+              <span className="v2-live" />
+              {settings?.mode === 'PAID'
+                ? `GH₵${settings.priceGhs} per ${settings.billingDays} days`
+                : 'Open academic access'}
+              <em>New: Timed Graded Tests</em>
             </div>
 
-            <h1 className="hm-display hm-enter" style={{ '--d': '90ms' }}>
-              Work through real business cases, <em>the way exams actually work.</em>
+            <h1 className="v2-h1">
+              <Words text="Practise business cases" start={120} />
+              <br />
+              <Words text="the way exams are" start={380} />{' '}
+              <Words text="actually marked." start={600} className="v2-grad" />
             </h1>
 
-            <p className="hm-intro hm-enter" style={{ '--d': '180ms' }}>
-              Read financial tables, write or type your own mathematical working on lined paper, and defend your decisions — built for Marketing, Finance, Accounting, and Management students.
+            <p className="v2-sub v2-fade" style={{ '--d': '900ms' }}>
+              Study real financial tables, show your full working on a digital examination sheet, and get
+              instantly graded. Built for Marketing, Finance, Accounting and Management students.
             </p>
 
-            <div className="hm-actions hm-enter" style={{ '--d': '260ms' }}>
-              <Link className="hm-primary-btn" href={user ? '/simulations' : '/signup'}>
-                <span>{user ? 'Open dashboard' : 'Start practising'}</span>
-                <span className="hm-arrow" aria-hidden="true">→</span>
+            <div className="v2-cta-row v2-fade" style={{ '--d': '1050ms' }}>
+              <Link href={cta} className="v2-btn v2-btn-primary v2-btn-lg" onMouseMove={magnet} onMouseLeave={unmagnet}>
+                {user ? 'Open dashboard' : 'Start practising free'}
+                <span className="v2-arrow">→</span>
               </Link>
-              {!user ? (
-                <Link className="hm-ghost-btn" href="/login">
-                  Sign in
-                </Link>
-              ) : (
-                <a className="hm-ghost-btn" href="#catalog">
-                  Browse subjects ↓
-                </a>
-              )}
+              <a href="#how" className="v2-btn v2-btn-ghost v2-btn-lg">
+                <span className="v2-play">▶</span> See how it works
+              </a>
             </div>
 
-            <div className="hm-trust hm-enter" style={{ '--d': '340ms' }}>
-              <span>✓ Timed graded tests</span>
-              <span>✓ Auto-marked answers</span>
-              <span>✓ Handwritten working sheets</span>
-            </div>
+            <ul className="v2-proof v2-fade" style={{ '--d': '1200ms' }}>
+              <li><b>Auto-marked</b> answers</li>
+              <li><b>Timed</b> graded tests</li>
+              <li><b>PDF</b> reports</li>
+            </ul>
           </div>
 
-          <div className="hm-hero-right hm-enter" style={{ '--d': '340ms' }}>
-            <div className="hm-hero-stat">
-              <span className="hm-hero-stat-val">{subjects.length || 4}</span>
-              <span className="hm-hero-stat-lbl">Academic disciplines</span>
+          {/* Hero visual: interactive working sheet */}
+          <div
+            className="v2-hero-visual v2-fade"
+            style={{ '--d': '500ms' }}
+            onMouseMove={onTilt}
+            onMouseLeave={resetTilt}
+          >
+            <div className="v2-sheet" ref={heroCard}>
+              <div className="v2-sheet-bar">
+                <span /><span /><span />
+                <strong>Mathematical Working Sheet</strong>
+                <em>Question 1</em>
+              </div>
+              <div className="v2-sheet-body">
+                <div className="v2-sheet-tools">
+                  <b>⌨ Type</b><b className="on">✎ Write</b><b>⌫ Eraser</b>
+                </div>
+                <div className="v2-paper">
+                  <div className="v2-line l1">
+                    <span>=</span>
+                    <div className="v2-frac"><u>2000</u><u className="x">2300</u></div>
+                    <span className="v2-times">×</span><span>100</span>
+                  </div>
+                  <svg className="v2-ink" viewBox="0 0 320 60" fill="none">
+                    <path d="M8 38 C 40 10, 70 60, 104 30 S 170 14, 200 38 S 270 52, 312 24" />
+                  </svg>
+                  <div className="v2-line l3"><span>=</span><b className="v2-answer">86.96%</b></div>
+                </div>
+              </div>
+              <div className="v2-sheet-foot">
+                <span>Final answer</span>
+                <div className="v2-input">86.96<i className="v2-caret" /></div>
+              </div>
             </div>
-            <div className="hm-hero-stat">
-              <span className="hm-hero-stat-val">{totalSimulations || 1}+</span>
-              <span className="hm-hero-stat-lbl">Published simulations</span>
+
+            <div className="v2-chip c1"><span className="v2-chip-ico ok">✓</span><div><b>Correct</b><small>Verified by server</small></div></div>
+            <div className="v2-chip c2"><span className="v2-chip-ico tm">⏱</span><div><b>24:59</b><small>Time remaining</small></div></div>
+            <div className="v2-chip c3"><div className="v2-score"><b>8</b><small>/10</small></div><div><b>Graded Test</b><small>Instant result</small></div></div>
+          </div>
+        </div>
+
+        <a href="#marquee" className="v2-scroll" aria-label="Scroll">
+          <span /><i>Scroll</i>
+        </a>
+      </section>
+
+      {/* MARQUEE */}
+      <section id="marquee" className="v2-marquee" aria-hidden="true">
+        <div className="v2-marquee-track">
+          {[...marquee, ...marquee].map((m, i) => (
+            <span key={i}><i>✦</i>{m}</span>
+          ))}
+        </div>
+      </section>
+
+      {/* STATS */}
+      <section className="v2-stats">
+        <div className="v2-wrap v2-stats-grid">
+          {[
+            [subjects.length || 4, '', 'Academic disciplines'],
+            [Math.max(totalSims, 1), '+', 'Published simulations'],
+            [19, '', 'Audit Lab metrics'],
+            [100, '%', 'Server-verified marking']
+          ].map(([n, s, l], i) => (
+            <div className="v2-stat" key={l} data-rv style={{ '--d': `${i * 90}ms` }}>
+              <div className="v2-stat-n"><CountUp to={n} suffix={s} /></div>
+              <div className="v2-stat-l">{l}</div>
             </div>
-            <div className="hm-hero-stat">
-              <span className="hm-hero-stat-val">19</span>
-              <span className="hm-hero-stat-lbl">Audit Lab metrics</span>
-            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section id="how" className="v2-section">
+        <div className="v2-wrap">
+          <div className="v2-head" data-rv>
+            <span className="v2-kicker">How it works</span>
+            <h2>From case study to graded result in three steps</h2>
+            <p>No multiple-choice guessing. You derive the formula, substitute the figures and defend the answer, exactly like exam day.</p>
+          </div>
+
+          <div className="v2-steps">
+            <div className="v2-steps-line" aria-hidden="true"><i /></div>
+            {[
+              ['01', 'Read the case', 'Open a simulation and study the financial tables, figures and case brief before choosing a question.', '📘'],
+              ['02', 'Show your working', 'Type or hand-write on a lined digital sheet. Formula, substitution and answer are all captured.', '✎'],
+              ['03', 'Submit & get marked', 'Send to your lecturer or a colleague, or sit a timed Graded Test and see a score like 7/10 instantly.', '🎯']
+            ].map(([n, t, d, ico], i) => (
+              <div className="v2-step" key={n} data-rv style={{ '--d': `${i * 130}ms` }}>
+                <div className="v2-step-top"><span className="v2-step-num">{n}</span><span className="v2-step-ico">{ico}</span></div>
+                <h3>{t}</h3>
+                <p>{d}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Editorial Statement */}
-      <section className="hm-band">
-        <div className="hm-wrap hm-statement-grid">
-          <div className="hm-col-label" data-reveal style={{ '--d': '0ms' }}>
-            Why paper-first
+      {/* BENTO FEATURES */}
+      <section id="features" className="v2-section v2-dark">
+        <div className="v2-wrap">
+          <div className="v2-head v2-head-light" data-rv>
+            <span className="v2-kicker v2-kicker-dark">Platform</span>
+            <h2>Everything exam-style practice needs</h2>
+            <p>One workspace for students, lecturers and admins, with the controls each of them actually needs.</p>
           </div>
-          <div className="hm-statement-copy">
-            <p className="hm-statement-lead" data-reveal style={{ '--d': '80ms' }}>
-              Most online platforms turn quantitative coursework into multiple-choice guessing. SimulationsGH gives students the case tables and a blank ruled sheet — so they derive the formula, substitute the figures, and arrive at the answer themselves.
-            </p>
-            <div className="hm-pillars-inline">
-              <div data-reveal style={{ '--d': '120ms' }}>
-                <strong>Independent working sheet</strong>
-                <span>Type anywhere or write with mouse, touch, or stylus across multiple pages.</span>
+
+          <div className="v2-bento">
+            <article className="v2-bcard span2" data-rv onMouseMove={spot}>
+              <span className="v2-bico">✎</span>
+              <h3>Digital working sheet</h3>
+              <p>A draggable, resizable sheet with typing, pen, eraser, multiple pages and one-click handwriting clean-up.</p>
+              <div className="v2-mini-sheet" aria-hidden="true">
+                <i style={{ width: '72%' }} /><i style={{ width: '48%' }} /><i style={{ width: '60%' }} />
               </div>
-              <div data-reveal style={{ '--d': '210ms' }}>
-                <strong>Server-verified precision</strong>
-                <span>Answers are checked on the server with rounding rules, unlocking full solutions only after submission.</span>
-              </div>
-              <div data-reveal style={{ '--d': '300ms' }}>
-                <strong>Boardroom decision rounds</strong>
-                <span>Allocate budgets across rounds and submit an executive memo with your Student ID.</span>
-              </div>
-            </div>
+            </article>
+            <article className="v2-bcard" data-rv style={{ '--d': '80ms' }} onMouseMove={spot}>
+              <span className="v2-bico">⏱</span>
+              <h3>Timed Graded Tests</h3>
+              <p>Admin-regulated timers, anti-leave auto-submit and instant X/N scoring.</p>
+              <div className="v2-ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /><circle className="arc" cx="18" cy="18" r="15" /></svg><b>30:00</b></div>
+            </article>
+            <article className="v2-bcard" data-rv style={{ '--d': '0ms' }} onMouseMove={spot}>
+              <span className="v2-bico">✓</span>
+              <h3>Server-verified marking</h3>
+              <p>Rounding and tolerance rules are checked on the server, never in the browser.</p>
+            </article>
+            <article className="v2-bcard" data-rv style={{ '--d': '80ms' }} onMouseMove={spot}>
+              <span className="v2-bico">⚖</span>
+              <h3>Boardroom decision game</h3>
+              <p>Multi-round budget allocation across departments, finished with an executive memo.</p>
+            </article>
+            <article className="v2-bcard" data-rv style={{ '--d': '160ms' }} onMouseMove={spot}>
+              <span className="v2-bico">⇄</span>
+              <h3>Send to lecturer or peer</h3>
+              <p>Pick the recipient and let them review your full working as a PDF.</p>
+            </article>
+            <article className="v2-bcard span2" data-rv onMouseMove={spot}>
+              <span className="v2-bico">◎</span>
+              <h3>Role-based dashboards</h3>
+              <p>Admins regulate timers and approvals, lecturers author and grade, students practise and track every attempt.</p>
+              <div className="v2-roles" aria-hidden="true"><b>Admin</b><b>Lecturer</b><b>Student</b></div>
+            </article>
           </div>
         </div>
       </section>
 
-      {/* Hairline Subjects Catalog */}
-      <section id="catalog" className="hm-band hm-band-tint">
-        <div className="hm-wrap">
-          <div className="hm-catalog-head" data-reveal style={{ '--d': '0ms' }}>
-            <span className="hm-col-label">Course Catalog</span>
-            <h2 className="hm-section-title">Available subjects</h2>
+      {/* VIDEO SHOWCASE */}
+      <section className="v2-section v2-showcase">
+        <div className="v2-wrap">
+          <div className="v2-head" data-rv>
+            <span className="v2-kicker">See it in action</span>
+            <h2>A real exam sheet, in your browser</h2>
           </div>
+          <div className="v2-frame" ref={vidWrap}>
+            <div className="v2-frame-bar"><span /><span /><span /><em>simulationsgh.com/simulations</em></div>
+            <video autoPlay loop muted playsInline preload="metadata" aria-hidden="true">
+              <source src="/simulation-vid1.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+      </section>
 
-          <div className="hm-catalog-list">
-            {subjects.map((s, idx) => (
+      {/* CATALOG */}
+      <section id="catalog" className="v2-section v2-tint">
+        <div className="v2-wrap">
+          <div className="v2-head" data-rv>
+            <span className="v2-kicker">Course catalog</span>
+            <h2>Available subjects</h2>
+          </div>
+          <div className="v2-subjects">
+            {subjects.map((s, i) => (
               <Link
                 key={s.id}
                 href={user ? `/simulations?subject=${s.slug}` : '/login'}
-                className="hm-catalog-row"
-                data-reveal
-                style={{ '--d': `${idx * 70}ms` }}
+                className="v2-subject"
+                data-rv
+                style={{ '--d': `${(i % 3) * 90}ms` }}
+                onMouseMove={spot}
               >
-                <span className="hm-catalog-idx">{String(idx + 1).padStart(2, '0')}</span>
-                <span className="hm-catalog-name">{s.name}</span>
-                <span className="hm-catalog-desc">{s.description}</span>
-                <span className="hm-catalog-count">
-                  {s._count.simulations} {s._count.simulations === 1 ? 'simulation' : 'simulations'}
-                </span>
-                <span className="hm-catalog-arrow" aria-hidden="true">→</span>
+                <span className="v2-subject-idx">{String(i + 1).padStart(2, '0')}</span>
+                <h3>{s.name}</h3>
+                <p>{s.description}</p>
+                <div className="v2-subject-foot">
+                  <span>{s._count.simulations} {s._count.simulations === 1 ? 'simulation' : 'simulations'}</span>
+                  <i>→</i>
+                </div>
               </Link>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Two-Column Audience Split (Students / Lecturers) */}
-      <section className="hm-band">
-        <div className="hm-wrap hm-audience-grid">
-          <div className="hm-audience-col" data-reveal style={{ '--d': '0ms' }}>
-            <span className="hm-col-label">For Students</span>
-            <h3 className="hm-audience-title">Practise like it&apos;s exam day.</h3>
-            <p className="hm-audience-body">
-              Work at your own pace on desktop, tablet, or phone. Autosave keeps every handwritten page, calculation, and draft memo intact until you submit with your Student ID.
-            </p>
-            <Link className="hm-inline-cta" href={user ? '/simulations' : '/signup'}>
-              {user ? 'Go to Student Dashboard' : 'Create student account'} →
-            </Link>
+      {/* AUDIENCE */}
+      <section id="audience" className="v2-section">
+        <div className="v2-wrap v2-audience">
+          <div className="v2-aud" data-rv>
+            <span className="v2-kicker">For students</span>
+            <h3>Practise like it&apos;s exam day.</h3>
+            <p>Work on desktop, tablet or phone. Autosave keeps every page and calculation safe until you submit with your Student ID.</p>
+            <Link href={cta} className="v2-btn v2-btn-dark">{user ? 'Go to dashboard' : 'Create student account'} →</Link>
           </div>
-
-          <div className="hm-audience-col hm-audience-divider" data-reveal style={{ '--d': '140ms' }}>
-            <span className="hm-col-label">For Lecturers</span>
-            <h3 className="hm-audience-title">Author cases &amp; grade in one place.</h3>
-            <p className="hm-audience-body">
-              Build structured quantitative questions or upload course briefs. Review submitted Student IDs, auto-verified scores, and preserved workings without chasing paper scripts.
-            </p>
-            <Link className="hm-inline-cta" href="/signup?creator=1">
-              Apply for a creator account →
-            </Link>
-          </div>
-        </div>
-      </section>
-      {/* How it works */}
-      <section className="hm-band hm-band-tint">
-        <div className="hm-wrap">
-          <div className="hm-catalog-head" data-reveal style={{ '--d': '0ms' }}>
-            <span className="hm-col-label">How it works</span>
-            <h2 className="hm-section-title">From case study to graded result in three steps</h2>
-          </div>
-          <div className="hm-steps">
-            {[
-              ['01', 'Read the case', 'Open a simulation, study the financial tables and case brief, then pick the question you want to tackle.'],
-              ['02', 'Show your working', 'Type or hand-write on a lined digital examination sheet. Your formula, substitution and answer are all captured.'],
-              ['03', 'Submit & get marked', 'Send it to your lecturer or a colleague, or sit a timed Graded Test and get an instant score like 7/10.']
-            ].map(([n, t, d], i) => (
-              <div className="hm-step" key={n} data-reveal style={{ '--d': `${i * 100}ms` }}>
-                <span className="hm-step-num">{n}</span>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </div>
-            ))}
+          <div className="v2-aud v2-aud-alt" data-rv style={{ '--d': '120ms' }}>
+            <span className="v2-kicker v2-kicker-dark">For lecturers</span>
+            <h3>Author cases and grade in one place.</h3>
+            <p>Build structured quantitative questions, review submitted work as clean PDFs and unlock retakes with one click.</p>
+            <Link href="/signup?creator=1" className="v2-btn v2-btn-light">Apply for a lecturer account →</Link>
           </div>
         </div>
       </section>
 
-      {/* Feature grid */}
-      <section className="hm-band">
-        <div className="hm-wrap">
-          <div className="hm-catalog-head" data-reveal style={{ '--d': '0ms' }}>
-            <span className="hm-col-label">Platform</span>
-            <h2 className="hm-section-title">Everything an exam-style practice needs</h2>
-          </div>
-          <div className="hm-features">
-            {[
-              ['✎', 'Digital working sheet', 'Draggable, resizable sheet with typing, pen, eraser, multi-page and one-click cleanup.'],
-              ['⏱', 'Timed Graded Tests', 'Admin-regulated timers, anti-leave auto-submit and instant X/N scoring.'],
-              ['✓', 'Server-verified marking', 'Answers are checked on the server with rounding and tolerance rules.'],
-              ['⚖', 'Boardroom decision game', 'Multi-round budget allocation across departments with an executive memo.'],
-              ['⇄', 'Send to lecturer or peer', 'Choose who receives your submission and let them review your full working as a PDF.'],
-              ['◎', 'Role-based control', 'Admins, lecturers and students each get a dashboard built for their job.']
-            ].map(([ico, t, d], i) => (
-              <div className="hm-feature" key={t} data-reveal style={{ '--d': `${(i % 3) * 90}ms` }}>
-                <span className="hm-feature-ico" aria-hidden="true">{ico}</span>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Closing CTA */}
-      <section className="hm-cta-band">
-        <div className="hm-wrap hm-cta-inner" data-reveal style={{ '--d': '0ms' }}>
+      {/* CTA */}
+      <section className="v2-final">
+        <div className="v2-wrap" data-rv>
           <h2>Ready to practise the way exams are really marked?</h2>
-          <p>Join students and lecturers already using SimulationsGH to turn case studies into confidence.</p>
-          <div className="hm-actions" style={{ justifyContent: 'center' }}>
-            <Link className="hm-cta-btn" href={user ? '/simulations' : '/signup'}>
-              {user ? 'Open dashboard' : 'Create free account'} →
+          <p>Join students and lecturers turning case studies into confidence.</p>
+          <div className="v2-cta-row" style={{ justifyContent: 'center' }}>
+            <Link href={cta} className="v2-btn v2-btn-light v2-btn-lg" onMouseMove={magnet} onMouseLeave={unmagnet}>
+              {user ? 'Open dashboard' : 'Create free account'} <span className="v2-arrow">→</span>
             </Link>
-            {!user && <Link className="hm-cta-ghost" href="/signup?creator=1">I&apos;m a lecturer</Link>}
+            {!user && <Link href="/login" className="v2-btn v2-btn-outline v2-btn-lg">Log in</Link>}
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="hm-footer">
-        <div className="hm-wrap hm-footer-grid">
+      {/* FOOTER */}
+      <footer className="v2-footer">
+        <div className="v2-wrap v2-foot-grid">
           <div>
-            <div className="hm-footer-brand">
-              <img src="/logo.svg" alt="" width={28} height={28} style={{ borderRadius: 8 }} />
-              <span>SimulationsGH</span>
-            </div>
-            <p className="hm-footer-tag">Practical Business &amp; Management Simulations.</p>
+            <div className="v2-brand v2-brand-light"><img src="/logo.svg" alt="" width={28} height={28} /><span>Simulations<b>GH</b></span></div>
+            <p>Practical Business &amp; Management Simulations.</p>
           </div>
-          <div>
-            <span className="hm-footer-h">Platform</span>
-            <Link href={user ? '/simulations' : '/login'}>Simulations</Link>
-            <a href="#catalog">Subjects</a>
-          </div>
-          <div>
-            <span className="hm-footer-h">Account</span>
-            <Link href="/login">Sign in</Link>
-            <Link href="/signup">Student sign up</Link>
-            <Link href="/signup?creator=1">Lecturer sign up</Link>
-          </div>
+          <div><h4>Platform</h4><a href="#how">How it works</a><a href="#features">Features</a><a href="#catalog">Subjects</a></div>
+          <div><h4>Account</h4><Link href="/login">Log in</Link><Link href="/signup">Student sign up</Link><Link href="/signup?creator=1">Lecturer sign up</Link></div>
         </div>
-        <div className="hm-wrap hm-footer-base">
-          <span>© {new Date().getFullYear()} simulationsgh.com. All rights reserved.</span>
-          <span>Made for students in Ghana</span>
+        <div className="v2-wrap v2-foot-base">
+          <span>© {new Date().getFullYear()} simulationsgh.com</span>
+          <span>Made for students in Ghana 🇬🇭</span>
         </div>
       </footer>
     </div>
