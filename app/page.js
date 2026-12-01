@@ -195,6 +195,10 @@ export default function Home() {
 
       {/* HERO */}
       <section className="v2-hero">
+        <video className="v2-hero-video" autoPlay loop muted playsInline preload="auto" aria-hidden="true">
+          <source src="/simulation-vid1.mp4" type="video/mp4" />
+        </video>
+        <div className="v2-hero-veil" aria-hidden="true" />
         <div className="v2-mesh" aria-hidden="true">
           <i className="b1" /><i className="b2" /><i className="b3" />
           <span className="v2-grid" />
@@ -382,22 +386,6 @@ export default function Home() {
               <p>Admins regulate timers and approvals, lecturers author and grade, students practise and track every attempt.</p>
               <div className="v2-roles" aria-hidden="true"><b>Admin</b><b>Lecturer</b><b>Student</b></div>
             </article>
-          </div>
-        </div>
-      </section>
-
-      {/* VIDEO SHOWCASE */}
-      <section className="v2-section v2-showcase">
-        <div className="v2-wrap">
-          <div className="v2-head" data-rv>
-            <span className="v2-kicker">See it in action</span>
-            <h2>A real exam sheet, in your browser</h2>
-          </div>
-          <div className="v2-frame" ref={vidWrap}>
-            <div className="v2-frame-bar"><span /><span /><span /><em>simulationsgh.com/simulations</em></div>
-            <video autoPlay loop muted playsInline preload="metadata" aria-hidden="true">
-              <source src="/simulation-vid1.mp4" type="video/mp4" />
-            </video>
           </div>
         </div>
       </section>
