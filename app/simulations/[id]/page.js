@@ -70,7 +70,9 @@ function QuestionCard({ q, qi, answers, verified, workings, submitted, unlocked,
             });
             return (
               <div key={t.id} className={`sub ${v ? (v.isCorrect ? 'correct' : 'wrong') : ''}`}>
-                <label style={{ marginTop: 0 }}>{t.label} {t.unit && <span className="muted">({t.unit})</span>}</label>
+                <label style={{ marginTop: 0 }}>
+                  {t.label} {t.unit && !String(t.label || '').includes(`(${t.unit})`) && <span className="muted">({t.unit})</span>}
+                </label>
                 <div className="row">
                   <input
                     className="grow"
@@ -193,7 +195,7 @@ function Play() {
 
   useEffect(() => {
     load();
-    api('/simulations/recipients').then((d) => setRecipients(d)).catch(() => {});
+    api('/simulations/recipients').then((d) => setRecipients(d)).catch(() => { });
   }, [id]);
 
   // Active workspace is always open for a fresh attempt (submitted runs move to History)
@@ -207,7 +209,7 @@ function Play() {
         method: 'PUT',
         body: { answers: nextAnswers, state: nextState }
       });
-    } catch {}
+    } catch { }
   };
 
   const setAnswer = (k, v) => {
@@ -731,8 +733,8 @@ function Play() {
                     {testResult.autoReason === 'TIME_UP'
                       ? 'Auto-submitted because time expired. '
                       : testResult.autoReason === 'LEFT_EXAM'
-                      ? 'Auto-submitted because you left the exam tab/page. '
-                      : ''}
+                        ? 'Auto-submitted because you left the exam tab/page. '
+                        : ''}
                     Saved to your Submission History. Ask your Admin or Lecturer to unlock a retake.
                   </p>
                 </div>
@@ -848,7 +850,7 @@ function Play() {
                         return (
                           <div key={t.id} style={{ marginTop: 10 }}>
                             <label style={{ marginTop: 0 }}>
-                              {t.label} {t.unit && <span className="muted">({t.unit})</span>}
+                              {t.label} {t.unit && !String(t.label || '').includes(`(${t.unit})`) && <span className="muted">({t.unit})</span>}
                             </label>
                             <div className="row">
                               <input

@@ -333,7 +333,7 @@ export default function WorkbenchDrawer({
                 </div>
                 {label && label !== questionPrompt && (
                   <div className="exam-question-sub">
-                    {label}{unit ? ` (${unit})` : ''}
+                    {label}{unit && !String(label || '').includes(`(${unit})`) ? ` (${unit})` : ''}
                   </div>
                 )}
                 {!hasCaseContext && (
