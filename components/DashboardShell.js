@@ -2,8 +2,27 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
+
+function KpiValue({ value }) {
+  const target = Number(value);
+  const numeric = Number.isFinite(target) && String(value).trim() !== '';
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (!numeric) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / 900);
+      setShown(Math.round((1 - Math.pow(1 - p, 3)) * target));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, numeric]);
+  return <>{numeric ? shown : value}</>;
+}
 
 const getInitials = (name = '') =>
   name
@@ -40,6 +59,10 @@ export default function DashboardShell({
   ];
 
   const navItems = sideNavItems || defaultNav;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = (user?.name || 'there').split(/\s+/)[0];
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <div className={`min-shell ${sidebarOpen ? 'has-sidebar' : 'no-sidebar'}`}>
@@ -151,17 +174,43 @@ export default function DashboardShell({
         </header>
 
         <main className="min-content">
-          {/* Clean Minimalist Stat Cards */}
+          {/* Welcome banner (dashboards only) */}
+          {kpis.length > 0 && (
+          <div className="min-welcome">
+            <div>
+              <span className="min-welcome-date">{today}</span>
+              <h2>{greeting}, {firstName} 👋</h2>
+              <p>
+                {user?.role === 'ADMIN'
+                  ? 'Oversee approvals, timers and platform settings from one place.'
+                  : user?.role === 'CREATOR'
+                  ? 'Build simulations, review submissions and grade your students.'
+                  : 'Pick up where you left off, or start a fresh practice attempt.'}
+              </p>
+            </div>
+            <div className="min-welcome-art" aria-hidden="true">
+              <i /><i /><i />
+            </div>
+          </div>
+          )}
+
+          {/* Stat Cards */}
           {kpis.length > 0 && (
             <div className="min-kpi-grid">
               {kpis.map((k, idx) => (
-                <div key={idx} className="min-kpi-card">
+                <div
+                  key={idx}
+                  className="min-kpi-card"
+                  style={{ '--kc': k.color || '#2563eb', '--kb': k.bg || '#eff6ff', '--i': `${idx * 80}ms` }}
+                >
                   <div className="min-kpi-top">
-                    <span className="min-kpi-label">{k.label}</span>
+                    <span className="min-kpi-ico" aria-hidden="true">{k.icon || '•'}</span>
                     {k.badge && <span className="min-kpi-pill">{k.badge}</span>}
                   </div>
-                  <div className="min-kpi-val">{k.value}</div>
+                  <div className="min-kpi-val"><KpiValue value={k.value} /></div>
+                  <span className="min-kpi-label">{k.label}</span>
                   {k.foot && <div className="min-kpi-foot">{k.foot}</div>}
+                  <span className="min-kpi-spark" aria-hidden="true"><i /><i /><i /><i /><i /></span>
                 </div>
               ))}
             </div>
