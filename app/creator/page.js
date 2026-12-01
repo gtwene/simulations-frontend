@@ -5,18 +5,24 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Protected } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
+import { openRunPdf } from '@/lib/solutionsPdf';
 
 function Dashboard() {
   const { user } = useAuth();
   const [sims, setSims] = useState([]);
+  const [received, setReceived] = useState([]);
   const [q, setQ] = useState('');
   const [err, setErr] = useState('');
   const approved = user.role === 'ADMIN' || user.creatorStatus === 'APPROVED';
 
-  const load = () =>
+  const load = () => {
     api('/simulations/mine')
       .then((d) => setSims(d.simulations))
       .catch((e) => setErr(e.message));
+    api('/simulations/my-history')
+      .then((d) => setReceived(d.received || []))
+      .catch(() => {});
+  };
 
   useEffect(() => {
     if (approved) load();
@@ -180,6 +186,45 @@ function Dashboard() {
                         Delete
                       </button>
                     </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {received.length > 0 && (
+        <div className="card scroll" style={{ marginBottom: 0 }}>
+          <h3 style={{ marginBottom: 10 }}>Submitted to Me ({received.length})</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Student ID</th>
+                <th>Simulation</th>
+                <th>Score</th>
+                <th>Date</th>
+                <th>PDF / Working</th>
+              </tr>
+            </thead>
+            <tbody>
+              {received.map((r) => (
+                <tr key={r.id}>
+                  <td><b>{r.studentName || r.user?.name}</b><br /><small className="muted">{r.user?.email}</small></td>
+                  <td>{r.studentId || '—'}</td>
+                  <td>{r.simulation?.title || 'Simulation'}</td>
+                  <td>{r.state?.testResult?.scoreText || `${r.autoCorrect}/${r.autoTotal}`}</td>
+                  <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn light"
+                      style={{ padding: '5px 10px', fontSize: 12 }}
+                      onClick={() => openRunPdf(() => api(`/simulations/runs/${r.id}`))}
+                    >
+                      📄 View PDF
+                    </button>
                   </td>
                 </tr>
               ))}

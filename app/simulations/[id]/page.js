@@ -9,7 +9,7 @@ import WorkbenchDrawer from '@/components/Workbench';
 import AuditBrief from '@/components/AuditBrief';
 import DecisionGame from '@/components/DecisionGame';
 import { initialGameState } from '@/lib/gameEngine';
-import { openSolutionsPdf, openGradedTestPdf } from '@/lib/solutionsPdf';
+import { openSolutionsPdf, openGradedTestPdf, openRunPdf } from '@/lib/solutionsPdf';
 
 function Table({ data }) {
   if (!data?.headers) return null;
@@ -797,14 +797,7 @@ function Play() {
                   <button
                     type="button"
                     className="btn light"
-                    onClick={async () => {
-                      const d = await api(`/simulations/runs/${testConfig.latestTestRun.id}`);
-                      openGradedTestPdf({
-                        sim: d.simulation || sim,
-                        run: d.run,
-                        testResult: d.run?.state?.testResult
-                      });
-                    }}
+                    onClick={() => openRunPdf(() => api(`/simulations/runs/${testConfig.latestTestRun.id}`))}
                   >
                     📄 Download Test PDF
                   </button>

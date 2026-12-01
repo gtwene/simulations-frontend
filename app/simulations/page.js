@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Protected } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
-import { openSolutionsPdf, openGradedTestPdf } from '@/lib/solutionsPdf';
+import { openRunPdf } from '@/lib/solutionsPdf';
 
 function List() {
   const [subjects, setSubjects] = useState([]);
@@ -195,7 +195,7 @@ function List() {
                 <th>Simulation</th>
                 <th>Score</th>
                 <th>Date</th>
-                <th>Working</th>
+                <th>PDF / Working</th>
               </tr>
             </thead>
             <tbody>
@@ -211,24 +211,9 @@ function List() {
                       type="button"
                       className="btn light"
                       style={{ padding: '5px 10px', fontSize: 12 }}
-                      onClick={async () => {
-                        const d = await api(`/simulations/runs/${r.id}`);
-                        if (d.run?.state?.mode === 'GRADED_TEST') {
-                          openGradedTestPdf({ sim: d.simulation, run: d.run, answers: d.run.answers, workings: d.run.state?.workings });
-                        } else {
-                          openSolutionsPdf({
-                            sim: d.simulation,
-                            run: d.run,
-                            answers: d.run.answers,
-                            verified: d.run.verified,
-                            workings: d.run.state?.workings,
-                            gameState: d.run.state?.game,
-                            memo: d.run.state?.memo
-                          });
-                        }
-                      }}
+                      onClick={() => openRunPdf(() => api(`/simulations/runs/${r.id}`))}
                     >
-                      📄 View Working
+                      📄 View PDF
                     </button>
                   </td>
                 </tr>
