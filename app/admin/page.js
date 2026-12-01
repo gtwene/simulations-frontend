@@ -32,8 +32,8 @@ function Admin() {
     setMsg('Saved ✓');
     setTimeout(() => setMsg(''), 1500);
   };
-  const setCreator = async (id, status) => {
-    await api(`/platform/creators/${id}`, { method: 'PUT', body: { status } });
+  const setCreator = async (id, patch) => {
+    await api(`/platform/creators/${id}`, { method: 'PUT', body: patch });
     load();
   };
   const addSubject = async () => {
@@ -150,6 +150,16 @@ function Admin() {
             <label>Access period (days)</label>
             <input type="number" defaultValue={settings.billingDays} onBlur={(e) => saveSettings({ billingDays: e.target.value })} />
           </div>
+          <div>
+            <label>Default Graded Test Timer (minutes)</label>
+            <input
+              type="number"
+              min={1}
+              max={240}
+              defaultValue={settings.defaultTestDurationMins ?? 30}
+              onBlur={(e) => saveSettings({ defaultTestDurationMins: e.target.value })}
+            />
+          </div>
         </div>
 
         <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
@@ -181,6 +191,7 @@ function Admin() {
               <th>Name</th>
               <th>Email</th>
               <th>Status</th>
+              <th>Timer Control</th>
               <th>Sims</th>
               <th />
             </tr>
@@ -195,15 +206,26 @@ function Admin() {
                     {c.creatorStatus}
                   </span>
                 </td>
+                <td>
+                  <button
+                    type="button"
+                    className={`btn ${c.canManageTestTimer ? '' : 'light'}`}
+                    style={{ padding: '5px 10px', fontSize: 11 }}
+                    onClick={() => setCreator(c.id, { canManageTestTimer: !c.canManageTestTimer })}
+                    title="Delegate Graded Test timer regulation to this Lecturer"
+                  >
+                    {c.canManageTestTimer ? 'Delegated ✓' : 'Admin Only'}
+                  </button>
+                </td>
                 <td>{c._count.simulations}</td>
                 <td className="row">
                   {c.creatorStatus !== 'APPROVED' && (
-                    <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setCreator(c.id, 'APPROVED')}>
+                    <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setCreator(c.id, { status: 'APPROVED' })}>
                       Approve
                     </button>
                   )}
                   {c.creatorStatus !== 'REJECTED' && (
-                    <button className="btn danger" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setCreator(c.id, 'REJECTED')}>
+                    <button className="btn danger" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setCreator(c.id, { status: 'REJECTED' })}>
                       Reject
                     </button>
                   )}

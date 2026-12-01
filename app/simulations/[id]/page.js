@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { api, downloadDoc } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { Protected } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import WorkbenchDrawer from '@/components/Workbench';
@@ -132,6 +133,8 @@ function QuestionCard({ q, qi, answers, verified, workings, submitted, unlocked,
 
 function Play() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const isStaff = user?.role === 'ADMIN' || user?.role === 'CREATOR';
   const [activeTab, setActiveTab] = useState('cases');
   const [modKey, setModKey] = useState(null);
   const [sim, setSim] = useState(null);
@@ -160,6 +163,12 @@ function Play() {
   const [testResult, setTestResult] = useState(null);
   const [testErr, setTestErr] = useState('');
   const [testBusy, setTestBusy] = useState(false);
+  const [testConfig, setTestConfig] = useState({ durationMins: 30, canRegulateTimer: false, locked: false, latestTestRun: null });
+  const [testStarted, setTestStarted] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [timerInput, setTimerInput] = useState('30');
+  const [timerMsg, setTimerMsg] = useState('');
+  const autoSubmittedRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const saveTimer = useRef(null);
@@ -170,6 +179,10 @@ function Play() {
       setRun(d.run);
       setHistory(d.history || []);
       setUnlocked(d.solutionsUnlocked);
+      if (d.testConfig) {
+        setTestConfig(d.testConfig);
+        setTimerInput(String(d.testConfig.durationMins || 30));
+      }
       setAnswers(d.run?.answers || {});
       setVerified(d.run?.verified || {});
       const st = d.run?.state || {};
@@ -302,12 +315,14 @@ function Play() {
   );
   const testAnsweredCount = testTargets.filter((k) => String(testAnswers[k] ?? '').trim() !== '').length;
 
-  const handleTestSubmit = async () => {
+  const handleTestSubmit = async ({ forceSubmit = false, autoReason = null } = {}) => {
+    if (testBusy) return;
     setTestErr('');
-    if (testAnsweredCount < testTargets.length) {
+    if (!forceSubmit && testAnsweredCount < testTargets.length) {
       setTestErr(`Please answer all ${testTargets.length} questions before submitting (${testTargets.length - testAnsweredCount} remaining).`);
       return;
     }
+    autoSubmittedRef.current = true;
     setTestBusy(true);
     try {
       const d = await api(`/simulations/${id}/test-submit`, {
@@ -316,21 +331,94 @@ function Play() {
           answers: testAnswers,
           workings,
           studentName: sid.studentName || undefined,
-          studentId: sid.studentId || undefined
+          studentId: sid.studentId || undefined,
+          forceSubmit,
+          autoReason
         }
       });
       setTestResult(d.result);
+      setTestStarted(false);
       load();
     } catch (e) {
       setTestErr(e.message);
+      autoSubmittedRef.current = false;
     }
     setTestBusy(false);
   };
 
-  const handleRetakeTest = () => {
-    setTestAnswers({});
-    setTestResult(null);
+  const handleStartTimedTest = () => {
     setTestErr('');
+    setTestResult(null);
+    setTestAnswers({});
+    autoSubmittedRef.current = false;
+    setSecondsLeft((testConfig.durationMins || 30) * 60);
+    setTestStarted(true);
+  };
+
+  const handleSaveTimer = async () => {
+    setTimerMsg('');
+    try {
+      const d = await api(`/simulations/${id}/test-timer`, {
+        method: 'PUT',
+        body: { durationMins: Number(timerInput) || 30 }
+      });
+      setTestConfig((prev) => ({ ...prev, durationMins: d.testDurationMins }));
+      setTimerMsg('Timer updated ✓');
+      setTimeout(() => setTimerMsg(''), 2000);
+    } catch (e) {
+      setTimerMsg(e.message);
+    }
+  };
+
+  // Countdown tick while Graded Test is active
+  useEffect(() => {
+    if (!testStarted || testResult) return;
+    if (secondsLeft <= 0) {
+      if (!autoSubmittedRef.current) {
+        handleTestSubmit({ forceSubmit: true, autoReason: 'TIME_UP' });
+      }
+      return;
+    }
+    const timer = setInterval(() => {
+      setSecondsLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [testStarted, testResult, secondsLeft]);
+
+  // Anti-leave enforcement: switching browser tabs/windows auto-submits and locks the test
+  useEffect(() => {
+    if (!testStarted || testResult) return;
+    const onVisChange = () => {
+      if (document.hidden && !autoSubmittedRef.current) {
+        handleTestSubmit({ forceSubmit: true, autoReason: 'LEFT_EXAM' });
+      }
+    };
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisChange);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [testStarted, testResult, testAnswers, workings]);
+
+  const switchTab = (nextTab) => {
+    if (testStarted && !testResult && activeTab === 'test' && nextTab !== 'test') {
+      if (!window.confirm('Leaving the Graded Test will automatically submit and lock your test. Continue?')) {
+        return;
+      }
+      handleTestSubmit({ forceSubmit: true, autoReason: 'LEFT_EXAM' });
+    }
+    setActiveTab(nextTab);
+  };
+
+  const formatClock = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
   // Compute overall accuracy across cases + audit lab
@@ -373,15 +461,28 @@ function Play() {
       sideNavItems={sideNavItems}
       headerActions={
         <>
-          <button
-            type="button"
-            className="btn light"
-            disabled={!unlocked}
-            title={unlocked ? 'Download Solutions & Report PDF' : 'Solutions PDF unlocks after you submit'}
-            onClick={() => unlocked && openSolutionsPdf({ sim, run, answers, verified, gameState, memo })}
-          >
-            {unlocked ? '📄 Solutions PDF' : '🔒 Solutions PDF'}
-          </button>
+          {isStaff && unlocked && (
+            <button
+              type="button"
+              className="btn light"
+              title="Download Solutions & Report PDF (Lecturer/Admin only)"
+              onClick={() => {
+                const hasActiveWork = Object.keys(answers || {}).length > 0 || Object.keys(workings || {}).length > 0;
+                const src = !hasActiveWork && history.length > 0 ? history[0] : null;
+                openSolutionsPdf({
+                  sim,
+                  run: src || run,
+                  answers: src ? (src.answers || {}) : answers,
+                  verified: src ? (src.verified || {}) : verified,
+                  workings: src ? (src.state?.workings || {}) : workings,
+                  gameState: src ? (src.state?.game || initialGameState()) : gameState,
+                  memo: src ? (src.state?.memo || '') : memo
+                });
+              }}
+            >
+              📄 Solutions PDF
+            </button>
+          )}
           {!submitted && (
             <>
               <button type="button" className="btn light" disabled={saving} onClick={handleSaveNow}>
@@ -467,26 +568,26 @@ function Play() {
       {/* Primary Lab Tabs */}
       {hasFullSuite && (
         <div className="row" style={{ marginBottom: 14, overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 4 }}>
-          <button className={`btn ${activeTab === 'cases' ? '' : 'light'}`} onClick={() => setActiveTab('cases')}>
+          <button className={`btn ${activeTab === 'cases' ? '' : 'light'}`} onClick={() => switchTab('cases')}>
             1. Cases &amp; Questions ({(c.questions || []).length})
           </button>
           {hasAuditLab && (
-            <button className={`btn ${activeTab === 'audit' ? '' : 'light'}`} onClick={() => setActiveTab('audit')}>
+            <button className={`btn ${activeTab === 'audit' ? '' : 'light'}`} onClick={() => switchTab('audit')}>
               2. Audit Lab ({auditCorrect}/{auditTargets.length})
             </button>
           )}
           {hasGradedTest && (
-            <button className={`btn ${activeTab === 'test' ? '' : 'light'}`} onClick={() => setActiveTab('test')}>
+            <button className={`btn ${activeTab === 'test' ? '' : 'light'}`} onClick={() => switchTab('test')}>
               Graded Test ({testResult ? testResult.scoreText : `${testAnsweredCount}/${testTargets.length}`})
             </button>
           )}
-          <button className={`btn ${activeTab === 'game' ? '' : 'light'}`} onClick={() => setActiveTab('game')}>
+          <button className={`btn ${activeTab === 'game' ? '' : 'light'}`} onClick={() => switchTab('game')}>
             3. Decision Game (R{gameState?.currentRound || 1})
           </button>
-          <button className={`btn ${activeTab === 'memo' ? '' : 'light'}`} onClick={() => setActiveTab('memo')}>
+          <button className={`btn ${activeTab === 'memo' ? '' : 'light'}`} onClick={() => switchTab('memo')}>
             4. Memo &amp; Submit
           </button>
-          <button className={`btn ${activeTab === 'history' ? '' : 'light'}`} onClick={() => setActiveTab('history')}>
+          <button className={`btn ${activeTab === 'history' ? '' : 'light'}`} onClick={() => switchTab('history')}>
             5. Submission History ({history.length})
           </button>
         </div>
@@ -570,40 +671,71 @@ function Play() {
         </>
       )}
 
-      {/* GRADED TEST TAB (No Verify Buttons — Answer All & Auto-Grade X/N) */}
+      {/* GRADED TEST TAB (Timed, Admin/Delegated Regulated, Anti-Leave Auto-Submit & Lock) */}
       {activeTab === 'test' && hasGradedTest && (
         <>
           <div className="card" style={{ marginBottom: 0 }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
-                <span className="tag gold">Timed / Exam Mode · No Pre-Verification</span>
+                <span className="tag gold">Timed Exam · {testConfig.durationMins} mins · Auto-Locks on Exit</span>
                 <h3 style={{ marginTop: 8 }}>{c.gradedTest.title || 'Graded Assessment Test'}</h3>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                   {c.gradedTest.instructions || 'Answer every question below and submit all at once for automatic marking.'}
                 </p>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Progress</div>
-                <div style={{ fontSize: 20, fontWeight: 700 }}>{testAnsweredCount} / {testTargets.length}</div>
+                {testStarted && !testResult ? (
+                  <>
+                    <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Time Left</div>
+                    <div style={{ fontSize: 22, fontWeight: 800, fontFamily: 'monospace', color: secondsLeft <= 120 ? 'var(--bad)' : '#0f172a' }}>
+                      {formatClock(secondsLeft)}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Duration</div>
+                    <div style={{ fontSize: 20, fontWeight: 700 }}>{testConfig.durationMins} mins</div>
+                  </>
+                )}
               </div>
             </div>
+
+            {testConfig.canRegulateTimer && !testStarted && (
+              <div className="row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e2e8f0', gap: 8 }}>
+                <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>Regulate Timer (mins):</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={240}
+                  value={timerInput}
+                  onChange={(e) => setTimerInput(e.target.value)}
+                  style={{ width: 90, padding: '6px 10px', fontSize: 13 }}
+                />
+                <button type="button" className="btn light" style={{ padding: '6px 12px', fontSize: 12 }} onClick={handleSaveTimer}>
+                  Save Timer
+                </button>
+                {timerMsg && <small className="ok">{timerMsg}</small>}
+              </div>
+            )}
           </div>
 
           {testResult ? (
             <div className="card" style={{ marginBottom: 0 }}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div>
-                  <span className={`tag ${testResult.percentage >= 50 ? 'good' : 'bad'}`}>Test Marked &amp; Graded</span>
+                  <span className={`tag ${testResult.percentage >= 50 ? 'good' : 'bad'}`}>Test Marked &amp; Locked</span>
                   <h2 style={{ margin: '8px 0 4px' }}>
                     Your Score: {testResult.correct} / {testResult.total} ({testResult.percentage}%)
                   </h2>
                   <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                    Saved to your Submission History automatically.
+                    {testResult.autoReason === 'TIME_UP'
+                      ? 'Auto-submitted because time expired. '
+                      : testResult.autoReason === 'LEFT_EXAM'
+                      ? 'Auto-submitted because you left the exam tab/page. '
+                      : ''}
+                    Saved to your Submission History. Ask your Admin or Lecturer to unlock a retake.
                   </p>
                 </div>
-                <button type="button" className="btn" onClick={handleRetakeTest}>
-                  Retake Test →
-                </button>
               </div>
 
               <div className="scroll">
@@ -634,6 +766,44 @@ function Play() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          ) : testConfig.locked ? (
+            <div className="card" style={{ marginBottom: 0 }}>
+              <span className="tag bad">Test Locked</span>
+              <h3 style={{ marginTop: 8 }}>You have already submitted this Graded Test</h3>
+              {testConfig.latestTestRun && (
+                <p style={{ margin: '6px 0' }}>
+                  Latest Score: <b>{testConfig.latestTestRun.testResult?.scoreText || `${testConfig.latestTestRun.score}%`}</b> — {testConfig.latestTestRun.feedback}
+                </p>
+              )}
+              <p className="muted" style={{ fontSize: 13 }}>
+                Once submitted or exited, the Graded Test stays locked until your Admin or Lecturer grants permission for a retake.
+              </p>
+              {testConfig.canRegulateTimer && testConfig.latestTestRun?.id && (
+                <button
+                  type="button"
+                  className="btn light"
+                  onClick={async () => {
+                    await api(`/simulations/runs/${testConfig.latestTestRun.id}/allow-retake`, { method: 'PUT' });
+                    load();
+                  }}
+                >
+                  Unlock / Allow Retake
+                </button>
+              )}
+            </div>
+          ) : !testStarted ? (
+            <div className="card" style={{ marginBottom: 0 }}>
+              <h3>Ready to begin your timed test?</h3>
+              <ul className="ed-list" style={{ marginBottom: 18 }}>
+                <li>Total questions: <b>{testTargets.length}</b> (auto-marked out of {testTargets.length}).</li>
+                <li>Time allowed: <b>{testConfig.durationMins} minutes</b>.</li>
+                <li><b>Do not switch tabs, minimize, or leave this page</b> — leaving will automatically submit and lock your test.</li>
+                <li>Once submitted, you cannot retake unless your Admin or Lecturer unlocks it.</li>
+              </ul>
+              <button type="button" className="btn" onClick={handleStartTimedTest}>
+                Start Timed Test ({testConfig.durationMins} mins) →
+              </button>
             </div>
           ) : (
             <>
@@ -708,13 +878,13 @@ function Play() {
                 {testErr && <p className="err">{testErr}</p>}
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                   <span className="muted" style={{ fontSize: 13 }}>
-                    Answered <b>{testAnsweredCount} of {testTargets.length}</b> questions.
+                    Answered <b>{testAnsweredCount} of {testTargets.length}</b> · Time left: <b>{formatClock(secondsLeft)}</b>
                   </span>
                   <button
                     type="button"
                     className="btn"
                     disabled={testBusy}
-                    onClick={handleTestSubmit}
+                    onClick={() => handleTestSubmit()}
                   >
                     {testBusy ? 'Marking Test…' : `Submit All ${testTargets.length} Answers & Grade`}
                   </button>
@@ -809,7 +979,7 @@ function Play() {
                     <th>Student ID</th>
                     <th>Auto-Score</th>
                     <th>Grade</th>
-                    <th>Report</th>
+                    {isStaff && <th>Report</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -829,23 +999,26 @@ function Play() {
                         </span>
                         {h.feedback && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{h.feedback}</div>}
                       </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn light"
-                          style={{ padding: '5px 10px', fontSize: 12 }}
-                          onClick={() => openSolutionsPdf({
-                            sim,
-                            run: h,
-                            answers: h.answers || {},
-                            verified: h.verified || {},
-                            gameState: h.state?.game || initialGameState(),
-                            memo: h.state?.memo || ''
-                          })}
-                        >
-                          📄 PDF
-                        </button>
-                      </td>
+                      {isStaff && (
+                        <td>
+                          <button
+                            type="button"
+                            className="btn light"
+                            style={{ padding: '5px 10px', fontSize: 12 }}
+                            onClick={() => openSolutionsPdf({
+                              sim,
+                              run: h,
+                              answers: h.answers || {},
+                              verified: h.verified || {},
+                              workings: h.state?.workings || {},
+                              gameState: h.state?.game || initialGameState(),
+                              memo: h.state?.memo || ''
+                            })}
+                          >
+                            📄 PDF
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import HandwritingCanvas from './HandwritingCanvas';
 import './workbench.css';
 
@@ -85,6 +85,116 @@ export default function WorkbenchDrawer({
   const [isMinimized, setIsMinimized] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loadedKey, setLoadedKey] = useState(null);
+
+  // Draggable & resizable floating window geometry (desktop/tablet)
+  const [winBox, setWinBox] = useState(() => ({
+    x: 20,
+    y: 20,
+    width: 470,
+    height: 660
+  }));
+  const [isDraggingOrResizing, setIsDraggingOrResizing] = useState(false);
+  const dragRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setWinBox((prev) => ({
+      ...prev,
+      width: Math.min(prev.width, window.innerWidth - 24),
+      height: Math.min(Math.max(520, window.innerHeight - 48), 720)
+    }));
+  }, []);
+
+  useEffect(() => {
+    const onMove = (e) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      if (d.mode === 'move') {
+        const maxX = Math.max(0, window.innerWidth - d.origW);
+        const maxY = Math.max(0, window.innerHeight - 80);
+        setWinBox((prev) => ({
+          ...prev,
+          x: Math.min(maxX, Math.max(0, d.origX + dx)),
+          y: Math.min(maxY, Math.max(0, d.origY + dy))
+        }));
+      } else if (d.mode === 'resize') {
+        const nextW = Math.min(window.innerWidth - d.origX - 8, Math.max(360, d.origW + dx));
+        const nextH = Math.min(window.innerHeight - d.origY - 8, Math.max(380, d.origH + dy));
+        setWinBox((prev) => ({ ...prev, width: Math.round(nextW), height: Math.round(nextH) }));
+        setIsExpanded(false);
+      }
+    };
+    const onUp = () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      setIsDraggingOrResizing(false);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, []);
+
+  const startMove = (e) => {
+    if (window.innerWidth <= 640) return;
+    if (e.target.closest('button')) return;
+    e.preventDefault();
+    dragRef.current = {
+      mode: 'move',
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: winBox.x,
+      origY: winBox.y,
+      origW: winBox.width,
+      origH: winBox.height
+    };
+    setIsDraggingOrResizing(true);
+  };
+
+  const startResize = (e) => {
+    if (window.innerWidth <= 640) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragRef.current = {
+      mode: 'resize',
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: winBox.x,
+      origY: winBox.y,
+      origW: winBox.width,
+      origH: winBox.height
+    };
+    setIsDraggingOrResizing(true);
+  };
+
+  const toggleExpand = () => {
+    if (typeof window === 'undefined') return;
+    setIsExpanded((prev) => {
+      const next = !prev;
+      if (next) {
+        setWinBox({
+          x: Math.max(12, Math.round((window.innerWidth - Math.min(880, window.innerWidth - 24)) / 2)),
+          y: 16,
+          width: Math.min(880, window.innerWidth - 24),
+          height: Math.min(window.innerHeight - 32, 820)
+        });
+      } else {
+        setWinBox({
+          x: 20,
+          y: 20,
+          width: Math.min(470, window.innerWidth - 24),
+          height: Math.min(Math.max(520, window.innerHeight - 48), 700)
+        });
+      }
+      return next;
+    });
+  };
 
   // Load persisted working from initialPages or localStorage fallback
   useEffect(() => {
@@ -173,17 +283,24 @@ export default function WorkbenchDrawer({
   return (
     <>
       {!isMinimized && (
-        <div className="wb-overlay" role="dialog" aria-modal="true" aria-label="Mathematical Working Sheet">
+        <div className="wb-overlay wb-floating-layer" role="dialog" aria-modal="false" aria-label="Mathematical Working Sheet">
           <div
-            className="wb-backdrop"
-            onClick={() => onClose?.()}
-            aria-label="Click outside to close sheet"
-          />
-
-          <div className={`wb-drawer wb-exam-drawer ${isExpanded ? 'is-expanded' : ''}`}>
-            {/* Examination Sheet Header */}
-            <div className="exam-sheet-header">
+            className={`wb-drawer wb-exam-drawer wb-floating-window ${isExpanded ? 'is-expanded' : ''} ${isDraggingOrResizing ? 'is-moving' : ''}`}
+            style={{
+              left: `${winBox.x}px`,
+              top: `${winBox.y}px`,
+              width: `${winBox.width}px`,
+              height: `${winBox.height}px`
+            }}
+          >
+            {/* Draggable Examination Sheet Header */}
+            <div
+              className="exam-sheet-header exam-drag-handle"
+              onPointerDown={startMove}
+              title="Drag to move working sheet"
+            >
               <div className="exam-sheet-title-wrap">
+                <span className="exam-drag-dots" aria-hidden="true">⋮⋮</span>
                 <span className="exam-sheet-kicker">MATHEMATICAL WORKING SHEET</span>
                 <span className="exam-sheet-qnum">
                   {questionNumber ? `Question ${questionNumber}` : 'Examination Paper'}
@@ -192,9 +309,9 @@ export default function WorkbenchDrawer({
               <div className="wb-header-actions">
                 <button
                   type="button"
-                  onClick={() => setIsExpanded((v) => !v)}
+                  onClick={toggleExpand}
                   className="exam-peek-btn"
-                  title={isExpanded ? 'Switch to compact width' : 'Expand working sheet'}
+                  title={isExpanded ? 'Switch to compact size' : 'Expand working sheet'}
                 >
                   {isExpanded ? '⤡ Compact' : '⤢ Expand'}
                 </button>
@@ -316,6 +433,18 @@ export default function WorkbenchDrawer({
                   Save Working &amp; Submit Answer
                 </button>
               )}
+            </div>
+
+            {/* Bottom-Right Corner Resize Handle */}
+            <div
+              className="exam-resize-corner"
+              onPointerDown={startResize}
+              title="Drag corner to resize"
+              aria-label="Resize working sheet"
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M12 3L3 12M12 7.5L7.5 12M12 11.5L11.5 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
             </div>
           </div>
         </div>

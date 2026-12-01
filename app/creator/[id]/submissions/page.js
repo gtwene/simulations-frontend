@@ -13,15 +13,30 @@ function Row({ run, onSaved }) {
     try { await api(`/simulations/runs/${run.id}/grade`, { method: 'PUT', body: { score, feedback } }); setMsg('Saved ✓'); onSaved(); }
     catch (e) { setMsg(e.message); }
   };
+  const allowRetake = async () => {
+    try { await api(`/simulations/runs/${run.id}/allow-retake`, { method: 'PUT' }); setMsg('Unlocked ✓'); onSaved(); }
+    catch (e) { setMsg(e.message); }
+  };
+  const isLockedTest = run.state?.mode === 'GRADED_TEST' && run.testLocked && !run.allowRetake;
   return (
     <tr>
-      <td><b>{run.studentId}</b></td>
+      <td><b>{run.studentId || '—'}</b>{run.state?.mode === 'GRADED_TEST' && <><br /><span className="tag gold" style={{ fontSize: 10 }}>Graded Test</span></>}</td>
       <td>{run.studentName}<br /><small className="muted">{run.user.email}</small></td>
-      <td>{run.autoCorrect}/{run.autoTotal}</td>
+      <td>{run.state?.testResult?.scoreText || `${run.autoCorrect}/${run.autoTotal}`}</td>
       <td>{new Date(run.submittedAt).toLocaleString()}</td>
       <td style={{ minWidth: 80 }}><input type="number" min={0} max={100} value={score} onChange={(e) => setScore(e.target.value)} /></td>
       <td style={{ minWidth: 180 }}><input value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Feedback" /></td>
-      <td><button className="btn" onClick={save}>Save</button> <small>{msg}</small></td>
+      <td>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={save}>Save</button>
+          {isLockedTest && (
+            <button className="btn light" style={{ padding: '6px 10px', fontSize: 12 }} onClick={allowRetake}>
+              Allow Retake
+            </button>
+          )}
+        </div>
+        {msg && <small className="ok">{msg}</small>}
+      </td>
     </tr>
   );
 }
