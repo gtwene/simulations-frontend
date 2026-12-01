@@ -1858,3 +1858,46 @@
     display: none;
   }
 }
+
+/* Multi-Edge & Corner Freehand Resize Grips */
+.exam-resize-edge {
+  position: absolute;
+  z-index: 18;
+}
+
+.exam-resize-edge.is-e {
+  top: 12px;
+  bottom: 24px;
+  right: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.exam-resize-edge.is-w {
+  top: 12px;
+  bottom: 24px;
+  left: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.exam-resize-edge.is-s {
+  left: 24px;
+  right: 24px;
+  bottom: 0;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.exam-resize-corner.is-sw {
+  left: 3px;
+  right: auto;
+  cursor: nesw-resize;
+  border-radius: 0 0 0 14px;
+}
+
+@media (max-width: 640px) {
+  .exam-resize-edge {
+    display: none;
+  }
+}

@@ -298,10 +298,7 @@ function Play() {
     }
   };
 
-  if (err) return <div className="card"><p className="err">{err}</p></div>;
-  if (!sim) return <p className="muted">Loading…</p>;
-
-  const c = sim.content || {};
+  const c = sim?.content || {};
   const modules = c.modules || [];
   const hasAuditLab = Boolean(c.auditLab?.questions?.length);
   const hasGradedTest = Boolean(c.gradedTest?.questions?.length);
@@ -404,6 +401,9 @@ function Play() {
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
   }, [testStarted, testResult, testAnswers, workings]);
+
+  if (err) return <div className="card"><p className="err">{err}</p></div>;
+  if (!sim) return <p className="muted">Loading…</p>;
 
   const switchTab = (nextTab) => {
     if (testStarted && !testResult && activeTab === 'test' && nextTab !== 'test') {
