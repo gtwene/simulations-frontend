@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Protected } from '@/components/Chrome';
+import { openSolutionsPdf, openGradedTestPdf } from '@/lib/solutionsPdf';
 
 function Row({ run, onSaved }) {
   const [score, setScore] = useState(run.score ?? '');
@@ -17,6 +18,26 @@ function Row({ run, onSaved }) {
     try { await api(`/simulations/runs/${run.id}/allow-retake`, { method: 'PUT' }); setMsg('Unlocked ✓'); onSaved(); }
     catch (e) { setMsg(e.message); }
   };
+  const viewWorking = async () => {
+    try {
+      const d = await api(`/simulations/runs/${run.id}`);
+      if (d.run?.state?.mode === 'GRADED_TEST') {
+        openGradedTestPdf({ sim: d.simulation, run: d.run, answers: d.run.answers, workings: d.run.state?.workings });
+      } else {
+        openSolutionsPdf({
+          sim: d.simulation,
+          run: d.run,
+          answers: d.run.answers,
+          verified: d.run.verified,
+          workings: d.run.state?.workings,
+          gameState: d.run.state?.game,
+          memo: d.run.state?.memo
+        });
+      }
+    } catch (e) {
+      setMsg(e.message);
+    }
+  };
   const isLockedTest = run.state?.mode === 'GRADED_TEST' && run.testLocked && !run.allowRetake;
   return (
     <tr>
@@ -28,6 +49,9 @@ function Row({ run, onSaved }) {
       <td style={{ minWidth: 180 }}><input value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Feedback" /></td>
       <td>
         <div className="row" style={{ gap: 6 }}>
+          <button className="btn light" style={{ padding: '6px 10px', fontSize: 12 }} onClick={viewWorking}>
+            📄 View Working
+          </button>
           <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={save}>Save</button>
           {isLockedTest && (
             <button className="btn light" style={{ padding: '6px 10px', fontSize: 12 }} onClick={allowRetake}>

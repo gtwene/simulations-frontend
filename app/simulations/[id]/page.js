@@ -9,7 +9,7 @@ import WorkbenchDrawer from '@/components/Workbench';
 import AuditBrief from '@/components/AuditBrief';
 import DecisionGame from '@/components/DecisionGame';
 import { initialGameState } from '@/lib/gameEngine';
-import { openSolutionsPdf } from '@/lib/solutionsPdf';
+import { openSolutionsPdf, openGradedTestPdf } from '@/lib/solutionsPdf';
 
 function Table({ data }) {
   if (!data?.headers) return null;
@@ -315,8 +315,8 @@ function Play() {
   const handleTestSubmit = async ({ forceSubmit = false, autoReason = null } = {}) => {
     if (testBusy) return;
     setTestErr('');
-    if (!forceSubmit && testAnsweredCount < testTargets.length) {
-      setTestErr(`Please answer all ${testTargets.length} questions before submitting (${testTargets.length - testAnsweredCount} remaining).`);
+    if (!forceSubmit && testAnsweredCount === 0) {
+      setTestErr('Please answer at least 1 question before submitting.');
       return;
     }
     autoSubmittedRef.current = true;
@@ -736,6 +736,19 @@ function Play() {
                     Saved to your Submission History. Ask your Admin or Lecturer to unlock a retake.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  className="btn light"
+                  onClick={() => openGradedTestPdf({
+                    sim,
+                    run: history[0] || run,
+                    testResult,
+                    answers: testAnswers,
+                    workings
+                  })}
+                >
+                  📄 Download Test PDF
+                </button>
               </div>
 
               <div className="scroll">
@@ -779,18 +792,36 @@ function Play() {
               <p className="muted" style={{ fontSize: 13 }}>
                 Once submitted or exited, the Graded Test stays locked until your Admin or Lecturer grants permission for a retake.
               </p>
-              {testConfig.canRegulateTimer && testConfig.latestTestRun?.id && (
-                <button
-                  type="button"
-                  className="btn light"
-                  onClick={async () => {
-                    await api(`/simulations/runs/${testConfig.latestTestRun.id}/allow-retake`, { method: 'PUT' });
-                    load();
-                  }}
-                >
-                  Unlock / Allow Retake
-                </button>
-              )}
+              <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                {testConfig.latestTestRun?.id && (
+                  <button
+                    type="button"
+                    className="btn light"
+                    onClick={async () => {
+                      const d = await api(`/simulations/runs/${testConfig.latestTestRun.id}`);
+                      openGradedTestPdf({
+                        sim: d.simulation || sim,
+                        run: d.run,
+                        testResult: d.run?.state?.testResult
+                      });
+                    }}
+                  >
+                    📄 Download Test PDF
+                  </button>
+                )}
+                {testConfig.canRegulateTimer && testConfig.latestTestRun?.id && (
+                  <button
+                    type="button"
+                    className="btn light"
+                    onClick={async () => {
+                      await api(`/simulations/runs/${testConfig.latestTestRun.id}/allow-retake`, { method: 'PUT' });
+                      load();
+                    }}
+                  >
+                    Unlock / Allow Retake
+                  </button>
+                )}
+              </div>
             </div>
           ) : !testStarted ? (
             <div className="card" style={{ marginBottom: 0 }}>
@@ -886,7 +917,7 @@ function Play() {
                     disabled={testBusy}
                     onClick={() => handleTestSubmit()}
                   >
-                    {testBusy ? 'Marking Test…' : `Submit All ${testTargets.length} Answers & Grade`}
+                    {testBusy ? 'Marking Test…' : `Submit Test & Grade (${testAnsweredCount}/${testTargets.length})`}
                   </button>
                 </div>
               </div>

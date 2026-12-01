@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Protected } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
+import { openSolutionsPdf, openGradedTestPdf } from '@/lib/solutionsPdf';
 
 function List() {
   const [subjects, setSubjects] = useState([]);
@@ -192,8 +193,9 @@ function List() {
                 <th>From</th>
                 <th>Student ID</th>
                 <th>Simulation</th>
-                <th>Auto-Score</th>
+                <th>Score</th>
                 <th>Date</th>
+                <th>Working</th>
               </tr>
             </thead>
             <tbody>
@@ -202,8 +204,33 @@ function List() {
                   <td><b>{r.studentName || r.user?.name}</b><br /><small className="muted">{r.user?.email}</small></td>
                   <td>{r.studentId || '—'}</td>
                   <td>{r.simulation?.title || 'Simulation'}</td>
-                  <td>{r.autoCorrect}/{r.autoTotal}</td>
+                  <td>{r.state?.testResult?.scoreText || `${r.autoCorrect}/${r.autoTotal}`}</td>
                   <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn light"
+                      style={{ padding: '5px 10px', fontSize: 12 }}
+                      onClick={async () => {
+                        const d = await api(`/simulations/runs/${r.id}`);
+                        if (d.run?.state?.mode === 'GRADED_TEST') {
+                          openGradedTestPdf({ sim: d.simulation, run: d.run, answers: d.run.answers, workings: d.run.state?.workings });
+                        } else {
+                          openSolutionsPdf({
+                            sim: d.simulation,
+                            run: d.run,
+                            answers: d.run.answers,
+                            verified: d.run.verified,
+                            workings: d.run.state?.workings,
+                            gameState: d.run.state?.game,
+                            memo: d.run.state?.memo
+                          });
+                        }
+                      }}
+                    >
+                      📄 View Working
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
