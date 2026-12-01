@@ -1003,7 +1003,7 @@ function Play() {
                     <th>Student ID</th>
                     <th>Auto-Score</th>
                     <th>Grade</th>
-                    {isStaff && <th>Report</th>}
+                    <th>PDF</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1016,33 +1016,23 @@ function Play() {
                         {h.recipientEmail && <><br /><small className="muted">{h.recipientEmail}</small></>}
                       </td>
                       <td>{h.studentId || '—'}</td>
-                      <td>{h.autoCorrect}/{h.autoTotal}</td>
+                      <td>{h.state?.testResult?.scoreText || `${h.autoCorrect}/${h.autoTotal}`}</td>
                       <td>
                         <span className={`tag ${h.status === 'GRADED' ? 'good' : 'gold'}`}>
                           {h.status === 'GRADED' ? `${h.score}/100` : 'Submitted'}
                         </span>
                         {h.feedback && <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{h.feedback}</div>}
                       </td>
-                      {isStaff && (
-                        <td>
-                          <button
-                            type="button"
-                            className="btn light"
-                            style={{ padding: '5px 10px', fontSize: 12 }}
-                            onClick={() => openSolutionsPdf({
-                              sim,
-                              run: h,
-                              answers: h.answers || {},
-                              verified: h.verified || {},
-                              workings: h.state?.workings || {},
-                              gameState: h.state?.game || initialGameState(),
-                              memo: h.state?.memo || ''
-                            })}
-                          >
-                            📄 PDF
-                          </button>
-                        </td>
-                      )}
+                      <td>
+                        <button
+                          type="button"
+                          className="btn light"
+                          style={{ padding: '5px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
+                          onClick={() => openRunPdf(() => api(`/simulations/runs/${h.id}`))}
+                        >
+                          📄 Download PDF
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

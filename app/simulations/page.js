@@ -157,6 +157,7 @@ function List() {
                 <th>Auto-Score</th>
                 <th>Status</th>
                 <th>Date</th>
+                <th>PDF</th>
               </tr>
             </thead>
             <tbody>
@@ -169,13 +170,23 @@ function List() {
                   </td>
                   <td>#{r.attemptNumber || 1}</td>
                   <td>{r.recipientName || r.recipientEmail || 'Lecturer'}</td>
-                  <td>{r.autoCorrect}/{r.autoTotal}</td>
+                  <td>{r.state?.testResult?.scoreText || `${r.autoCorrect}/${r.autoTotal}`}</td>
                   <td>
                     <span className={`tag ${r.status === 'GRADED' ? 'good' : 'gold'}`}>
                       {r.status === 'GRADED' ? `${r.score}/100` : 'Submitted'}
                     </span>
                   </td>
                   <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn light"
+                      style={{ padding: '5px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
+                      onClick={() => openRunPdf(() => api(`/simulations/runs/${r.id}`))}
+                    >
+                      📄 Download PDF
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
