@@ -324,6 +324,14 @@ function Play() {
     autoSubmittedRef.current = true;
     setTestBusy(true);
     try {
+      const recipientPayload =
+        sid.recipientMode === 'instructor'
+          ? { recipientId: sid.recipientId }
+          : sid.recipientMode === 'colleague'
+          ? sid.recipientId
+            ? { recipientId: sid.recipientId }
+            : { recipientEmail: sid.recipientEmail }
+          : {};
       const d = await api(`/simulations/${id}/test-submit`, {
         method: 'POST',
         body: {
@@ -331,6 +339,7 @@ function Play() {
           workings,
           studentName: sid.studentName || undefined,
           studentId: sid.studentId || undefined,
+          ...recipientPayload,
           forceSubmit,
           autoReason
         }
@@ -897,10 +906,87 @@ function Play() {
                     <input value={sid.studentName} onChange={(e) => setSid({ ...sid, studentName: e.target.value })} placeholder="Your full name" />
                   </div>
                   <div className="grow">
-                    <label style={{ marginTop: 0 }}>Student ID (optional)</label>
+                    <label style={{ marginTop: 0 }}>Index Number / Student ID</label>
                     <input value={sid.studentId} onChange={(e) => setSid({ ...sid, studentId: e.target.value })} placeholder="e.g. 10928374" />
                   </div>
                 </div>
+
+                <label style={{ marginTop: 4 }}>Submit to</label>
+                <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+                  <button
+                    type="button"
+                    className={`btn ${sid.recipientMode === 'creator' ? '' : 'light'}`}
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                    onClick={() => setSid({ ...sid, recipientMode: 'creator', recipientId: '', recipientEmail: '' })}
+                  >
+                    Course Lecturer ({sim.creator?.name})
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn ${sid.recipientMode === 'instructor' ? '' : 'light'}`}
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                    onClick={() => setSid({ ...sid, recipientMode: 'instructor', recipientId: recipients.instructors[0]?.id || '', recipientEmail: '' })}
+                  >
+                    Choose Lecturer
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn ${sid.recipientMode === 'colleague' ? '' : 'light'}`}
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                    onClick={() => setSid({ ...sid, recipientMode: 'colleague', recipientId: '', recipientEmail: '' })}
+                  >
+                    Send to Colleague
+                  </button>
+                </div>
+
+                {sid.recipientMode === 'instructor' && (
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={{ marginTop: 0 }}>Select Lecturer / Creator</label>
+                    <select
+                      value={sid.recipientId}
+                      onChange={(e) => setSid({ ...sid, recipientId: e.target.value })}
+                    >
+                      {recipients.instructors.map((ins) => (
+                        <option key={ins.id} value={ins.id}>
+                          {ins.name} ({ins.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {sid.recipientMode === 'colleague' && (
+                  <div style={{ marginBottom: 12 }}>
+                    {recipients.colleagues.length > 0 && (
+                      <>
+                        <label style={{ marginTop: 0 }}>Choose Colleague (or enter email below)</label>
+                        <select
+                          value={sid.recipientId}
+                          onChange={(e) => setSid({ ...sid, recipientId: e.target.value, recipientEmail: '' })}
+                        >
+                          <option value="">— Enter colleague email manually —</option>
+                          {recipients.colleagues.map((col) => (
+                            <option key={col.id} value={col.id}>
+                              {col.name} ({col.email})
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    )}
+                    {!sid.recipientId && (
+                      <>
+                        <label>Colleague&apos;s Email</label>
+                        <input
+                          type="email"
+                          value={sid.recipientEmail}
+                          onChange={(e) => setSid({ ...sid, recipientEmail: e.target.value })}
+                          placeholder="colleague@university.edu"
+                        />
+                      </>
+                    )}
+                  </div>
+                )}
+
                 {testErr && <p className="err">{testErr}</p>}
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                   <span className="muted" style={{ fontSize: 13 }}>
@@ -1086,7 +1172,7 @@ function Play() {
             </p>
             <label>Full name</label>
             <input value={sid.studentName} onChange={(e) => setSid({ ...sid, studentName: e.target.value })} placeholder="Your full name" />
-            <label>Student ID</label>
+            <label>Index Number / Student ID</label>
             <input autoFocus value={sid.studentId} onChange={(e) => setSid({ ...sid, studentId: e.target.value })} placeholder="e.g. 10928374" />
 
             <label>Submit to</label>
