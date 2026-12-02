@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { Protected } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import { openRunPdf } from '@/lib/solutionsPdf';
 
 function Admin() {
+  const { user: currentUser } = useAuth();
   const [settings, setSettings] = useState(null);
   const [creators, setCreators] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -74,6 +76,18 @@ function Admin() {
     setMsg('Graded Test deleted ✓');
     setTimeout(() => setMsg(''), 1800);
     load();
+  };
+  const deleteUser = async (u) => {
+    if (!confirm(`Permanently delete user "${u.name}" (${u.email})? Their submissions will also be removed. This cannot be undone.`)) return;
+    try {
+      await api(`/platform/users/${u.id}`, { method: 'DELETE' });
+      setMsg('User deleted ✓');
+      setTimeout(() => setMsg(''), 1800);
+      load();
+      loadUsers();
+    } catch (e) {
+      setMsg(e.message);
+    }
   };
 
   if (!settings) return <p className="muted pad">Loading…</p>;
@@ -373,16 +387,28 @@ function Admin() {
                 <td><span className="tag">{u.role}</span></td>
                 <td>{u.subscriptionActive ? `Until ${u.subscriptionEndsAt ? new Date(u.subscriptionEndsAt).toLocaleDateString() : '—'}` : 'No'}</td>
                 <td>
-                  {u.role === 'STUDENT' &&
-                    (u.subscriptionActive ? (
-                      <button className="btn danger" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setSub(u, false)}>
-                        Revoke
+                  <div className="row" style={{ gap: 6 }}>
+                    {u.role === 'STUDENT' &&
+                      (u.subscriptionActive ? (
+                        <button className="btn danger" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setSub(u, false)}>
+                          Revoke
+                        </button>
+                      ) : (
+                        <button className="btn light" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setSub(u, true)}>
+                          Grant access
+                        </button>
+                      ))}
+                    {u.id !== currentUser?.id && (
+                      <button
+                        type="button"
+                        className="btn danger"
+                        style={{ padding: '6px 10px', fontSize: 12 }}
+                        onClick={() => deleteUser(u)}
+                      >
+                        🗑 Delete
                       </button>
-                    ) : (
-                      <button className="btn light" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => setSub(u, true)}>
-                        Grant access
-                      </button>
-                    ))}
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
