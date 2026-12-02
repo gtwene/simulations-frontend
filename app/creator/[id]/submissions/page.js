@@ -19,6 +19,12 @@ function Row({ run, onSaved }) {
     catch (e) { setMsg(e.message); }
   };
   const viewWorking = () => openRunPdf(() => api(`/simulations/runs/${run.id}`));
+  const remove = async () => {
+    const what = run.state?.mode === 'GRADED_TEST' ? 'Graded Test' : 'submission';
+    if (!confirm(`Delete this ${what} by ${run.studentName || 'the student'}? They will be able to submit again. This cannot be undone.`)) return;
+    try { await api(`/simulations/runs/${run.id}`, { method: 'DELETE' }); onSaved(); }
+    catch (e) { setMsg(e.message); }
+  };
   const isLockedTest = run.state?.mode === 'GRADED_TEST' && run.testLocked && !run.allowRetake;
   return (
     <tr>
@@ -39,6 +45,9 @@ function Row({ run, onSaved }) {
               Allow Retake
             </button>
           )}
+          <button className="btn danger" style={{ padding: '6px 10px', fontSize: 12 }} onClick={remove}>
+            🗑 Delete
+          </button>
         </div>
         {msg && <small className="ok">{msg}</small>}
       </td>

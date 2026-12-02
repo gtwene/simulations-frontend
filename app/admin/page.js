@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Protected } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
+import { openRunPdf } from '@/lib/solutionsPdf';
 
 function Admin() {
   const [settings, setSettings] = useState(null);
   const [creators, setCreators] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [users, setUsers] = useState([]);
+  const [gradedTests, setGradedTests] = useState([]);
   const [q, setQ] = useState('');
   const [newSubject, setNewSubject] = useState('');
   const [msg, setMsg] = useState('');
@@ -17,6 +19,7 @@ function Admin() {
     api('/platform/settings').then((d) => setSettings(d.settings));
     api('/platform/creators').then((d) => setCreators(d.creators));
     api('/platform/subjects').then((d) => setSubjects(d.subjects));
+    api('/platform/graded-tests').then((d) => setGradedTests(d.runs || [])).catch(() => {});
   };
   const loadUsers = (query = q) =>
     api(`/platform/users?q=${encodeURIComponent(query)}`).then((d) => setUsers(d.users));
@@ -57,6 +60,20 @@ function Admin() {
   const setSub = async (u, active) => {
     await api(`/platform/users/${u.id}/subscription`, { method: 'PUT', body: { active } });
     loadUsers();
+  };
+  const allowRetake = async (run) => {
+    await api(`/simulations/runs/${run.id}/allow-retake`, { method: 'PUT' });
+    setMsg('Retake unlocked ✓');
+    setTimeout(() => setMsg(''), 1800);
+    load();
+  };
+  const deleteGradedTest = async (run) => {
+    const who = run.studentName || run.user?.name || 'this student';
+    if (!confirm(`Delete this Graded Test by ${who}? They will be able to submit again. This cannot be undone.`)) return;
+    await api(`/simulations/runs/${run.id}`, { method: 'DELETE' });
+    setMsg('Graded Test deleted ✓');
+    setTimeout(() => setMsg(''), 1800);
+    load();
   };
 
   if (!settings) return <p className="muted pad">Loading…</p>;
@@ -260,6 +277,80 @@ function Admin() {
             Add subject
           </button>
         </div>
+      </div>
+
+      <div id="graded-tests" className="card scroll" style={{ marginBottom: 0 }}>
+        <h3>Student Graded Tests ({gradedTests.length})</h3>
+        <p className="muted" style={{ fontSize: 13, marginTop: -4, marginBottom: 12 }}>
+          Delete a student&apos;s Graded Test submission to clear their attempt and allow them to submit again, or unlock a retake.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Student ID</th>
+              <th>Simulation</th>
+              <th>Score</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gradedTests.map((r) => {
+              const isLocked = r.testLocked && !r.allowRetake;
+              return (
+                <tr key={r.id}>
+                  <td>
+                    <b>{r.studentName || r.user?.name}</b>
+                    <br />
+                    <small className="muted">{r.user?.email}</small>
+                  </td>
+                  <td>{r.studentId || '—'}</td>
+                  <td>{r.simulation?.title || 'Simulation'}</td>
+                  <td><b>{r.state?.testResult?.scoreText || `${r.score ?? 0}%`}</b></td>
+                  <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleString() : '—'}</td>
+                  <td>
+                    <span className={`tag ${isLocked ? 'bad' : 'good'}`}>
+                      {isLocked ? 'Locked' : 'Retake Open'}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn light"
+                        style={{ padding: '6px 10px', fontSize: 12 }}
+                        onClick={() => openRunPdf(() => api(`/simulations/runs/${r.id}`))}
+                      >
+                        📄 View PDF
+                      </button>
+                      {isLocked && (
+                        <button
+                          type="button"
+                          className="btn light"
+                          style={{ padding: '6px 10px', fontSize: 12 }}
+                          onClick={() => allowRetake(r)}
+                        >
+                          Unlock
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn danger"
+                        style={{ padding: '6px 10px', fontSize: 12 }}
+                        onClick={() => deleteGradedTest(r)}
+                      >
+                        🗑 Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {gradedTests.length === 0 && <p className="muted">No Graded Test submissions yet.</p>}
       </div>
 
       <div id="users" className="card scroll" style={{ marginBottom: 0 }}>
