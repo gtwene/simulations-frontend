@@ -197,7 +197,21 @@ function List() {
       {/* Submissions Sent to Me (as a Colleague or Lecturer) */}
       {myHistory.received.length > 0 && (
         <div className="card scroll" style={{ marginBottom: 0 }}>
-          <h3 style={{ marginBottom: 10 }}>Submitted to Me ({myHistory.received.length})</h3>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <h3 style={{ margin: 0 }}>Submitted to Me ({myHistory.received.length})</h3>
+            <button
+              type="button"
+              className="btn danger"
+              style={{ padding: '6px 12px', fontSize: 12 }}
+              onClick={async () => {
+                if (!confirm(`Clear all ${myHistory.received.length} items from "Submitted to Me"?`)) return;
+                await api('/simulations/received', { method: 'DELETE' });
+                setMyHistory((prev) => ({ ...prev, received: [] }));
+              }}
+            >
+              Clear All
+            </button>
+          </div>
           <table>
             <thead>
               <tr>
@@ -206,7 +220,7 @@ function List() {
                 <th>Simulation</th>
                 <th>Score</th>
                 <th>Date</th>
-                <th>PDF / Working</th>
+                <th>PDF / Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -218,14 +232,30 @@ function List() {
                   <td>{r.state?.testResult?.scoreText || `${r.autoCorrect}/${r.autoTotal}`}</td>
                   <td>{r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn light"
-                      style={{ padding: '5px 10px', fontSize: 12 }}
-                      onClick={() => openRunPdf(() => api(`/simulations/runs/${r.id}`))}
-                    >
-                      📄 View PDF
-                    </button>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn light"
+                        style={{ padding: '5px 10px', fontSize: 12 }}
+                        onClick={() => openRunPdf(() => api(`/simulations/runs/${r.id}`))}
+                      >
+                        📄 View PDF
+                      </button>
+                      <button
+                        type="button"
+                        className="btn danger"
+                        style={{ padding: '5px 10px', fontSize: 12 }}
+                        onClick={async () => {
+                          await api(`/simulations/received/${r.id}`, { method: 'DELETE' });
+                          setMyHistory((prev) => ({
+                            ...prev,
+                            received: prev.received.filter((item) => item.id !== r.id)
+                          }));
+                        }}
+                      >
+                        Clear
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
