@@ -19,7 +19,8 @@ import {
   extractRoundMoves,
   buildRevenueChartSvg,
   buildNetProfitChartSvg,
-  buildMarketRetentionChartSvg,
+  buildMarketShareChartSvg,
+  buildRetentionRateChartSvg,
   buildCustomersChartSvg,
   buildCacChartSvg,
   buildClvChartSvg,
@@ -765,12 +766,13 @@ export default function DecisionGame({
               <div className="row lab-tabs" style={{ marginBottom: 16 }}>
                 {[
                   ['all', 'All Graphs'],
+                  ['allocation', 'Budget Allocation'],
                   ['revenue', 'Total Revenue'],
-                  ['market', 'Market Share & Retention'],
+                  ['marketShare', 'Market Share'],
+                  ['retention', 'Retention Rate'],
                   ['cac', 'CAC'],
                   ['clv', 'CLV'],
                   ['customers', 'Active Customers'],
-                  ['allocation', 'Budget Allocation'],
                   ['profit', 'Net Profit'],
                 ].map(([k, lbl]) => (
                   <button
@@ -795,12 +797,20 @@ export default function DecisionGame({
                   }}
                 >
                   <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
                     <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Market Share &amp; Retention Rate (%)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
+                    <b style={{ display: 'block', marginBottom: 8 }}>Market Share (%)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildMarketShareChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Retention Rate (%)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildRetentionRateChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC)</b>
@@ -815,10 +825,6 @@ export default function DecisionGame({
                     <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Net Profit (GH₵M)</b>
                     <div dangerouslySetInnerHTML={{ __html: buildNetProfitChartSvg(roundsHistory) }} />
                   </div>
@@ -828,10 +834,15 @@ export default function DecisionGame({
                   <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
                   <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
                 </div>
-              ) : chartView === 'market' ? (
-                <div key={`mkt-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Market Share &amp; Retention Rate (%)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
+              ) : chartView === 'marketShare' ? (
+                <div key={`ms-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Market Share (%)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildMarketShareChartSvg(roundsHistory) }} />
+                </div>
+              ) : chartView === 'retention' ? (
+                <div key={`ret-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Retention Rate (%)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildRetentionRateChartSvg(roundsHistory) }} />
                 </div>
               ) : chartView === 'cac' ? (
                 <div key={`cac-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
