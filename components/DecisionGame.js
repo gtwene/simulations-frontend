@@ -126,10 +126,17 @@ export default function DecisionGame({
       });
       return;
     }
+    if (!String(roundDecisions.rationale || '').trim()) {
+      setNotice({
+        type: 'err',
+        text: `Please add a rationale note explaining why you allocated these amounts before advancing to Round ${currentRound + 1}.`,
+      });
+      return;
+    }
     const nextState = executeRound(state);
     commit(nextState, {
       type: 'ok',
-      text: `Round ${currentRound} simulated! Market dynamics updated.`,
+      text: `Round ${currentRound} simulated! Market dynamics updated and Round ${currentRound + 1} is ready for fresh decisions.`,
     });
   };
 
@@ -590,6 +597,29 @@ export default function DecisionGame({
           </div>
 
           <div style={{ marginTop: 16 }}>
+            <label style={{ marginTop: 0 }}>
+              Decision Rationale Note <span className="muted">(required before moving to Round {currentRound + 1})</span>
+            </label>
+            <textarea
+              rows={3}
+              disabled={readOnly}
+              value={roundDecisions.rationale || ''}
+              onChange={(e) => {
+                setNotice(null);
+                commit({
+                  ...state,
+                  roundDecisions: {
+                    ...roundDecisions,
+                    rationale: e.target.value,
+                  },
+                });
+              }}
+              placeholder="Explain the rationale behind your decisions and why you allocated these amounts…"
+              style={{ marginBottom: 10 }}
+            />
+            {notice && notice.type === 'err' && (
+              <p className="err" style={{ margin: '0 0 10px', fontSize: 13 }}>{notice.text}</p>
+            )}
             <button
               type="button"
               className="btn"
@@ -732,76 +762,222 @@ export default function DecisionGame({
               )}
             </div>
 
-            {/* Moves & Outcomes History Table */}
+            {/* Round-by-Round Decisions Taken (Moves) & Resulting Outcomes */}
             <div className="card">
-              <h3>Round-by-Round Decisions Taken (Moves) &amp; Resulting Outcomes</h3>
-              <div className="scroll">
-                <table style={{ minWidth: 780 }}>
-                  <thead>
-                    <tr>
-                      <th>Round</th>
-                      <th>Decisions Taken (Moves)</th>
-                      <th>Total Rev.</th>
-                      <th>Market Share</th>
-                      <th>Retention</th>
-                      <th>CAC</th>
-                      <th>CLV</th>
-                      <th>Active Customers</th>
-                      <th style={{ textAlign: 'right' }}>Net Profit</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {roundsHistory.map((r) => {
-                      const m = extractRoundMoves(r, customDepts);
-                      return (
-                        <tr key={r.round}>
-                          <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{r.label}</td>
-                          <td style={{ minWidth: 220 }}>
-                            {r.round === 0 ? (
-                              <span className="muted" style={{ fontSize: 12 }}>Pre-simulation baseline</span>
-                            ) : (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                                  {m.departments.length > 0 ? (
-                                    m.departments.map((d) => (
-                                      <span key={d.key} className="tag" style={{ textTransform: 'none', letterSpacing: 0 }}>
-                                        {d.title}: GH₵{d.amount.toLocaleString()}
-                                      </span>
-                                    ))
-                                  ) : (
-                                    <span className="muted">No marketing activity capital allocated</span>
-                                  )}
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>Round-by-Round Decisions Taken (Moves) &amp; Resulting Outcomes</h3>
+                  <p className="muted" style={{ margin: '2px 0 0', fontSize: 13 }}>
+                    Clear breakdown of every marketing activity, strategic programme, and financial outcome per round.
+                  </p>
+                </div>
+                <span className="tag">{roundsHistory.length} {roundsHistory.length === 1 ? 'Round' : 'Rounds'}</span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {roundsHistory.map((r) => {
+                  const m = extractRoundMoves(r, customDepts);
+                  const isBaseline = r.round === 0;
+                  const profitNum = Number(r.netProfit || 0);
+                  return (
+                    <div
+                      key={r.round}
+                      style={{
+                        border: '1px solid #e2e8f0',
+                        borderRadius: 16,
+                        background: isBaseline ? '#f8fafc' : '#ffffff',
+                        padding: 16,
+                        boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+                      }}
+                    >
+                      {/* Card Header */}
+                      <div
+                        className="row"
+                        style={{
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          paddingBottom: 10,
+                          marginBottom: 12,
+                          borderBottom: '1px solid #eef2f6',
+                        }}
+                      >
+                        <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              fontSize: 14,
+                              color: '#0f172a',
+                            }}
+                          >
+                            {r.label}
+                          </span>
+                          {isBaseline && (
+                            <span className="tag" style={{ marginRight: 0 }}>Baseline</span>
+                          )}
+                        </div>
+                        {!isBaseline && (
+                          <span className="muted" style={{ fontSize: 12 }}>
+                            Capital Utilised:{' '}
+                            <b style={{ color: '#0f172a', fontFamily: 'monospace' }}>
+                              GH₵{m.totalSpend.toLocaleString()}
+                            </b>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Two-column clean split: Moves (left) + Outcomes (right) */}
+                      <div
+                        style={{
+                          display: 'grid',
+                          gap: 16,
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+                          alignItems: 'start',
+                        }}
+                      >
+                        {/* Decisions Taken */}
+                        <div
+                          style={{
+                            background: isBaseline ? '#ffffff' : '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: 12,
+                            padding: '10px 12px',
+                          }}
+                        >
+                          <div
+                            className="muted"
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.06em',
+                              marginBottom: 8,
+                            }}
+                          >
+                            Decisions Taken (Moves)
+                          </div>
+                          {isBaseline ? (
+                            <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+                              Pre-simulation starting benchmark before Round 1 decisions.
+                            </p>
+                          ) : m.departments.length === 0 && m.programmes.length === 0 ? (
+                            <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+                              No marketing activity capital allocated.
+                            </p>
+                          ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                              {m.departments.map((d) => (
+                                <div
+                                  key={d.key}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 10,
+                                    fontSize: 12.5,
+                                    paddingBottom: 4,
+                                    borderBottom: '1px dashed #e2e8f0',
+                                  }}
+                                >
+                                  <span style={{ color: '#1e293b', fontWeight: 500 }}>{d.title}</span>
+                                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                                    GH₵{d.amount.toLocaleString()}
+                                  </span>
                                 </div>
-                                {m.programmes.length > 0 && (
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                                    {m.programmes.map((p) => (
-                                      <span key={p.id} className="tag gold" style={{ textTransform: 'none', letterSpacing: 0 }}>
-                                        {p.name} (GH₵{Number(p.cost || 0).toLocaleString()})
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
+                              ))}
+                              {m.programmes.map((p) => (
+                                <div
+                                  key={p.id}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: 10,
+                                    fontSize: 12.5,
+                                    padding: '4px 8px',
+                                    borderRadius: 8,
+                                    background: '#eff6ff',
+                                    color: '#1e40af',
+                                  }}
+                                >
+                                  <span style={{ fontWeight: 600 }}>Programme: {p.name}</span>
+                                  <span style={{ fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                    GH₵{Number(p.cost || 0).toLocaleString()}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {!isBaseline && r.rationale && (
+                            <div
+                              style={{
+                                marginTop: 10,
+                                paddingTop: 8,
+                                borderTop: '1px solid #e2e8f0',
+                                fontSize: 12,
+                                color: '#334155',
+                                lineHeight: 1.5,
+                              }}
+                            >
+                              <strong style={{ color: '#0f172a' }}>Rationale:</strong> {r.rationale}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Resulting Outcomes */}
+                        <div
+                          style={{
+                            display: 'grid',
+                            gap: 8,
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))',
+                          }}
+                        >
+                          {[
+                            ['Total Revenue', `GH₵${(Number(r.revenue || 0) / 1_000_000).toFixed(2)}M`, '#0f172a'],
+                            ['Market Share', `${r.marketShare}%`, '#2563eb'],
+                            ['Retention', `${r.retentionRate}%`, '#16a34a'],
+                            ['CAC', `GH₵${r.cac}`, '#0f172a'],
+                            ['CLV', `GH₵${Number(r.clv || 0).toLocaleString()}`, '#0f172a'],
+                            ['Active Customers', Number(r.activeCustomers || 0).toLocaleString(), '#0f172a'],
+                            ['Net Profit', `GH₵${profitNum.toLocaleString()}`, profitNum >= 0 ? '#15803d' : '#dc2626'],
+                          ].map(([lbl, val, col]) => (
+                            <div
+                              key={lbl}
+                              style={{
+                                background: lbl === 'Net Profit' ? (profitNum >= 0 ? '#f0fdf4' : '#fef2f2') : '#f8fafc',
+                                border: `1px solid ${lbl === 'Net Profit' ? (profitNum >= 0 ? '#bbf7d0' : '#fecaca') : '#e2e8f0'}`,
+                                borderRadius: 10,
+                                padding: '8px 10px',
+                              }}
+                            >
+                              <div
+                                className="muted"
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  textTransform: 'uppercase',
+                                  letterSpacing: '0.04em',
+                                }}
+                              >
+                                {lbl}
                               </div>
-                            )}
-                          </td>
-                          <td style={{ fontFamily: 'monospace' }}>
-                            GH₵{(Number(r.revenue || 0) / 1000000).toFixed(2)}M
-                          </td>
-                          <td style={{ fontWeight: 700, color: 'var(--forest2)' }}>{r.marketShare}%</td>
-                          <td style={{ fontWeight: 700, color: 'var(--good)' }}>{r.retentionRate}%</td>
-                          <td style={{ fontFamily: 'monospace' }}>GH₵{r.cac}</td>
-                          <td style={{ fontWeight: 700 }}>GH₵{Number(r.clv || 0).toLocaleString()}</td>
-                          <td style={{ fontFamily: 'monospace' }}>
-                            {Number(r.activeCustomers || 0).toLocaleString()}
-                          </td>
-                          <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace' }}>
-                            GH₵{Number(r.netProfit || 0).toLocaleString()}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              <div
+                                style={{
+                                  fontSize: 13.5,
+                                  fontWeight: 700,
+                                  color: col,
+                                  fontFamily: lbl === 'Market Share' || lbl === 'Retention' ? 'inherit' : 'monospace',
+                                  marginTop: 2,
+                                }}
+                              >
+                                {val}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </>
