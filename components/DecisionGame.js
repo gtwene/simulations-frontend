@@ -17,10 +17,12 @@ import {
 } from '../lib/gameEngine';
 import {
   extractRoundMoves,
-  buildFinancialChartSvg,
+  buildRevenueChartSvg,
+  buildNetProfitChartSvg,
   buildMarketRetentionChartSvg,
   buildCustomersChartSvg,
-  buildCacClvChartSvg,
+  buildCacChartSvg,
+  buildClvChartSvg,
   buildAllocationDonutSvg,
 } from '../lib/decisionCharts';
 import { openDecisionGamePdf } from '../lib/solutionsPdf';
@@ -40,6 +42,8 @@ export default function DecisionGame({
   const [customMaxBudgetInput, setCustomMaxBudgetInput] = useState(String(maxRoundBudget));
   const [customDeptName, setCustomDeptName] = useState('');
   const [chartView, setChartView] = useState('all');
+  const [simulatingRound, setSimulatingRound] = useState(null);
+  const [latestReveal, setLatestReveal] = useState(null);
   const [notice, setNotice] = useState(null);
 
   const allDepartments = [...DEPARTMENT_CATALOG, ...(roundDecisions.customDepartments || [])];
@@ -118,7 +122,7 @@ export default function DecisionGame({
   };
 
   const handleExecuteRound = () => {
-    if (readOnly) return;
+    if (readOnly || simulatingRound) return;
     if (isOverBudget) {
       setNotice({
         type: 'err',
@@ -133,11 +137,18 @@ export default function DecisionGame({
       });
       return;
     }
-    const nextState = executeRound(state);
-    commit(nextState, {
-      type: 'ok',
-      text: `Round ${currentRound} simulated! Market dynamics updated and Round ${currentRound + 1} is ready for fresh decisions.`,
-    });
+    const roundNum = currentRound;
+    setSimulatingRound(roundNum);
+    setTimeout(() => {
+      const nextState = executeRound(state);
+      const result = nextState.roundsHistory[nextState.roundsHistory.length - 1];
+      setSimulatingRound(null);
+      setLatestReveal(result);
+      commit(nextState, {
+        type: 'ok',
+        text: `Round ${roundNum} simulated! Market dynamics updated and Round ${roundNum + 1} is ready for fresh decisions.`,
+      });
+    }, 1050);
   };
 
   const handleSaveMaxBudget = () => {
@@ -151,9 +162,71 @@ export default function DecisionGame({
   };
 
   return (
-    <div>
+    <div className="dg-root">
+      {/* Animatic Simulating Market Dynamics Overlay */}
+      {simulatingRound !== null && (
+        <div className="dg-sim-overlay" role="status" aria-live="polite">
+          <div className="dg-sim-modal">
+            <div className="dg-radar" aria-hidden="true">📊</div>
+            <h3 style={{ margin: '0 0 6px', fontSize: 20 }}>Simulating Round {simulatingRound}…</h3>
+            <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+              Calculating customer acquisition, retention dynamics, CLV, and net profit outcomes.
+            </p>
+            <div className="dg-sim-progress" aria-hidden="true"><i /></div>
+          </div>
+        </div>
+      )}
+
+      {/* Celebratory Round Results Reveal Banner */}
+      {latestReveal && (
+        <div className="dg-reveal-banner">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div>
+              <span className="tag" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.22)' }}>
+                Round {latestReveal.round} Complete
+              </span>
+              <h3 style={{ margin: '6px 0 0', color: '#fff', fontSize: 18 }}>
+                {latestReveal.label} Results
+              </h3>
+            </div>
+            <button
+              type="button"
+              className="btn light"
+              style={{ padding: '5px 12px', fontSize: 12 }}
+              onClick={() => setLatestReveal(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+            {[
+              ['Net Profit', `GH₵${Number(latestReveal.netProfit || 0).toLocaleString()}`],
+              ['Total Revenue', `GH₵${(Number(latestReveal.revenue || 0) / 1_000_000).toFixed(2)}M`],
+              ['Market Share', `${latestReveal.marketShare}%`],
+              ['Retention Rate', `${latestReveal.retentionRate}%`],
+              ['Active Customers', Number(latestReveal.activeCustomers || 0).toLocaleString()],
+            ].map(([lbl, val]) => (
+              <div
+                key={lbl}
+                style={{
+                  background: 'rgba(255,255,255,0.1)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  borderRadius: 12,
+                  padding: '9px 12px',
+                }}
+              >
+                <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#cbd5e1', fontWeight: 700 }}>
+                  {lbl}
+                </div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', marginTop: 2 }}>{val}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Round Status & Budget Bar */}
-      <div className="card">
+      <div className="card dg-card">
         <div
           className="row"
           style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}
@@ -303,12 +376,16 @@ export default function DecisionGame({
           }}
         >
           <div
+            className="dg-budget-fill"
             style={{
               width: `${pctUsed}%`,
               height: '100%',
               borderRadius: 99,
-              background: isOverBudget ? 'var(--bad)' : 'var(--forest2)',
-              transition: 'width 0.2s ease',
+              background: isOverBudget
+                ? 'linear-gradient(90deg, #dc2626, #ef4444)'
+                : pctUsed >= 85
+                ? 'linear-gradient(90deg, #2563eb, #10b981)'
+                : 'linear-gradient(90deg, #2563eb, #4f46e5)',
             }}
           />
         </div>
@@ -374,7 +451,7 @@ export default function DecisionGame({
                       type="button"
                       disabled={disabled}
                       onClick={() => handleToggleDepartment(dept.key)}
-                      className={`btn ${isPicked ? '' : 'light'}`}
+                      className={`btn dg-pick-btn ${isPicked ? 'is-picked' : 'light'}`}
                       style={{ padding: '5px 11px', fontSize: 12 }}
                     >
                       {isPicked ? '✓ ' : '+ '}
@@ -428,7 +505,7 @@ export default function DecisionGame({
             activeDepartments.map((dept) => {
               const val = Number(roundDecisions.departmentBudgets?.[dept.key] || 0);
               return (
-                <div key={dept.key} className="sub">
+                <div key={dept.key} className="sub dg-item-enter">
                   <div
                     className="row"
                     style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}
@@ -544,7 +621,7 @@ export default function DecisionGame({
                 <div
                   key={init.id}
                   onClick={() => !readOnly && handleToggle(init.id)}
-                  className="sub"
+                  className={`sub dg-prog-card ${isSelected ? 'is-selected' : ''}`}
                   style={{
                     cursor: readOnly ? 'default' : 'pointer',
                     borderColor: isSelected ? 'var(--forest2)' : 'var(--line)',
@@ -622,12 +699,12 @@ export default function DecisionGame({
             )}
             <button
               type="button"
-              className="btn"
+              className="btn dg-sim-btn"
               style={{ width: '100%', justifyContent: 'center', padding: '12px 16px' }}
-              disabled={readOnly || isOverBudget}
+              disabled={readOnly || isOverBudget || simulatingRound !== null}
               onClick={handleExecuteRound}
             >
-              Simulate &amp; Advance to Next Round
+              {simulatingRound !== null ? `Simulating Round ${simulatingRound}…` : 'Simulate & Advance to Next Round →'}
             </button>
           </div>
         </div>
@@ -653,10 +730,10 @@ export default function DecisionGame({
             : liveMoves;
         const donutTitle =
           liveMoves.totalSpend > 0
-            ? `Round ${currentRound} Live Capital Allocation`
+            ? `Round ${currentRound} Live Budget Allocation`
             : simulatedRounds.length
-            ? `Round ${simulatedRounds[simulatedRounds.length - 1].round} Capital Allocation`
-            : 'Capital Allocation Breakdown';
+            ? `Round ${simulatedRounds[simulatedRounds.length - 1].round} Budget Allocation`
+            : 'Budget Allocation Breakdown';
 
         return (
           <>
@@ -664,7 +741,7 @@ export default function DecisionGame({
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                 <div>
                   <span className="tag">Visualisations</span>
-                  <h3 style={{ margin: '6px 0 2px' }}>Performance Graphs &amp; Capital Visualisation</h3>
+                  <h3 style={{ margin: '6px 0 2px' }}>Performance Visualisation</h3>
                   <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                     Analyse your financial trajectory, customer growth, retention, and marketing activity allocation across rounds.
                   </p>
@@ -688,11 +765,13 @@ export default function DecisionGame({
               <div className="row lab-tabs" style={{ marginBottom: 16 }}>
                 {[
                   ['all', 'All Graphs'],
-                  ['financial', 'Revenue & Net Profit'],
+                  ['revenue', 'Total Revenue'],
                   ['market', 'Market Share & Retention'],
-                  ['cac_clv', 'CAC & CLV'],
+                  ['cac', 'CAC'],
+                  ['clv', 'CLV'],
                   ['customers', 'Active Customers'],
-                  ['allocation', 'Capital Allocation'],
+                  ['allocation', 'Budget Allocation'],
+                  ['profit', 'Net Profit'],
                 ].map(([k, lbl]) => (
                   <button
                     key={k}
@@ -707,6 +786,8 @@ export default function DecisionGame({
 
               {chartView === 'all' ? (
                 <div
+                  key={`all-${roundsHistory.length}`}
+                  className="dg-chart-wrap"
                   style={{
                     display: 'grid',
                     gap: 16,
@@ -714,16 +795,20 @@ export default function DecisionGame({
                   }}
                 >
                   <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue &amp; Net Profit (GH₵M)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildFinancialChartSvg(roundsHistory) }} />
+                    <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Market Share &amp; Retention Rate (%)</b>
                     <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC) &amp; Lifetime Value (CLV)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildCacClvChartSvg(roundsHistory) }} />
+                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildCacChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Lifetime Value (CLV)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildClvChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
@@ -733,31 +818,45 @@ export default function DecisionGame({
                     <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
                     <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
                   </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Net Profit (GH₵M)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildNetProfitChartSvg(roundsHistory) }} />
+                  </div>
                 </div>
-              ) : chartView === 'financial' ? (
-                <div className="sub" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue &amp; Net Profit (GH₵M)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildFinancialChartSvg(roundsHistory) }} />
+              ) : chartView === 'revenue' ? (
+                <div key={`rev-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
                 </div>
               ) : chartView === 'market' ? (
-                <div className="sub" style={{ marginTop: 0 }}>
+                <div key={`mkt-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
                   <b style={{ display: 'block', marginBottom: 8 }}>Market Share &amp; Retention Rate (%)</b>
                   <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
                 </div>
-              ) : chartView === 'cac_clv' ? (
-                <div className="sub" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC) &amp; Lifetime Value (CLV)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildCacClvChartSvg(roundsHistory) }} />
+              ) : chartView === 'cac' ? (
+                <div key={`cac-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildCacChartSvg(roundsHistory) }} />
+                </div>
+              ) : chartView === 'clv' ? (
+                <div key={`clv-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Customer Lifetime Value (CLV)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildClvChartSvg(roundsHistory) }} />
                 </div>
               ) : chartView === 'customers' ? (
-                <div className="sub" style={{ marginTop: 0 }}>
+                <div key={`cust-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
                   <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
                   <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
                 </div>
-              ) : (
-                <div className="sub" style={{ marginTop: 0 }}>
+              ) : chartView === 'allocation' ? (
+                <div key={`alloc-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
                   <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
                   <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
+                </div>
+              ) : (
+                <div key={`prof-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Net Profit (GH₵M)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildNetProfitChartSvg(roundsHistory) }} />
                 </div>
               )}
             </div>
@@ -782,6 +881,7 @@ export default function DecisionGame({
                   return (
                     <div
                       key={r.round}
+                      className="dg-round-card"
                       style={{
                         border: '1px solid #e2e8f0',
                         borderRadius: 16,
