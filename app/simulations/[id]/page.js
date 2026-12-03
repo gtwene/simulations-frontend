@@ -1009,7 +1009,14 @@ function Play() {
 
       {/* TAB 3: MULTI-ROUND DECISION GAME */}
       {activeTab === 'game' && (
-        <DecisionGame value={gameState} onChange={handleGameChange} readOnly={submitted} />
+        <DecisionGame
+          value={gameState}
+          onChange={handleGameChange}
+          readOnly={submitted}
+          simTitle={sim.title}
+          studentName={sid.studentName}
+          studentId={sid.studentId}
+        />
       )}
 
       {/* TAB 4: EXECUTIVE MEMO & SUBMISSION */}

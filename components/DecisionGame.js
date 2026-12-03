@@ -15,14 +15,30 @@ import {
   resetBudget,
   resetGame,
 } from '../lib/gameEngine';
+import {
+  extractRoundMoves,
+  buildFinancialChartSvg,
+  buildMarketRetentionChartSvg,
+  buildCustomersChartSvg,
+  buildAllocationDonutSvg,
+} from '../lib/decisionCharts';
+import { openDecisionGamePdf } from '../lib/solutionsPdf';
 
-export default function DecisionGame({ value, onChange, readOnly = false }) {
+export default function DecisionGame({
+  value,
+  onChange,
+  readOnly = false,
+  simTitle = 'Strategic Decision Game',
+  studentName = '',
+  studentId = '',
+}) {
   const state = normalizeGameState(value);
   const { currentRound, roundsHistory, roundDecisions, maxRoundBudget } = state;
 
   const [isEditingMaxBudget, setIsEditingMaxBudget] = useState(false);
   const [customMaxBudgetInput, setCustomMaxBudgetInput] = useState(String(maxRoundBudget));
   const [customDeptName, setCustomDeptName] = useState('');
+  const [chartView, setChartView] = useState('all');
   const [notice, setNotice] = useState(null);
 
   const allDepartments = [...DEPARTMENT_CATALOG, ...(roundDecisions.customDepartments || [])];
@@ -511,7 +527,7 @@ export default function DecisionGame({ value, onChange, readOnly = false }) {
               )}
             </div>
             <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
-              Select key programs to fund in Round {currentRound}. Each provides concrete market levers.
+              Select key programmes to fund in Round {currentRound}. Each provides concrete market levers.
             </p>
 
             {STRATEGIC_INITIATIVES.map((init) => {
@@ -586,46 +602,200 @@ export default function DecisionGame({ value, onChange, readOnly = false }) {
         </div>
       </div>
 
-      {/* Trajectory History Table */}
-      <div className="card">
-        <h3>Multi-Year Performance Trajectory</h3>
-        <div className="scroll">
-          <table style={{ minWidth: 620 }}>
-            <thead>
-              <tr>
-                <th>Round</th>
-                <th>Total Rev.</th>
-                <th>Market Share</th>
-                <th>Retention</th>
-                <th>CAC</th>
-                <th>CLV</th>
-                <th>Active Users</th>
-                <th style={{ textAlign: 'right' }}>Net Profit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {roundsHistory.map((r) => (
-                <tr key={r.round}>
-                  <td style={{ fontWeight: 700 }}>{r.label}</td>
-                  <td style={{ fontFamily: 'monospace' }}>
-                    GH₵{(Number(r.revenue || 0) / 1000000).toFixed(2)}M
-                  </td>
-                  <td style={{ fontWeight: 700, color: 'var(--forest2)' }}>{r.marketShare}%</td>
-                  <td style={{ fontWeight: 700, color: 'var(--good)' }}>{r.retentionRate}%</td>
-                  <td style={{ fontFamily: 'monospace' }}>GH₵{r.cac}</td>
-                  <td style={{ fontWeight: 700 }}>GH₵{Number(r.clv || 0).toLocaleString()}</td>
-                  <td style={{ fontFamily: 'monospace' }}>
-                    {Number(r.activeCustomers || 0).toLocaleString()}
-                  </td>
-                  <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace' }}>
-                    GH₵{Number(r.netProfit || 0).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Performance Visualisations & Decision Moves */}
+      {(() => {
+        const simulatedRounds = roundsHistory.filter((r) => r.round > 0);
+        const customDepts = roundDecisions.customDepartments || [];
+        const liveMoves = extractRoundMoves(
+          {
+            departmentBudgets: roundDecisions.departmentBudgets || {},
+            activeInitiatives: roundDecisions.selectedInitiatives || [],
+            customDepartments: customDepts,
+          },
+          customDepts
+        );
+        const donutMoves =
+          liveMoves.totalSpend > 0
+            ? liveMoves
+            : simulatedRounds.length
+            ? extractRoundMoves(simulatedRounds[simulatedRounds.length - 1], customDepts)
+            : liveMoves;
+        const donutTitle =
+          liveMoves.totalSpend > 0
+            ? `Round ${currentRound} Live Capital Allocation`
+            : simulatedRounds.length
+            ? `Round ${simulatedRounds[simulatedRounds.length - 1].round} Capital Allocation`
+            : 'Capital Allocation Breakdown';
+
+        return (
+          <>
+            <div className="card">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                <div>
+                  <span className="tag">Visualisations</span>
+                  <h3 style={{ margin: '6px 0 2px' }}>Performance Graphs &amp; Capital Visualisation</h3>
+                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                    Analyse your financial trajectory, customer growth, retention, and departmental allocation across rounds.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    openDecisionGamePdf({
+                      simTitle,
+                      gameState: state,
+                      studentName,
+                      studentId,
+                    })
+                  }
+                >
+                  📄 Download Decision Report (PDF)
+                </button>
+              </div>
+
+              <div className="row lab-tabs" style={{ marginBottom: 16 }}>
+                {[
+                  ['all', 'All Graphs'],
+                  ['financial', 'Revenue & Net Profit'],
+                  ['market', 'Market Share & Retention'],
+                  ['customers', 'Active Customers'],
+                  ['allocation', 'Capital Allocation'],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`btn ${chartView === k ? '' : 'light'}`}
+                    onClick={() => setChartView(k)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              {chartView === 'all' ? (
+                <div
+                  style={{
+                    display: 'grid',
+                    gap: 16,
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  }}
+                >
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue &amp; Net Profit (GH₵M)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildFinancialChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Market Share &amp; Retention Rate (%)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
+                  </div>
+                </div>
+              ) : chartView === 'financial' ? (
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue &amp; Net Profit (GH₵M)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildFinancialChartSvg(roundsHistory) }} />
+                </div>
+              ) : chartView === 'market' ? (
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Market Share &amp; Retention Rate (%)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
+                </div>
+              ) : chartView === 'customers' ? (
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
+                </div>
+              ) : (
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
+                </div>
+              )}
+            </div>
+
+            {/* Moves & Outcomes History Table */}
+            <div className="card">
+              <h3>Round-by-Round Decisions Taken (Moves) &amp; Resulting Outcomes</h3>
+              <div className="scroll">
+                <table style={{ minWidth: 780 }}>
+                  <thead>
+                    <tr>
+                      <th>Round</th>
+                      <th>Decisions Taken (Moves)</th>
+                      <th>Total Rev.</th>
+                      <th>Market Share</th>
+                      <th>Retention</th>
+                      <th>CAC</th>
+                      <th>CLV</th>
+                      <th>Active Customers</th>
+                      <th style={{ textAlign: 'right' }}>Net Profit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {roundsHistory.map((r) => {
+                      const m = extractRoundMoves(r, customDepts);
+                      return (
+                        <tr key={r.round}>
+                          <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{r.label}</td>
+                          <td style={{ minWidth: 220 }}>
+                            {r.round === 0 ? (
+                              <span className="muted" style={{ fontSize: 12 }}>Pre-simulation baseline</span>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                  {m.departments.length > 0 ? (
+                                    m.departments.map((d) => (
+                                      <span key={d.key} className="tag" style={{ textTransform: 'none', letterSpacing: 0 }}>
+                                        {d.title}: GH₵{d.amount.toLocaleString()}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="muted">No departmental capital allocated</span>
+                                  )}
+                                </div>
+                                {m.programmes.length > 0 && (
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                    {m.programmes.map((p) => (
+                                      <span key={p.id} className="tag gold" style={{ textTransform: 'none', letterSpacing: 0 }}>
+                                        {p.name} (GH₵{Number(p.cost || 0).toLocaleString()})
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ fontFamily: 'monospace' }}>
+                            GH₵{(Number(r.revenue || 0) / 1000000).toFixed(2)}M
+                          </td>
+                          <td style={{ fontWeight: 700, color: 'var(--forest2)' }}>{r.marketShare}%</td>
+                          <td style={{ fontWeight: 700, color: 'var(--good)' }}>{r.retentionRate}%</td>
+                          <td style={{ fontFamily: 'monospace' }}>GH₵{r.cac}</td>
+                          <td style={{ fontWeight: 700 }}>GH₵{Number(r.clv || 0).toLocaleString()}</td>
+                          <td style={{ fontFamily: 'monospace' }}>
+                            {Number(r.activeCustomers || 0).toLocaleString()}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace' }}>
+                            GH₵{Number(r.netProfit || 0).toLocaleString()}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        );
+      })()}
     </div>
   );
 }
