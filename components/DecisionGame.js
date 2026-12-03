@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../lib/auth';
 import {
   DEPARTMENT_CATALOG,
   MAX_ACTIVE_DEPARTMENTS,
@@ -28,6 +29,17 @@ import {
 } from '../lib/decisionCharts';
 import { openDecisionGamePdf } from '../lib/solutionsPdf';
 
+const DEFAULT_CHART_ORDER = [
+  'allocation',
+  'marketShare',
+  'cac',
+  'retention',
+  'customers',
+  'clv',
+  'revenue',
+  'profit',
+];
+
 export default function DecisionGame({
   value,
   onChange,
@@ -37,6 +49,7 @@ export default function DecisionGame({
   studentName = '',
   studentId = '',
 }) {
+  const { user } = useAuth();
   const state = normalizeGameState(value);
   const { currentRound, roundsHistory, roundDecisions, maxRoundBudget } = state;
   const completedRoundsCount = roundsHistory.filter((r) => r.round > 0).length;
@@ -48,9 +61,66 @@ export default function DecisionGame({
   const [customMaxBudgetInput, setCustomMaxBudgetInput] = useState(String(maxRoundBudget));
   const [customDeptName, setCustomDeptName] = useState('');
   const [chartView, setChartView] = useState('all');
+  const [chartOrder, setChartOrder] = useState(DEFAULT_CHART_ORDER);
+  const [dragKey, setDragKey] = useState(null);
+  const [dragOverKey, setDragOverKey] = useState(null);
   const [simulatingRound, setSimulatingRound] = useState(null);
   const [latestReveal, setLatestReveal] = useState(null);
   const [notice, setNotice] = useState(null);
+
+  const orderStorageKey = `sgh_chart_order_${user?.id || 'guest'}`;
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(orderStorageKey);
+      if (!raw) {
+        setChartOrder(DEFAULT_CHART_ORDER);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((k) => DEFAULT_CHART_ORDER.includes(k));
+        const missing = DEFAULT_CHART_ORDER.filter((k) => !valid.includes(k));
+        setChartOrder([...valid, ...missing]);
+      }
+    } catch {}
+  }, [orderStorageKey]);
+
+  const updateChartOrder = (nextOrder) => {
+    setChartOrder(nextOrder);
+    try {
+      localStorage.setItem(orderStorageKey, JSON.stringify(nextOrder));
+    } catch {}
+  };
+
+  const moveChartCard = (key, dir) => {
+    const idx = chartOrder.indexOf(key);
+    const target = idx + dir;
+    if (idx < 0 || target < 0 || target >= chartOrder.length) return;
+    const next = [...chartOrder];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    updateChartOrder(next);
+  };
+
+  const dropChartCard = (targetKey) => {
+    if (!dragKey || dragKey === targetKey) {
+      setDragKey(null);
+      setDragOverKey(null);
+      return;
+    }
+    const next = [...chartOrder];
+    const fromIdx = next.indexOf(dragKey);
+    const toIdx = next.indexOf(targetKey);
+    if (fromIdx !== -1 && toIdx !== -1) {
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      updateChartOrder(next);
+    }
+    setDragKey(null);
+    setDragOverKey(null);
+  };
+
+  const isCustomOrder = chartOrder.some((k, i) => k !== DEFAULT_CHART_ORDER[i]);
 
   const allDepartments = [...DEPARTMENT_CATALOG, ...(roundDecisions.customDepartments || [])];
   const selectedKeys = roundDecisions.selectedDepartments || [];
@@ -759,6 +829,49 @@ export default function DecisionGame({
               ? `Quarter ${simulatedRounds[simulatedRounds.length - 1].round} (Q${simulatedRounds[simulatedRounds.length - 1].round}) Budget Allocation`
               : 'Budget Allocation Breakdown';
 
+        const chartRegistry = {
+          allocation: {
+            tab: 'Budget Allocation',
+            title: donutTitle,
+            svg: buildAllocationDonutSvg(donutMoves),
+          },
+          marketShare: {
+            tab: 'Market Share',
+            title: 'Market Share (%)',
+            svg: buildMarketShareChartSvg(roundsHistory),
+          },
+          cac: {
+            tab: 'CAC',
+            title: 'Customer Acquisition Cost (CAC)',
+            svg: buildCacChartSvg(roundsHistory),
+          },
+          retention: {
+            tab: 'Retention Rate',
+            title: 'Retention Rate (%)',
+            svg: buildRetentionRateChartSvg(roundsHistory),
+          },
+          customers: {
+            tab: 'Active Customers',
+            title: 'Active Customers per Quarter',
+            svg: buildCustomersChartSvg(roundsHistory),
+          },
+          clv: {
+            tab: 'CLV',
+            title: 'Customer Lifetime Value (CLV)',
+            svg: buildClvChartSvg(roundsHistory),
+          },
+          revenue: {
+            tab: 'Total Revenue',
+            title: 'Total Revenue (GH₵M)',
+            svg: buildRevenueChartSvg(roundsHistory),
+          },
+          profit: {
+            tab: 'Net Profit',
+            title: 'Net Profit (GH₵M)',
+            svg: buildNetProfitChartSvg(roundsHistory),
+          },
+        };
+
         return (
           <>
             <div className="card">
@@ -767,44 +880,54 @@ export default function DecisionGame({
                   <span className="tag">Visualisations</span>
                   <h3 style={{ margin: '6px 0 2px' }}>Performance Visualisation</h3>
                   <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                    Analyse your financial trajectory, customer growth, retention, and marketing activity allocation across rounds.
+                    Drag any graph card (or use ← / →) to arrange them in your preferred order — saved uniquely for your account.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    openDecisionGamePdf({
-                      simTitle,
-                      gameState: state,
-                      studentName,
-                      studentId,
-                    })
-                  }
-                >
-                  📄 Download Decision Report (PDF)
-                </button>
+                <div className="row" style={{ gap: 8 }}>
+                  {isCustomOrder && (
+                    <button
+                      type="button"
+                      className="btn light"
+                      onClick={() => updateChartOrder(DEFAULT_CHART_ORDER)}
+                      title="Restore default graph card order"
+                    >
+                      Reset Layout
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() =>
+                      openDecisionGamePdf({
+                        simTitle,
+                        gameState: state,
+                        studentName,
+                        studentId,
+                        chartOrder,
+                      })
+                    }
+                  >
+                    📄 Download Decision Report (PDF)
+                  </button>
+                </div>
               </div>
 
               <div className="row lab-tabs" style={{ marginBottom: 16 }}>
-                {[
-                  ['all', 'All Graphs'],
-                  ['allocation', 'Budget Allocation'],
-                  ['marketShare', 'Market Share'],
-                  ['cac', 'CAC'],
-                  ['retention', 'Retention Rate'],
-                  ['customers', 'Active Customers'],
-                  ['clv', 'CLV'],
-                  ['revenue', 'Total Revenue'],
-                  ['profit', 'Net Profit'],
-                ].map(([k, lbl]) => (
+                <button
+                  type="button"
+                  className={`btn ${chartView === 'all' ? '' : 'light'}`}
+                  onClick={() => setChartView('all')}
+                >
+                  All Graphs
+                </button>
+                {chartOrder.map((k) => (
                   <button
                     key={k}
                     type="button"
                     className={`btn ${chartView === k ? '' : 'light'}`}
                     onClick={() => setChartView(k)}
                   >
-                    {lbl}
+                    {chartRegistry[k]?.tab}
                   </button>
                 ))}
               </div>
@@ -819,78 +942,84 @@ export default function DecisionGame({
                     gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
                   }}
                 >
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Market Share (%)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildMarketShareChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildCacChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Retention Rate (%)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildRetentionRateChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Quarter</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Lifetime Value (CLV)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildClvChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Net Profit (GH₵M)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildNetProfitChartSvg(roundsHistory) }} />
-                  </div>
-                </div>
-              ) : chartView === 'revenue' ? (
-                <div key={`rev-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
-                </div>
-              ) : chartView === 'marketShare' ? (
-                <div key={`ms-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Market Share (%)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildMarketShareChartSvg(roundsHistory) }} />
-                </div>
-              ) : chartView === 'retention' ? (
-                <div key={`ret-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Retention Rate (%)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildRetentionRateChartSvg(roundsHistory) }} />
-                </div>
-              ) : chartView === 'cac' ? (
-                <div key={`cac-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildCacChartSvg(roundsHistory) }} />
-                </div>
-              ) : chartView === 'clv' ? (
-                <div key={`clv-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Customer Lifetime Value (CLV)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildClvChartSvg(roundsHistory) }} />
-                </div>
-              ) : chartView === 'customers' ? (
-                <div key={`cust-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Quarter</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
-                </div>
-              ) : chartView === 'allocation' ? (
-                <div key={`alloc-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>{donutTitle}</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
+                  {chartOrder.map((k, idx) => {
+                    const item = chartRegistry[k];
+                    if (!item) return null;
+                    const isDragging = dragKey === k;
+                    const isOver = dragOverKey === k && dragKey !== k;
+                    return (
+                      <div
+                        key={k}
+                        className="sub"
+                        draggable
+                        onDragStart={(e) => {
+                          setDragKey(k);
+                          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (dragOverKey !== k) setDragOverKey(k);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverKey === k) setDragOverKey(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          dropChartCard(k);
+                        }}
+                        onDragEnd={() => {
+                          setDragKey(null);
+                          setDragOverKey(null);
+                        }}
+                        style={{
+                          marginTop: 0,
+                          cursor: isDragging ? 'grabbing' : 'grab',
+                          opacity: isDragging ? 0.55 : 1,
+                          borderColor: isOver ? '#2563eb' : undefined,
+                          borderStyle: isOver ? 'dashed' : undefined,
+                          boxShadow: isOver ? '0 0 0 3px rgba(37, 99, 235, 0.16)' : undefined,
+                          transition: 'opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
+                        }}
+                      >
+                        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                          <b style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span className="muted" style={{ fontSize: 12, userSelect: 'none' }} title="Drag to reorder">⋮⋮</span>
+                            {item.title}
+                          </b>
+                          <div className="row" style={{ gap: 4 }}>
+                            <button
+                              type="button"
+                              className="btn light"
+                              disabled={idx === 0}
+                              onClick={() => moveChartCard(k, -1)}
+                              title="Move earlier"
+                              aria-label={`Move ${item.tab} earlier`}
+                              style={{ padding: '2px 7px', fontSize: 11, borderRadius: 6 }}
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              className="btn light"
+                              disabled={idx === chartOrder.length - 1}
+                              onClick={() => moveChartCard(k, 1)}
+                              title="Move later"
+                              aria-label={`Move ${item.tab} later`}
+                              style={{ padding: '2px 7px', fontSize: 11, borderRadius: 6 }}
+                            >
+                              →
+                            </button>
+                          </div>
+                        </div>
+                        <div dangerouslySetInnerHTML={{ __html: item.svg }} />
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
-                <div key={`prof-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Net Profit (GH₵M)</b>
-                  <div dangerouslySetInnerHTML={{ __html: buildNetProfitChartSvg(roundsHistory) }} />
+                <div key={`${chartView}-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>{chartRegistry[chartView]?.title}</b>
+                  <div dangerouslySetInnerHTML={{ __html: chartRegistry[chartView]?.svg || '' }} />
                 </div>
               )}
             </div>
