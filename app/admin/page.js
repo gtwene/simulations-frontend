@@ -192,7 +192,7 @@ function Admin() {
             />
           </div>
           <div>
-            <label>Decision Game Max Rounds</label>
+            <label>Decision Game Max Quarters</label>
             <input
               type="number"
               min={1}

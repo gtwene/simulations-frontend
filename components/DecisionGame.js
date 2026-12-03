@@ -117,13 +117,13 @@ export default function DecisionGame({
     if (readOnly) return;
     if (
       typeof window !== 'undefined' &&
-      !window.confirm('Reset all simulation rounds back to Round 1 and set all budget allocations to 0?')
+      !window.confirm('Reset all simulation quarters back to Quarter 1 (Q1) and set all budget allocations to 0?')
     ) {
       return;
     }
     commit(resetGame(state), {
       type: 'ok',
-      text: 'Simulation game reset to Round 1 with GH₵0 allocations.',
+      text: 'Simulation game reset to Quarter 1 (Q1) with GH₵0 allocations.',
     });
   };
 
@@ -139,7 +139,7 @@ export default function DecisionGame({
     if (!String(roundDecisions.rationale || '').trim()) {
       setNotice({
         type: 'err',
-        text: `Please add a rationale note explaining why you allocated these amounts before advancing to Round ${currentRound + 1}.`,
+        text: `Please add a rationale note explaining why you allocated these amounts before advancing to Quarter ${currentRound + 1} (Q${currentRound + 1}).`,
       });
       return;
     }
@@ -154,8 +154,8 @@ export default function DecisionGame({
         type: 'ok',
         text:
           hasMaxRounds && roundNum >= Number(maxRounds)
-            ? `Final Round ${roundNum} simulated! All ${maxRounds} rounds are now complete.`
-            : `Round ${roundNum} simulated! Market dynamics updated and Round ${roundNum + 1} is ready for fresh decisions.`,
+            ? `Final Quarter ${roundNum} (Q${roundNum}) simulated! All ${maxRounds} quarters are now complete.`
+            : `Quarter ${roundNum} (Q${roundNum}) simulated! Market dynamics updated and Quarter ${roundNum + 1} (Q${roundNum + 1}) is ready for fresh decisions.`,
       });
     }, 1050);
   };
@@ -177,7 +177,7 @@ export default function DecisionGame({
         <div className="dg-sim-overlay" role="status" aria-live="polite">
           <div className="dg-sim-modal">
             <div className="dg-radar" aria-hidden="true">📊</div>
-            <h3 style={{ margin: '0 0 6px', fontSize: 20 }}>Simulating Round {simulatingRound}…</h3>
+            <h3 style={{ margin: '0 0 6px', fontSize: 20 }}>Simulating Quarter {simulatingRound} (Q{simulatingRound})…</h3>
             <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
               Calculating customer acquisition, retention dynamics, CLV, and net profit outcomes.
             </p>
@@ -192,10 +192,10 @@ export default function DecisionGame({
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div>
               <span className="tag" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.22)' }}>
-                Round {latestReveal.round} Complete
+                Quarter {latestReveal.round} (Q{latestReveal.round}) Complete
               </span>
               <h3 style={{ margin: '6px 0 0', color: '#fff', fontSize: 18 }}>
-                {latestReveal.label} Results
+                Quarter {latestReveal.round} (Q{latestReveal.round}) Results
               </h3>
             </div>
             <button
@@ -243,20 +243,20 @@ export default function DecisionGame({
           <div className="grow">
             <span className="tag">
               {isGameComplete
-                ? `Completed (${completedRoundsCount}/${maxRounds} Rounds)`
+                ? `Completed (${completedRoundsCount}/${maxRounds} Quarters)`
                 : hasMaxRounds
-                ? `Round ${currentRound} of ${maxRounds}`
+                ? `Quarter ${currentRound} of ${maxRounds} (Q${currentRound})`
                 : 'Decision Phase'}
             </span>
             <h2 style={{ marginTop: 6 }}>
               {isGameComplete
-                ? `All ${maxRounds} Rounds Completed`
-                : `Round ${currentRound} Managerial Decisions`}
+                ? `All ${maxRounds} Quarters Completed`
+                : `Quarter ${currentRound} (Q${currentRound}) Managerial Decisions`}
             </h2>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
               {isGameComplete
-                ? `You have completed all ${maxRounds} permitted rounds. Review your visualisations, download your Decision Report (PDF), or proceed to Executive Memo & Submit.`
-                : `Allocate your annual capital budget (GH₵${maxRoundBudget.toLocaleString()} max) across marketing activities and strategic programmes.`}
+                ? `You have completed all ${maxRounds} permitted quarters. Review your visualisations, download your Decision Report (PDF), or proceed to Executive Memo & Submit.`
+                : `Allocate your quarterly capital budget (GH₵${maxRoundBudget.toLocaleString()} max) across marketing activities and strategic programmes.`}
             </p>
           </div>
 
@@ -376,7 +376,7 @@ export default function DecisionGame({
                 className="btn light"
                 disabled={readOnly}
                 onClick={handleResetGame}
-                title="Reset simulation back to Round 1 with 0 allocations"
+                title="Reset simulation back to Quarter 1 (Q1) with 0 allocations"
               >
                 Reset Game
               </button>
@@ -632,7 +632,7 @@ export default function DecisionGame({
               )}
             </div>
             <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
-              Select key programmes to fund in Round {currentRound}. Each provides concrete market levers.
+              Select key programmes to fund in Quarter {currentRound} (Q{currentRound}). Each provides concrete market levers.
             </p>
 
             {STRATEGIC_INITIATIVES.map((init) => {
@@ -695,7 +695,7 @@ export default function DecisionGame({
 
           <div style={{ marginTop: 16 }}>
             <label style={{ marginTop: 0 }}>
-              Decision Rationale Note <span className="muted">(required before moving to Round {currentRound + 1})</span>
+              Decision Rationale Note <span className="muted">(required before moving to Quarter {currentRound + 1} (Q{currentRound + 1}))</span>
             </label>
             <textarea
               rows={3}
@@ -725,10 +725,10 @@ export default function DecisionGame({
               onClick={handleExecuteRound}
             >
               {isGameComplete
-                ? `All ${maxRounds} Rounds Completed`
+                ? `All ${maxRounds} Quarters Completed`
                 : simulatingRound !== null
-                ? `Simulating Round ${simulatingRound}…`
-                : 'Simulate & Advance to Next Round →'}
+                ? `Simulating Quarter ${simulatingRound} (Q${simulatingRound})…`
+                : 'Simulate & Advance to Next Quarter →'}
             </button>
           </div>
         </div>
@@ -754,9 +754,9 @@ export default function DecisionGame({
               : liveMoves;
         const donutTitle =
           liveMoves.totalSpend > 0
-            ? `Round ${currentRound} Live Budget Allocation`
+            ? `Quarter ${currentRound} (Q${currentRound}) Live Budget Allocation`
             : simulatedRounds.length
-              ? `Round ${simulatedRounds[simulatedRounds.length - 1].round} Budget Allocation`
+              ? `Quarter ${simulatedRounds[simulatedRounds.length - 1].round} (Q${simulatedRounds[simulatedRounds.length - 1].round}) Budget Allocation`
               : 'Budget Allocation Breakdown';
 
         return (
@@ -836,7 +836,7 @@ export default function DecisionGame({
                     <div dangerouslySetInnerHTML={{ __html: buildRetentionRateChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Quarter</b>
                     <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
@@ -879,7 +879,7 @@ export default function DecisionGame({
                 </div>
               ) : chartView === 'customers' ? (
                 <div key={`cust-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
-                  <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Quarter</b>
                   <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
                 </div>
               ) : chartView === 'allocation' ? (
@@ -899,12 +899,12 @@ export default function DecisionGame({
             <div className="card">
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                 <div>
-                  <h3 style={{ margin: 0 }}>Round-by-Round Decisions Taken (Moves) &amp; Resulting Outcomes</h3>
+                  <h3 style={{ margin: 0 }}>Quarter-by-Quarter Decisions Taken (Moves) &amp; Resulting Outcomes</h3>
                   <p className="muted" style={{ margin: '2px 0 0', fontSize: 13 }}>
-                    Clear breakdown of every marketing activity, strategic programme, and financial outcome per round.
+                    Clear breakdown of every marketing activity, strategic programme, and financial outcome per quarter.
                   </p>
                 </div>
-                <span className="tag">{roundsHistory.length} {roundsHistory.length === 1 ? 'Round' : 'Rounds'}</span>
+                <span className="tag">{roundsHistory.length} {roundsHistory.length === 1 ? 'Quarter' : 'Quarters'}</span>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -943,7 +943,7 @@ export default function DecisionGame({
                               color: '#0f172a',
                             }}
                           >
-                            {r.label}
+                            {r.round === 0 ? r.label : `Quarter ${r.round} (Q${r.round})`}
                           </span>
                           {isBaseline && (
                             <span className="tag" style={{ marginRight: 0 }}>Baseline</span>
@@ -991,7 +991,7 @@ export default function DecisionGame({
                           </div>
                           {isBaseline ? (
                             <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
-                              Pre-simulation starting benchmark before Round 1 decisions.
+                              Pre-simulation starting benchmark before Quarter 1 (Q1) decisions.
                             </p>
                           ) : m.departments.length === 0 && m.programmes.length === 0 ? (
                             <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>

@@ -595,7 +595,7 @@ function Play() {
             </button>
           )}
           <button className={`btn ${activeTab === 'game' ? '' : 'light'}`} onClick={() => switchTab('game')}>
-            3. Decision Game (R{gameState?.currentRound || 1})
+            3. Decision Game (Q{gameState?.currentRound || 1})
           </button>
           <button className={`btn ${activeTab === 'memo' ? '' : 'light'}`} onClick={() => switchTab('memo')}>
             4. Memo &amp; Submit
