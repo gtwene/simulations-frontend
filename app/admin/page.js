@@ -191,6 +191,16 @@ function Admin() {
               onBlur={(e) => saveSettings({ defaultTestDurationMins: e.target.value })}
             />
           </div>
+          <div>
+            <label>Decision Game Max Rounds</label>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              defaultValue={settings.defaultMaxRounds ?? 5}
+              onBlur={(e) => saveSettings({ defaultMaxRounds: e.target.value })}
+            />
+          </div>
         </div>
 
         <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>

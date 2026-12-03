@@ -170,6 +170,7 @@ function Play() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [timerInput, setTimerInput] = useState('30');
   const [timerMsg, setTimerMsg] = useState('');
+  const [maxGameRounds, setMaxGameRounds] = useState(5);
   const autoSubmittedRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
@@ -181,6 +182,7 @@ function Play() {
       setRun(d.run);
       setHistory(d.history || []);
       setUnlocked(d.solutionsUnlocked);
+      if (d.maxGameRounds) setMaxGameRounds(d.maxGameRounds);
       if (d.testConfig) {
         setTestConfig(d.testConfig);
         setTimerInput(String(d.testConfig.durationMins || 30));
@@ -1013,6 +1015,7 @@ function Play() {
           value={gameState}
           onChange={handleGameChange}
           readOnly={submitted}
+          maxRounds={maxGameRounds}
           simTitle={sim.title}
           studentName={sid.studentName}
           studentId={sid.studentId}

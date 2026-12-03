@@ -32,12 +32,17 @@ export default function DecisionGame({
   value,
   onChange,
   readOnly = false,
+  maxRounds = 5,
   simTitle = 'Strategic Decision Game',
   studentName = '',
   studentId = '',
 }) {
   const state = normalizeGameState(value);
   const { currentRound, roundsHistory, roundDecisions, maxRoundBudget } = state;
+  const completedRoundsCount = roundsHistory.filter((r) => r.round > 0).length;
+  const hasMaxRounds = Number.isFinite(Number(maxRounds)) && Number(maxRounds) > 0;
+  const isGameComplete = hasMaxRounds && completedRoundsCount >= Number(maxRounds);
+  const effectiveReadOnly = readOnly || isGameComplete;
 
   const [isEditingMaxBudget, setIsEditingMaxBudget] = useState(false);
   const [customMaxBudgetInput, setCustomMaxBudgetInput] = useState(String(maxRoundBudget));
@@ -123,7 +128,7 @@ export default function DecisionGame({
   };
 
   const handleExecuteRound = () => {
-    if (readOnly || simulatingRound) return;
+    if (effectiveReadOnly || simulatingRound) return;
     if (isOverBudget) {
       setNotice({
         type: 'err',
@@ -141,13 +146,16 @@ export default function DecisionGame({
     const roundNum = currentRound;
     setSimulatingRound(roundNum);
     setTimeout(() => {
-      const nextState = executeRound(state);
+      const nextState = executeRound(state, hasMaxRounds ? Number(maxRounds) : null);
       const result = nextState.roundsHistory[nextState.roundsHistory.length - 1];
       setSimulatingRound(null);
       setLatestReveal(result);
       commit(nextState, {
         type: 'ok',
-        text: `Round ${roundNum} simulated! Market dynamics updated and Round ${roundNum + 1} is ready for fresh decisions.`,
+        text:
+          hasMaxRounds && roundNum >= Number(maxRounds)
+            ? `Final Round ${roundNum} simulated! All ${maxRounds} rounds are now complete.`
+            : `Round ${roundNum} simulated! Market dynamics updated and Round ${roundNum + 1} is ready for fresh decisions.`,
       });
     }, 1050);
   };
@@ -233,11 +241,22 @@ export default function DecisionGame({
           style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}
         >
           <div className="grow">
-            <span className="tag">Decision Phase</span>
-            <h2 style={{ marginTop: 6 }}>Round {currentRound} Managerial Decisions</h2>
+            <span className="tag">
+              {isGameComplete
+                ? `Completed (${completedRoundsCount}/${maxRounds} Rounds)`
+                : hasMaxRounds
+                ? `Round ${currentRound} of ${maxRounds}`
+                : 'Decision Phase'}
+            </span>
+            <h2 style={{ marginTop: 6 }}>
+              {isGameComplete
+                ? `All ${maxRounds} Rounds Completed`
+                : `Round ${currentRound} Managerial Decisions`}
+            </h2>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              Allocate your annual capital budget (GH₵{maxRoundBudget.toLocaleString()} max) across
-              acquisition, retention, and strategic initiatives.
+              {isGameComplete
+                ? `You have completed all ${maxRounds} permitted rounds. Review your visualisations, download your Decision Report (PDF), or proceed to Executive Memo & Submit.`
+                : `Allocate your annual capital budget (GH₵${maxRoundBudget.toLocaleString()} max) across marketing activities and strategic programmes.`}
             </p>
           </div>
 
@@ -385,8 +404,8 @@ export default function DecisionGame({
               background: isOverBudget
                 ? 'linear-gradient(90deg, #dc2626, #ef4444)'
                 : pctUsed >= 85
-                ? 'linear-gradient(90deg, #2563eb, #10b981)'
-                : 'linear-gradient(90deg, #2563eb, #4f46e5)',
+                  ? 'linear-gradient(90deg, #2563eb, #10b981)'
+                  : 'linear-gradient(90deg, #2563eb, #4f46e5)',
             }}
           />
         </div>
@@ -636,7 +655,7 @@ export default function DecisionGame({
                     type="checkbox"
                     checked={isSelected}
                     disabled={readOnly}
-                    onChange={() => {}}
+                    onChange={() => { }}
                     aria-label={init.name}
                     style={{
                       width: 18,
@@ -702,10 +721,14 @@ export default function DecisionGame({
               type="button"
               className="btn dg-sim-btn"
               style={{ width: '100%', justifyContent: 'center', padding: '12px 16px' }}
-              disabled={readOnly || isOverBudget || simulatingRound !== null}
+              disabled={effectiveReadOnly || isOverBudget || simulatingRound !== null}
               onClick={handleExecuteRound}
             >
-              {simulatingRound !== null ? `Simulating Round ${simulatingRound}…` : 'Simulate & Advance to Next Round →'}
+              {isGameComplete
+                ? `All ${maxRounds} Rounds Completed`
+                : simulatingRound !== null
+                ? `Simulating Round ${simulatingRound}…`
+                : 'Simulate & Advance to Next Round →'}
             </button>
           </div>
         </div>
@@ -727,14 +750,14 @@ export default function DecisionGame({
           liveMoves.totalSpend > 0
             ? liveMoves
             : simulatedRounds.length
-            ? extractRoundMoves(simulatedRounds[simulatedRounds.length - 1], customDepts)
-            : liveMoves;
+              ? extractRoundMoves(simulatedRounds[simulatedRounds.length - 1], customDepts)
+              : liveMoves;
         const donutTitle =
           liveMoves.totalSpend > 0
             ? `Round ${currentRound} Live Budget Allocation`
             : simulatedRounds.length
-            ? `Round ${simulatedRounds[simulatedRounds.length - 1].round} Budget Allocation`
-            : 'Budget Allocation Breakdown';
+              ? `Round ${simulatedRounds[simulatedRounds.length - 1].round} Budget Allocation`
+              : 'Budget Allocation Breakdown';
 
         return (
           <>
@@ -767,12 +790,12 @@ export default function DecisionGame({
                 {[
                   ['all', 'All Graphs'],
                   ['allocation', 'Budget Allocation'],
-                  ['revenue', 'Total Revenue'],
                   ['marketShare', 'Market Share'],
-                  ['retention', 'Retention Rate'],
                   ['cac', 'CAC'],
-                  ['clv', 'CLV'],
+                  ['retention', 'Retention Rate'],
                   ['customers', 'Active Customers'],
+                  ['clv', 'CLV'],
+                  ['revenue', 'Total Revenue'],
                   ['profit', 'Net Profit'],
                 ].map(([k, lbl]) => (
                   <button
@@ -801,28 +824,28 @@ export default function DecisionGame({
                     <div dangerouslySetInnerHTML={{ __html: buildAllocationDonutSvg(donutMoves) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Market Share (%)</b>
                     <div dangerouslySetInnerHTML={{ __html: buildMarketShareChartSvg(roundsHistory) }} />
-                  </div>
-                  <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Retention Rate (%)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildRetentionRateChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC)</b>
                     <div dangerouslySetInnerHTML={{ __html: buildCacChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
-                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Lifetime Value (CLV)</b>
-                    <div dangerouslySetInnerHTML={{ __html: buildClvChartSvg(roundsHistory) }} />
+                    <b style={{ display: 'block', marginBottom: 8 }}>Retention Rate (%)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildRetentionRateChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
                     <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Lifetime Value (CLV)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildClvChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Total Revenue (GH₵M)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildRevenueChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Net Profit (GH₵M)</b>
