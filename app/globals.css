@@ -11,6 +11,8 @@
   --bad: #dc2626;
   --good: #16a34a;
   --warn: #d97706;
+  --forest: #0f172a;
+  --forest2: #16a34a;
 }
 
 * {
@@ -4322,6 +4324,8 @@ html[data-theme="dark"] {
   --accent: #60a5fa;
   --accent-soft: rgba(59, 130, 246, 0.16);
   --accent-ink: #93c5fd;
+  --forest: #93c5fd;
+  --forest2: #4ade80;
 }
 
 html[data-theme="dark"] body {
@@ -4414,6 +4418,26 @@ html[data-theme="dark"] .sub.wrong {
 html[data-theme="dark"] .dg-round-card {
   background: #111c33 !important;
   border-color: #1e293b !important;
+}
+html[data-theme="dark"] .dg-picker-box,
+html[data-theme="dark"] .dg-moves-box,
+html[data-theme="dark"] .dg-outcome-tile {
+  background: #0b1220 !important;
+  border-color: #1e293b !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .dg-outcome-tile strong,
+html[data-theme="dark"] .dg-moves-box span {
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .dg-prog-card {
+  background: #111c33 !important;
+  border-color: #1e293b !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .dg-prog-card.is-selected {
+  background: rgba(22, 163, 74, 0.14) !important;
+  border-color: rgba(74, 222, 128, 0.5) !important;
 }
 
 html[data-theme="dark"] input,

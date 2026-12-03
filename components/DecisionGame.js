@@ -531,7 +531,7 @@ export default function DecisionGame({
 
           {/* Marketing Activities Picker */}
           {!readOnly && (
-            <div style={{ margin: '10px 0 12px', padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid var(--line)' }}>
+            <div className="dg-picker-box" style={{ margin: '10px 0 12px', padding: 12, borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--line)' }}>
               <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
                 Select Marketing Activities (Max {MAX_ACTIVE_DEPARTMENTS})
               </div>
@@ -1103,9 +1103,10 @@ export default function DecisionGame({
                       >
                         {/* Decisions Taken */}
                         <div
+                          className="dg-moves-box"
                           style={{
-                            background: isBaseline ? '#ffffff' : '#f8fafc',
-                            border: '1px solid #e2e8f0',
+                            background: isBaseline ? 'var(--surface)' : 'var(--surface-muted)',
+                            border: '1px solid var(--line)',
                             borderRadius: 12,
                             padding: '10px 12px',
                           }}
@@ -1181,11 +1182,11 @@ export default function DecisionGame({
                                 paddingTop: 8,
                                 borderTop: '1px solid #e2e8f0',
                                 fontSize: 12,
-                                color: '#334155',
+                                color: 'var(--muted)',
                                 lineHeight: 1.5,
                               }}
                             >
-                              <strong style={{ color: '#0f172a' }}>Rationale:</strong> {r.rationale}
+                              <strong style={{ color: 'var(--ink)' }}>Rationale:</strong> {r.rationale}
                             </div>
                           )}
                         </div>
@@ -1199,19 +1200,20 @@ export default function DecisionGame({
                           }}
                         >
                           {[
-                            ['Total Revenue', `GH₵${(Number(r.revenue || 0) / 1_000_000).toFixed(2)}M`, '#0f172a'],
-                            ['Market Share', `${r.marketShare}%`, '#2563eb'],
-                            ['Retention', `${r.retentionRate}%`, '#16a34a'],
-                            ['CAC', `GH₵${r.cac}`, '#0f172a'],
-                            ['CLV', `GH₵${Number(r.clv || 0).toLocaleString()}`, '#0f172a'],
-                            ['Active Customers', Number(r.activeCustomers || 0).toLocaleString(), '#0f172a'],
-                            ['Net Profit', `GH₵${profitNum.toLocaleString()}`, profitNum >= 0 ? '#15803d' : '#dc2626'],
+                            ['Total Revenue', `GH₵${(Number(r.revenue || 0) / 1_000_000).toFixed(2)}M`, 'var(--ink)'],
+                            ['Market Share', `${r.marketShare}%`, 'var(--accent)'],
+                            ['Retention', `${r.retentionRate}%`, 'var(--forest2)'],
+                            ['CAC', `GH₵${r.cac}`, 'var(--ink)'],
+                            ['CLV', `GH₵${Number(r.clv || 0).toLocaleString()}`, 'var(--ink)'],
+                            ['Active Customers', Number(r.activeCustomers || 0).toLocaleString(), 'var(--ink)'],
+                            ['Net Profit', `GH₵${profitNum.toLocaleString()}`, profitNum >= 0 ? 'var(--forest2)' : 'var(--bad)'],
                           ].map(([lbl, val, col]) => (
                             <div
                               key={lbl}
+                              className="dg-outcome-tile"
                               style={{
-                                background: lbl === 'Net Profit' ? (profitNum >= 0 ? '#f0fdf4' : '#fef2f2') : '#f8fafc',
-                                border: `1px solid ${lbl === 'Net Profit' ? (profitNum >= 0 ? '#bbf7d0' : '#fecaca') : '#e2e8f0'}`,
+                                background: lbl === 'Net Profit' ? (profitNum >= 0 ? 'rgba(22, 163, 74, 0.12)' : 'rgba(220, 38, 38, 0.12)') : 'var(--surface-muted)',
+                                border: `1px solid ${lbl === 'Net Profit' ? (profitNum >= 0 ? 'rgba(22, 163, 74, 0.35)' : 'rgba(220, 38, 38, 0.35)') : 'var(--line)'}`,
                                 borderRadius: 10,
                                 padding: '8px 10px',
                               }}
