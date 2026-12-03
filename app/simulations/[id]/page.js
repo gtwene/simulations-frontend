@@ -3,7 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { api, downloadDoc } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Protected } from '@/components/Chrome';
+import { Protected, LoadingScreen } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import WorkbenchDrawer from '@/components/Workbench';
 import AuditBrief from '@/components/AuditBrief';
@@ -416,7 +416,7 @@ function Play() {
   }, [testStarted, testResult, testAnswers, workings]);
 
   if (err) return <div className="card"><p className="err">{err}</p></div>;
-  if (!sim) return <p className="muted">Loading…</p>;
+  if (!sim) return <LoadingScreen fullScreen label="Loading simulation" />;
 
   const switchTab = (nextTab) => {
     if (testStarted && !testResult && activeTab === 'test' && nextTab !== 'test') {

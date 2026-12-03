@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { Protected } from '@/components/Chrome';
+import { Protected, LoadingScreen } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import { openRunPdf } from '@/lib/solutionsPdf';
 
@@ -106,7 +106,7 @@ function List() {
 
       <div id="sim-list">
         {loading ? (
-          <p className="muted">Loading…</p>
+          <LoadingScreen label="Loading simulations" />
         ) : shown.length === 0 ? (
           <div className="card" style={{ marginBottom: 0 }}>
             <p className="muted" style={{ margin: 0 }}>No simulations here yet.</p>

@@ -4215,3 +4215,76 @@ body:has(.hm-page) .footer { display: none; }
     stroke-dashoffset: 0 !important;
   }
 }
+
+/* =====================================================================
+   CENTRED ANIMATED LOADING SCREEN
+   ===================================================================== */
+.sgh-loader-wrap {
+  width: 100%;
+  min-height: 62vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 16px;
+  text-align: center;
+}
+.sgh-loader-wrap.is-full {
+  min-height: 100vh;
+  background: #f8fafc;
+}
+.sgh-spinner-ring {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid #e2e8f0;
+  border-top-color: #2563eb;
+  border-right-color: #6366f1;
+  animation: sghSpin 0.85s cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite;
+}
+.sgh-spinner-ring::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.18), transparent 70%);
+  animation: sghPulseCore 1.4s ease-in-out infinite;
+}
+@keyframes sghSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes sghPulseCore {
+  0%, 100% { transform: scale(0.8); opacity: 0.5; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+.sgh-loader-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: -0.01em;
+}
+.sgh-loader-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.sgh-loader-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #2563eb;
+  animation: sghDot 1.2s ease-in-out infinite;
+}
+.sgh-loader-dots i:nth-child(2) { animation-delay: 0.18s; }
+.sgh-loader-dots i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes sghDot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sgh-spinner-ring, .sgh-spinner-ring::after, .sgh-loader-dots i { animation: none !important; }
+}

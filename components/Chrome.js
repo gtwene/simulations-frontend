@@ -44,16 +44,26 @@ export function Nav() {
   );
 }
 
+export function LoadingScreen({ label = 'Loading', fullScreen = false }) {
+  return (
+    <div className={`sgh-loader-wrap ${fullScreen ? 'is-full' : ''}`} role="status" aria-live="polite">
+      <div className="sgh-spinner-ring" aria-hidden="true" />
+      <div className="sgh-loader-text">
+        <span>{label}</span>
+        <span className="sgh-loader-dots" aria-hidden="true">
+          <i /><i /><i />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 // Everyone must sign in to use the platform. Optionally restrict by role.
 export function Protected({ roles, children }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   useEffect(() => { if (!loading && !user) router.replace('/login'); }, [loading, user, router]);
-  if (loading || !user) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', color: '#64748b', fontSize: 14 }}>
-      Loading…
-    </div>
-  );
+  if (loading || !user) return <LoadingScreen fullScreen />;
   if (roles && !roles.includes(user.role)) return <p className="pad">You do not have access to this page.</p>;
   return children;
 }

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Protected } from '@/components/Chrome';
+import { Protected, LoadingScreen } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import { openRunPdf } from '@/lib/solutionsPdf';
 
@@ -90,7 +90,7 @@ function Admin() {
     }
   };
 
-  if (!settings) return <p className="muted pad">Loading…</p>;
+  if (!settings) return <LoadingScreen fullScreen label="Loading Admin Dashboard" />;
 
   const paid = settings.mode === 'PAID';
   const pendingCreators = creators.filter((c) => c.creatorStatus === 'PENDING').length;
