@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
+import { ThemeToggle } from '@/lib/theme';
 
 function KpiValue({ value }) {
   const target = Number(value);
@@ -169,6 +170,7 @@ export default function DashboardShell({
                 />
               </div>
             )}
+            <ThemeToggle />
             {headerActions && <div className="row">{headerActions}</div>}
           </div>
         </header>

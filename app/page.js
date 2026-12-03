@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { ThemeToggle } from '@/lib/theme';
 
 /* ---------- small animation helpers ---------- */
 function useReveal(dep) {
@@ -182,6 +183,7 @@ export default function Home() {
           <a href="#audience">For lecturers</a>
         </nav>
         <div className="v2-nav-cta">
+          <ThemeToggle />
           {user ? (
             <Link href="/simulations" className="v2-btn v2-btn-dark">Open dashboard</Link>
           ) : (

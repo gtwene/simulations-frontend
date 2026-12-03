@@ -1,5 +1,6 @@
 import './globals.css';
 import { AuthProvider } from '@/lib/auth';
+import { ThemeProvider } from '@/lib/theme';
 import { Nav } from '@/components/Chrome';
 
 export const metadata = {
@@ -47,11 +48,13 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body>
-        <AuthProvider>
-          <Nav />
-          <main className="container">{children}</main>
-          <footer className="footer">© {new Date().getFullYear()} simulationsgh.com</footer>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <Nav />
+            <main className="container">{children}</main>
+            <footer className="footer">© {new Date().getFullYear()} simulationsgh.com</footer>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

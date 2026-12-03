@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
+import { ThemeToggle } from '@/lib/theme';
 
 const isFullScreenRoute = (pathname = '') =>
   pathname === '/' ||
@@ -31,6 +32,7 @@ export function Nav() {
           <Link href="/creator" className="nav-link">Creator</Link>
         )}
         {user?.role === 'ADMIN' && <Link href="/admin" className="nav-link">Admin</Link>}
+        <ThemeToggle />
         {user ? (
           <button className="btn ghost" onClick={logout}>Sign out</button>
         ) : (

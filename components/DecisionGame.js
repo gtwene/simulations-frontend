@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
 import {
   DEPARTMENT_CATALOG,
@@ -227,7 +228,7 @@ export default function DecisionGame({
             ? `Final Quarter ${roundNum} (Q${roundNum}) simulated! All ${maxRounds} quarters are now complete.`
             : `Quarter ${roundNum} (Q${roundNum}) simulated! Market dynamics updated and Quarter ${roundNum + 1} (Q${roundNum + 1}) is ready for fresh decisions.`,
       });
-    }, 1050);
+    }, 5000);
   };
 
   const handleSaveMaxBudget = () => {
@@ -242,19 +243,22 @@ export default function DecisionGame({
 
   return (
     <div className="dg-root">
-      {/* Animatic Simulating Market Dynamics Overlay */}
-      {simulatingRound !== null && (
-        <div className="dg-sim-overlay" role="status" aria-live="polite">
-          <div className="dg-sim-modal">
-            <div className="dg-radar" aria-hidden="true">📊</div>
-            <h3 style={{ margin: '0 0 6px', fontSize: 20 }}>Simulating Quarter {simulatingRound} (Q{simulatingRound})…</h3>
-            <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
-              Calculating customer acquisition, retention dynamics, CLV, and net profit outcomes.
-            </p>
-            <div className="dg-sim-progress" aria-hidden="true"><i /></div>
-          </div>
-        </div>
-      )}
+      {/* Animatic Simulating Market Dynamics Overlay (portaled to body so always dead-centre in viewport) */}
+      {simulatingRound !== null &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="dg-sim-overlay" role="status" aria-live="polite">
+            <div className="dg-sim-modal">
+              <div className="dg-radar" aria-hidden="true">📊</div>
+              <h3 style={{ margin: '0 0 6px', fontSize: 20 }}>Simulating Quarter {simulatingRound} (Q{simulatingRound})…</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+                Calculating customer acquisition, retention dynamics, CLV, and net profit outcomes.
+              </p>
+              <div className="dg-sim-progress" aria-hidden="true"><i /></div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Celebratory Round Results Reveal Banner */}
       {latestReveal && (
@@ -1072,7 +1076,7 @@ export default function DecisionGame({
                               color: '#0f172a',
                             }}
                           >
-                            {r.round === 0 ? r.label : `Quarter ${r.round} (Q${r.round})`}
+                            {r.round === 0 ? 'Baseline' : `Quarter ${r.round} (Q${r.round})`}
                           </span>
                           {isBaseline && (
                             <span className="tag" style={{ marginRight: 0 }}>Baseline</span>
