@@ -20,6 +20,7 @@ import {
   buildFinancialChartSvg,
   buildMarketRetentionChartSvg,
   buildCustomersChartSvg,
+  buildCacClvChartSvg,
   buildAllocationDonutSvg,
 } from '../lib/decisionCharts';
 import { openDecisionGamePdf } from '../lib/solutionsPdf';
@@ -328,13 +329,13 @@ export default function DecisionGame({
           marginBottom: 16,
         }}
       >
-        {/* Column 1: Dynamic Departmental Budget Allocations (Max 5) */}
+        {/* Column 1: Select Marketing Activities (Max 5) */}
         <div className="card" style={{ marginBottom: 0 }}>
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
             <div>
-              <h3 style={{ margin: 0 }}>Departmental Budget Allocation (GH₵)</h3>
+              <h3 style={{ margin: 0 }}>Select Marketing Activities (GH₵)</h3>
               <p className="muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                Choose up to {MAX_ACTIVE_DEPARTMENTS} departments to fund this round ({selectedKeys.length}/{MAX_ACTIVE_DEPARTMENTS} selected).
+                Choose up to {MAX_ACTIVE_DEPARTMENTS} marketing activities to fund this round ({selectedKeys.length}/{MAX_ACTIVE_DEPARTMENTS} selected).
               </p>
             </div>
             {!readOnly && (
@@ -343,18 +344,18 @@ export default function DecisionGame({
                 className="btn danger"
                 style={{ padding: '4px 10px', fontSize: 12 }}
                 onClick={handleResetBudget}
-                title="Set all departmental allocations to GH₵0"
+                title="Set all marketing activity allocations to GH₵0"
               >
                 Reset to GH₵0
               </button>
             )}
           </div>
 
-          {/* Dynamic Department Picker */}
+          {/* Marketing Activities Picker */}
           {!readOnly && (
             <div style={{ margin: '10px 0 12px', padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid var(--line)' }}>
               <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
-                Select Departments (Max {MAX_ACTIVE_DEPARTMENTS})
+                Select Marketing Activities (Max {MAX_ACTIVE_DEPARTMENTS})
               </div>
               <div className="row" style={{ gap: 6 }}>
                 {DEPARTMENT_CATALOG.map((dept) => {
@@ -380,7 +381,7 @@ export default function DecisionGame({
                 <div className="row" style={{ marginTop: 10, gap: 6 }}>
                   <input
                     className="grow"
-                    placeholder="Or add a custom department (e.g. Events & Field Marketing)…"
+                    placeholder="Or add a custom marketing activity (e.g. Events & Field Marketing)…"
                     value={customDeptName}
                     onChange={(e) => setCustomDeptName(e.target.value)}
                     onKeyDown={(e) => {
@@ -404,7 +405,7 @@ export default function DecisionGame({
               )}
               {atMaxDepartments && (
                 <p className="muted" style={{ fontSize: 11, margin: '8px 0 0' }}>
-                  Maximum of {MAX_ACTIVE_DEPARTMENTS} departments reached — remove one below to swap.
+                  Maximum of {MAX_ACTIVE_DEPARTMENTS} marketing activities reached — remove one below to swap.
                 </p>
               )}
             </div>
@@ -413,7 +414,7 @@ export default function DecisionGame({
           {activeDepartments.length === 0 ? (
             <div className="sub" style={{ textAlign: 'center', padding: 20 }}>
               <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                No departments selected yet. Pick up to {MAX_ACTIVE_DEPARTMENTS} departments above to allocate your budget.
+                No marketing activities selected yet. Pick up to {MAX_ACTIVE_DEPARTMENTS} activities above to allocate your budget.
               </p>
             </div>
           ) : (
@@ -635,7 +636,7 @@ export default function DecisionGame({
                   <span className="tag">Visualisations</span>
                   <h3 style={{ margin: '6px 0 2px' }}>Performance Graphs &amp; Capital Visualisation</h3>
                   <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                    Analyse your financial trajectory, customer growth, retention, and departmental allocation across rounds.
+                    Analyse your financial trajectory, customer growth, retention, and marketing activity allocation across rounds.
                   </p>
                 </div>
                 <button
@@ -659,6 +660,7 @@ export default function DecisionGame({
                   ['all', 'All Graphs'],
                   ['financial', 'Revenue & Net Profit'],
                   ['market', 'Market Share & Retention'],
+                  ['cac_clv', 'CAC & CLV'],
                   ['customers', 'Active Customers'],
                   ['allocation', 'Capital Allocation'],
                 ].map(([k, lbl]) => (
@@ -690,6 +692,10 @@ export default function DecisionGame({
                     <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
                   </div>
                   <div className="sub" style={{ marginTop: 0 }}>
+                    <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC) &amp; Lifetime Value (CLV)</b>
+                    <div dangerouslySetInnerHTML={{ __html: buildCacClvChartSvg(roundsHistory) }} />
+                  </div>
+                  <div className="sub" style={{ marginTop: 0 }}>
                     <b style={{ display: 'block', marginBottom: 8 }}>Active Customers per Round</b>
                     <div dangerouslySetInnerHTML={{ __html: buildCustomersChartSvg(roundsHistory) }} />
                   </div>
@@ -707,6 +713,11 @@ export default function DecisionGame({
                 <div className="sub" style={{ marginTop: 0 }}>
                   <b style={{ display: 'block', marginBottom: 8 }}>Market Share &amp; Retention Rate (%)</b>
                   <div dangerouslySetInnerHTML={{ __html: buildMarketRetentionChartSvg(roundsHistory) }} />
+                </div>
+              ) : chartView === 'cac_clv' ? (
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <b style={{ display: 'block', marginBottom: 8 }}>Customer Acquisition Cost (CAC) &amp; Lifetime Value (CLV)</b>
+                  <div dangerouslySetInnerHTML={{ __html: buildCacClvChartSvg(roundsHistory) }} />
                 </div>
               ) : chartView === 'customers' ? (
                 <div className="sub" style={{ marginTop: 0 }}>
@@ -758,7 +769,7 @@ export default function DecisionGame({
                                       </span>
                                     ))
                                   ) : (
-                                    <span className="muted">No departmental capital allocated</span>
+                                    <span className="muted">No marketing activity capital allocated</span>
                                   )}
                                 </div>
                                 {m.programmes.length > 0 && (
