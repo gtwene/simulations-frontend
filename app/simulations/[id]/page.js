@@ -7,7 +7,7 @@ import { Protected, LoadingScreen } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import WorkbenchDrawer from '@/components/Workbench';
 import AuditBrief from '@/components/AuditBrief';
-import DecisionGame from '@/components/DecisionGame';
+import DecisionGamingHub from '@/components/DecisionGamingHub';
 import { initialGameState } from '@/lib/gameEngine';
 import { openSolutionsPdf, openGradedTestPdf, openRunPdf } from '@/lib/solutionsPdf';
 
@@ -1011,7 +1011,7 @@ function Play() {
 
       {/* TAB 3: MULTI-ROUND DECISION GAME */}
       {activeTab === 'game' && (
-        <DecisionGame
+        <DecisionGamingHub
           value={gameState}
           onChange={handleGameChange}
           readOnly={submitted}

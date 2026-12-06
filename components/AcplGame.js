@@ -1,0 +1,713 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAuth } from '../lib/auth';
+import {
+  ACPL_MAX_QUARTERS,
+  acplStage,
+  getAcplQuarterMeta,
+  ACPL_ELEMENTS_BY_QUARTER,
+  ACPL_ACQUISITION_CHANNELS,
+  ACPL_Q3_CUSTOMERS,
+  normalizeAcplState,
+  totalAcplBudget,
+  toggleAcplActivity,
+  setAcplActivityBudget,
+  toggleAcplChannel,
+  resetAcplBudget,
+  executeAcplQuarter,
+} from '../lib/acplEngine';
+import {
+  extractRoundMoves,
+  buildRevenueChartSvg,
+  buildNetProfitChartSvg,
+  buildMarketShareChartSvg,
+  buildRetentionRateChartSvg,
+  buildCustomersChartSvg,
+  buildCacChartSvg,
+  buildClvChartSvg,
+  buildAllocationDonutSvg,
+} from '../lib/decisionCharts';
+import { openDecisionGamePdf } from '../lib/solutionsPdf';
+
+const DEFAULT_CHART_ORDER = ['allocation', 'marketShare', 'cac', 'retention', 'customers', 'clv', 'revenue', 'profit'];
+const CHART_TAB_LABELS = {
+  allocation: 'Budget Allocation',
+  marketShare: 'Market Share',
+  cac: 'CAC',
+  retention: 'Retention Rate',
+  customers: 'Active Customers',
+  clv: 'CLV',
+  revenue: 'Total Revenue',
+  profit: 'Net Profit',
+};
+
+export default function AcplGame({
+  value,
+  onChange,
+  readOnly = false,
+  maxQuarters = ACPL_MAX_QUARTERS,
+  simTitle = 'ACPL Four-Quarter Marketing Simulation',
+  studentName = '',
+  studentId = '',
+}) {
+  const { user } = useAuth();
+  const state = normalizeAcplState(value);
+  const { currentRound, roundsHistory, roundDecisions } = state;
+  const maxQ = Math.max(1, Number(maxQuarters) || ACPL_MAX_QUARTERS);
+  const completed = roundsHistory.filter((r) => r.round > 0).length;
+  const isComplete = completed >= maxQ;
+  const effectiveReadOnly = readOnly || isComplete;
+  const q = Math.min(currentRound, maxQ);
+  const stage = acplStage(q);
+  const qMeta = getAcplQuarterMeta(q);
+  const groups = ACPL_ELEMENTS_BY_QUARTER[stage] || [];
+
+  const [chartView, setChartView] = useState('all');
+  const [chartOrder, setChartOrder] = useState(DEFAULT_CHART_ORDER);
+  const [dragKey, setDragKey] = useState(null);
+  const [dragOverKey, setDragOverKey] = useState(null);
+  const [simulating, setSimulating] = useState(null);
+
+  const orderKey = `sgh_acpl_chart_order_${user?.id || 'guest'}`;
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(orderKey);
+      if (!raw) return setChartOrder(DEFAULT_CHART_ORDER);
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((k) => DEFAULT_CHART_ORDER.includes(k));
+        setChartOrder([...valid, ...DEFAULT_CHART_ORDER.filter((k) => !valid.includes(k))]);
+      }
+    } catch {}
+  }, [orderKey]);
+  const updateOrder = (next) => {
+    setChartOrder(next);
+    try {
+      localStorage.setItem(orderKey, JSON.stringify(next));
+    } catch {}
+  };
+  const moveCard = (key, dir) => {
+    const i = chartOrder.indexOf(key);
+    const t = i + dir;
+    if (i < 0 || t < 0 || t >= chartOrder.length) return;
+    const next = [...chartOrder];
+    [next[i], next[t]] = [next[t], next[i]];
+    updateOrder(next);
+  };
+  const dropCard = (target) => {
+    if (dragKey && dragKey !== target) {
+      const next = [...chartOrder];
+      const [moved] = next.splice(next.indexOf(dragKey), 1);
+      next.splice(next.indexOf(target), 0, moved);
+      updateOrder(next);
+    }
+    setDragKey(null);
+    setDragOverKey(null);
+  };
+  const isCustomOrder = chartOrder.some((k, i) => k !== DEFAULT_CHART_ORDER[i]);
+  const [reveal, setReveal] = useState(null);
+  const [notice, setNotice] = useState(null);
+
+  const budget = totalAcplBudget(roundDecisions);
+  const ceiling = qMeta.budgetCeiling;
+  const over = budget > ceiling;
+  const pct = Math.min(100, Math.round((budget / ceiling) * 100));
+
+  const commit = (next, msg = null) => {
+    if (effectiveReadOnly) return;
+    if (msg) setNotice(msg);
+    if (onChange) onChange(next);
+  };
+
+  const activityTitle = (key) => {
+    for (const g of groups) {
+      const a = g.activities.find((x) => x.key === key);
+      if (a) return a.title;
+    }
+    return key;
+  };
+
+  const handleSimulate = () => {
+    if (effectiveReadOnly || simulating) return;
+    if (over) {
+      setNotice({ type: 'err', text: `Total budget exceeds the GH₵${ceiling.toLocaleString()} quarterly ceiling. Reduce allocations.` });
+      return;
+    }
+    if (budget <= 0) {
+      setNotice({ type: 'err', text: 'Select at least one marketing activity and allocate budget before simulating.' });
+      return;
+    }
+    if (!String(roundDecisions.rationale || '').trim()) {
+      setNotice({ type: 'err', text: `Please add a rationale note explaining why you allocated these amounts before advancing from Quarter ${q} (Q${q}).` });
+      return;
+    }
+    const n = q;
+    setSimulating(n);
+    setTimeout(() => {
+      const next = executeAcplQuarter(state, maxQ);
+      const result = next.roundsHistory[next.roundsHistory.length - 1];
+      setSimulating(null);
+      setReveal(result);
+      commit(next, {
+        type: 'ok',
+        text:
+          n >= maxQ
+            ? `Final Quarter ${n} (Q${n}) simulated! All ${maxQ} quarters are now complete.`
+            : `Quarter ${n} (Q${n}) simulated! Quarter ${n + 1} (Q${n + 1}) is ready for fresh decisions.`,
+      });
+    }, 5000);
+  };
+
+  const simulated = roundsHistory.filter((r) => r.round > 0);
+  const liveMoves = extractRoundMoves(
+    {
+      departmentBudgets: roundDecisions.activityBudgets || {},
+      activeInitiatives: roundDecisions.selectedChannels || [],
+    },
+    []
+  );
+  const donutMoves =
+    liveMoves.totalSpend > 0
+      ? liveMoves
+      : simulated.length
+      ? extractRoundMoves(simulated[simulated.length - 1], [])
+      : liveMoves;
+  const donutTitle =
+    liveMoves.totalSpend > 0
+      ? `Quarter ${q} (Q${q}) Live Budget Allocation`
+      : simulated.length
+      ? `Quarter ${simulated[simulated.length - 1].round} (Q${simulated[simulated.length - 1].round}) Budget Allocation`
+      : 'Budget Allocation Breakdown';
+
+  const charts = {
+    allocation: { title: donutTitle, svg: buildAllocationDonutSvg(donutMoves) },
+    marketShare: { title: 'Market Share (%)', svg: buildMarketShareChartSvg(roundsHistory) },
+    cac: { title: 'Customer Acquisition Cost (CAC)', svg: buildCacChartSvg(roundsHistory) },
+    retention: { title: 'Retention Rate (%)', svg: buildRetentionRateChartSvg(roundsHistory) },
+    customers: { title: 'Active Customers per Quarter', svg: buildCustomersChartSvg(roundsHistory) },
+    clv: { title: 'Customer Lifetime Value (CLV)', svg: buildClvChartSvg(roundsHistory) },
+    revenue: { title: 'Total Revenue (GH₵M)', svg: buildRevenueChartSvg(roundsHistory) },
+    profit: { title: 'Net Profit (GH₵M)', svg: buildNetProfitChartSvg(roundsHistory) },
+  };
+
+  return (
+    <div className="dg-root">
+      {simulating !== null &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="dg-sim-overlay" role="status" aria-live="polite">
+            <div className="dg-sim-modal">
+              <div className="dg-radar" aria-hidden="true">📊</div>
+              <h3 style={{ margin: '0 0 6px', fontSize: 20 }}>Simulating Quarter {simulating} (Q{simulating})…</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+                Processing competitor response, acquisition, retention and profitability outcomes.
+              </p>
+              <div className="dg-sim-progress" aria-hidden="true"><i /></div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {reveal && (
+        <div className="dg-reveal-banner">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div>
+              <span className="tag" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.22)' }}>
+                Quarter {reveal.round} (Q{reveal.round}) Complete
+              </span>
+              <h3 style={{ margin: '6px 0 0', color: '#fff', fontSize: 18 }}>
+                Quarter {reveal.round} (Q{reveal.round}) Results
+              </h3>
+            </div>
+            <button type="button" className="btn light" style={{ padding: '5px 12px', fontSize: 12 }} onClick={() => setReveal(null)}>
+              Dismiss
+            </button>
+          </div>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+            {[
+              ['Net Profit', `GH₵${Number(reveal.netProfit || 0).toLocaleString()}`],
+              ['Total Revenue', `GH₵${Number(reveal.revenue || 0).toLocaleString()}`],
+              ['Market Share', `${reveal.marketShare}%`],
+              ['Retention Rate', `${reveal.retentionRate}%`],
+              ['Active Customers', Number(reveal.activeCustomers || 0).toLocaleString()],
+            ].map(([lbl, val]) => (
+              <div key={lbl} style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 12, padding: '9px 12px' }}>
+                <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#cbd5e1', fontWeight: 700 }}>{lbl}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', marginTop: 2 }}>{val}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Quarter briefing */}
+      <div className="card dg-card">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+          <div className="grow">
+            <span className="tag">
+              {isComplete ? `Completed (${completed}/${maxQ} Quarters)` : `Quarter ${q} of ${maxQ} (Q${q})`}
+            </span>
+            <h2 style={{ marginTop: 6 }}>
+              {isComplete ? `All ${maxQ} Quarters Completed` : `Quarter ${q} (Q${q}) — ${qMeta.title}`}
+            </h2>
+            {!isComplete && (
+              <>
+                <p className="muted" style={{ margin: '0 0 6px', fontSize: 13 }}><b>Objective:</b> {qMeta.objective}</p>
+                <p className="muted" style={{ margin: '0 0 6px', fontSize: 13 }}><b>Challenge:</b> {qMeta.challenge}</p>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--warn)' }}><b>⚠ {qMeta.externalEvent}</b></p>
+              </>
+            )}
+            {isComplete && (
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                Review your performance visualisations, download your Decision Report (PDF), or proceed to Executive Memo &amp; Submit.
+              </p>
+            )}
+          </div>
+          {!isComplete && (
+            <div style={{ minWidth: 190 }}>
+              <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Quarterly Budget</div>
+              <div style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: 17, color: over ? 'var(--bad)' : 'var(--forest)' }}>
+                GH₵{budget.toLocaleString()} / GH₵{ceiling.toLocaleString()}
+              </div>
+              {!readOnly && (
+                <button type="button" className="btn danger" style={{ padding: '4px 10px', fontSize: 12, marginTop: 6 }} onClick={() => commit(resetAcplBudget(state))}>
+                  Reset to GH₵0
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {!isComplete && (
+          <>
+            <div className="row" style={{ gap: 6, marginTop: 10 }}>
+              {qMeta.focusMetrics.map((m) => (
+                <span key={m} className="tag" style={{ textTransform: 'none', letterSpacing: 0 }}>{m}</span>
+              ))}
+            </div>
+            <div style={{ marginTop: 14, width: '100%', height: 10, borderRadius: 99, background: 'var(--line)', overflow: 'hidden' }}>
+              <div
+                className="dg-budget-fill"
+                style={{
+                  width: `${pct}%`,
+                  height: '100%',
+                  borderRadius: 99,
+                  background: over ? 'linear-gradient(90deg,#dc2626,#ef4444)' : 'linear-gradient(90deg,#2563eb,#4f46e5)',
+                }}
+              />
+            </div>
+            {over && (
+              <div className="err" style={{ fontSize: 13 }}>
+                Budget exceeded by GH₵{(budget - ceiling).toLocaleString()}. Reduce allocations before simulating.
+              </div>
+            )}
+          </>
+        )}
+        {notice && (
+          <div className={notice.type === 'err' ? 'err' : 'ok'} style={{ fontSize: 13, marginTop: 8 }}>{notice.text}</div>
+        )}
+      </div>
+
+      {!isComplete && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16, marginBottom: 16 }}>
+          {/* Marketing Elements → Activities */}
+          <div className="card" style={{ marginBottom: 0 }}>
+            <h3 style={{ margin: 0 }}>Select Marketing Activities (GH₵)</h3>
+            <p className="muted" style={{ margin: '2px 0 12px', fontSize: 12 }}>
+              Choose activities under each marketing element and allocate budget. You may choose any combination within GH₵{ceiling.toLocaleString()}.
+            </p>
+
+            {groups.map((g) => (
+              <div key={g.element} style={{ marginBottom: 14 }}>
+                <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+                  Marketing Element · {g.element}
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  {g.activities.map((a) => {
+                    const picked = roundDecisions.selectedActivities.includes(a.key);
+                    return (
+                      <button
+                        key={a.key}
+                        type="button"
+                        disabled={readOnly}
+                        onClick={() => commit(toggleAcplActivity(state, a.key))}
+                        className={`btn dg-pick-btn ${picked ? 'is-picked' : 'light'}`}
+                        style={{ padding: '5px 11px', fontSize: 12 }}
+                      >
+                        {picked ? '✓ ' : '+ '}
+                        {a.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            {roundDecisions.selectedActivities.length === 0 ? (
+              <div className="sub" style={{ textAlign: 'center', padding: 18 }}>
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>No activities selected yet. Pick activities above to allocate your budget.</p>
+              </div>
+            ) : (
+              roundDecisions.selectedActivities.map((key) => {
+                const val = Number(roundDecisions.activityBudgets?.[key] || 0);
+                return (
+                  <div key={key} className="sub dg-item-enter">
+                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <b style={{ fontSize: 14 }}>{activityTitle(key)}</b>
+                      <div className="row" style={{ gap: 8 }}>
+                        <span className="muted" style={{ fontSize: 11, fontWeight: 700 }}>GH₵ Amount</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1000}
+                          disabled={readOnly}
+                          value={val}
+                          onChange={(e) => commit(setAcplActivityBudget(state, key, e.target.value))}
+                          style={{ width: 120, padding: '6px 8px', fontFamily: 'monospace', fontWeight: 700 }}
+                        />
+                        {!readOnly && (
+                          <button type="button" className="btn light" style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => commit(toggleAcplActivity(state, key))}>
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={ceiling}
+                      step={1000}
+                      disabled={readOnly}
+                      value={Math.min(val, ceiling)}
+                      onChange={(e) => commit(setAcplActivityBudget(state, key, e.target.value))}
+                      style={{ width: '100%', padding: 0, border: 'none', background: 'transparent', accentColor: '#2563eb' }}
+                    />
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Right column: Quarter-specific levers */}
+          <div className="card" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div>
+              {stage === 2 && (
+                <>
+                  <h3 style={{ margin: 0 }}>Strategic Action Levers — Acquisition Channels</h3>
+                  <p className="muted" style={{ margin: '2px 0 10px', fontSize: 13 }}>
+                    A promotion company offers these channels. Select those worth investing in (their cost is added to your quarterly budget).
+                  </p>
+                  {ACPL_ACQUISITION_CHANNELS.map((ch) => {
+                    const sel = roundDecisions.selectedChannels.includes(ch.id);
+                    return (
+                      <div
+                        key={ch.id}
+                        onClick={() => !readOnly && commit(toggleAcplChannel(state, ch.id))}
+                        className={`sub dg-prog-card ${sel ? 'is-selected' : ''}`}
+                        style={{ cursor: readOnly ? 'default' : 'pointer', display: 'flex', alignItems: 'flex-start', gap: 10 }}
+                      >
+                        <input type="checkbox" checked={sel} disabled={readOnly} onChange={() => {}} aria-label={ch.name} style={{ width: 18, height: 18, marginTop: 2, padding: 0, flex: '0 0 auto' }} />
+                        <div style={{ flex: 1 }}>
+                          <div className="row" style={{ justifyContent: 'space-between' }}>
+                            <strong style={{ fontSize: 14 }}>{ch.name}</strong>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 13 }}>+GH₵{ch.cost.toLocaleString()}</span>
+                          </div>
+                          <div style={{ marginTop: 6 }}><span className="tag good" style={{ textTransform: 'none', letterSpacing: 0 }}>{ch.impact}</span></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+
+              {stage === 3 && (
+                <>
+                  <h3 style={{ margin: 0 }}>Customer Purchase Records — AIPT Analysis</h3>
+                  <p className="muted" style={{ margin: '2px 0 10px', fontSize: 13 }}>
+                    Calculate AIPT for Customers A, B and C over a 30-day observation period and choose relationship activities to retain them.
+                  </p>
+                  <div className="sub" style={{ marginTop: 0 }}>
+                    <b>AIPT = (OP − BFP − ALP) / (N − 1)</b>
+                    <span className="muted" style={{ display: 'block', fontSize: 12, marginTop: 2 }}>Alternatively: AIPT = (LPD − FPD) / (N − 1)</span>
+                  </div>
+                  <div className="scroll">
+                    <table style={{ minWidth: 380 }}>
+                      <thead>
+                        <tr><th>Variable</th>{ACPL_Q3_CUSTOMERS.map((c) => <th key={c.name}>{c.name}</th>)}</tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          ['Observation period (OP)', (c) => `${c.op} days`],
+                          ['First purchase (FPD)', (c) => c.fpd],
+                          ['Last purchase (LPD)', (c) => c.lpd],
+                          ['Purchases (N)', (c) => c.n],
+                          ['Days before first (BFP)', (c) => c.bfp],
+                          ['Days after last (ALP)', (c) => c.alp],
+                        ].map(([lbl, fn]) => (
+                          <tr key={lbl}><td>{lbl}</td>{ACPL_Q3_CUSTOMERS.map((c) => <td key={c.name}>{fn(c)}</td>)}</tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {(stage === 1 || stage === 4) && (
+                <>
+                  <h3 style={{ margin: 0 }}>{stage === 1 ? 'Marketing Analytics — Formulae' : 'Strategic Value — Formulae'}</h3>
+                  <p className="muted" style={{ margin: '2px 0 10px', fontSize: 13 }}>
+                    Use these metrics to judge the impact of your decisions after each quarter.
+                  </p>
+                  {(stage === 1
+                    ? [
+                        ['MS volume', 'Company sales volume ÷ market sales volume × 100'],
+                        ['MS value', 'Company sales value ÷ market sales value × 100'],
+                        ['SG', '(Current − previous sales) ÷ previous sales × 100'],
+                        ['Gross profit', 'Revenue − cost of goods sold'],
+                        ['Marketing expenditure ratio', 'Marketing expenditure ÷ revenue × 100'],
+                      ]
+                    : [
+                        ['Survival Rate (SR)', 'Customers surviving ÷ starting customers'],
+                        ['CLV', 'Margin × retention ÷ (1 + discount − retention) − CAC'],
+                        ['Customer equity', 'Aggregate lifetime value of the customer portfolio'],
+                      ]
+                  ).map(([m, f]) => (
+                    <div key={m} className="sub" style={{ marginTop: 8 }}>
+                      <b>{m}</b>
+                      <span className="muted" style={{ display: 'block', fontSize: 12.5 }}>{f}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+
+            {stage === 2 && (
+              <div className="sub">
+                <b>Analytics</b>
+                <span className="muted" style={{ display: 'block', fontSize: 12.5 }}>
+                  CAR = New customers ÷ prospect population × 100 · CAC = Acquisition expenditure ÷ new customers · Customer base growth = (End − start) ÷ start × 100
+                </span>
+              </div>
+            )}
+
+            <div style={{ marginTop: 16 }}>
+              <label style={{ marginTop: 0 }}>
+                Decision Rationale Note <span className="muted">(required before moving on)</span>
+              </label>
+              <textarea
+                rows={3}
+                disabled={readOnly}
+                value={roundDecisions.rationale || ''}
+                onChange={(e) => {
+                  setNotice(null);
+                  commit({ ...state, roundDecisions: { ...roundDecisions, rationale: e.target.value } });
+                }}
+                placeholder="Explain the rationale behind your decisions and why you allocated these amounts…"
+                style={{ marginBottom: 10 }}
+              />
+              <button
+                type="button"
+                className="btn dg-sim-btn"
+                style={{ width: '100%', justifyContent: 'center', padding: '12px 16px' }}
+                disabled={effectiveReadOnly || over || simulating !== null}
+                onClick={handleSimulate}
+              >
+                {simulating !== null
+                  ? `Simulating Quarter ${simulating} (Q${simulating})…`
+                  : q >= maxQ
+                  ? 'Simulate Final Quarter →'
+                  : 'Simulate & Advance to Next Quarter →'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Visualisation */}
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+          <div>
+            <span className="tag">Visualisations</span>
+            <h3 style={{ margin: '6px 0 2px' }}>Performance Visualisation</h3>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              Drag any graph card (or use ← / →) to arrange them your way — saved uniquely for your account.
+            </p>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            {isCustomOrder && (
+              <button type="button" className="btn light" onClick={() => updateOrder(DEFAULT_CHART_ORDER)} title="Restore default graph card order">
+                Reset Layout
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                openDecisionGamePdf({
+                  simTitle,
+                  gameState: state,
+                  studentName,
+                  studentId,
+                  chartOrder,
+                })
+              }
+            >
+              📄 Download Decision Report (PDF)
+            </button>
+          </div>
+        </div>
+
+        <div className="row lab-tabs" style={{ marginBottom: 16 }}>
+          <button type="button" className={`btn ${chartView === 'all' ? '' : 'light'}`} onClick={() => setChartView('all')}>
+            All Graphs
+          </button>
+          {chartOrder.map((k) => (
+            <button key={k} type="button" className={`btn ${chartView === k ? '' : 'light'}`} onClick={() => setChartView(k)}>
+              {CHART_TAB_LABELS[k]}
+            </button>
+          ))}
+        </div>
+
+        {chartView === 'all' ? (
+          <div key={`all-${roundsHistory.length}`} className="dg-chart-wrap" style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+            {chartOrder.map((k, idx) => {
+              const isDragging = dragKey === k;
+              const isOver = dragOverKey === k && dragKey !== k;
+              return (
+                <div
+                  key={k}
+                  className="sub"
+                  draggable
+                  onDragStart={(e) => {
+                    setDragKey(k);
+                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverKey !== k) setDragOverKey(k);
+                  }}
+                  onDragLeave={() => dragOverKey === k && setDragOverKey(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    dropCard(k);
+                  }}
+                  onDragEnd={() => {
+                    setDragKey(null);
+                    setDragOverKey(null);
+                  }}
+                  style={{
+                    marginTop: 0,
+                    cursor: isDragging ? 'grabbing' : 'grab',
+                    opacity: isDragging ? 0.55 : 1,
+                    borderColor: isOver ? '#2563eb' : undefined,
+                    borderStyle: isOver ? 'dashed' : undefined,
+                    boxShadow: isOver ? '0 0 0 3px rgba(37, 99, 235, 0.16)' : undefined,
+                  }}
+                >
+                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <b style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span className="muted" style={{ fontSize: 12, userSelect: 'none' }} title="Drag to reorder">⋮⋮</span>
+                      {charts[k].title}
+                    </b>
+                    <div className="row" style={{ gap: 4 }}>
+                      <button type="button" className="btn light" disabled={idx === 0} onClick={() => moveCard(k, -1)} title="Move earlier" style={{ padding: '2px 7px', fontSize: 11, borderRadius: 6 }}>←</button>
+                      <button type="button" className="btn light" disabled={idx === chartOrder.length - 1} onClick={() => moveCard(k, 1)} title="Move later" style={{ padding: '2px 7px', fontSize: 11, borderRadius: 6 }}>→</button>
+                    </div>
+                  </div>
+                  <div dangerouslySetInnerHTML={{ __html: charts[k].svg }} />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div key={`${chartView}-${roundsHistory.length}`} className="sub dg-chart-wrap" style={{ marginTop: 0 }}>
+            <b style={{ display: 'block', marginBottom: 8 }}>{charts[chartView]?.title}</b>
+            <div dangerouslySetInnerHTML={{ __html: charts[chartView]?.svg || '' }} />
+          </div>
+        )}
+      </div>
+
+      {/* Quarter-by-quarter moves & outcomes */}
+      <div className="card">
+        <h3 style={{ margin: 0 }}>Quarter-by-Quarter Decisions Taken (Moves) &amp; Resulting Outcomes</h3>
+        <p className="muted" style={{ margin: '2px 0 14px', fontSize: 13 }}>
+          Every marketing activity, acquisition channel and financial outcome per quarter.
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {roundsHistory.map((r) => {
+            const m = extractRoundMoves(r, []);
+            const base = r.round === 0;
+            const profit = Number(r.netProfit || 0);
+            return (
+              <div key={r.round} className="dg-round-card" style={{ border: '1px solid var(--line)', borderRadius: 16, background: 'var(--surface)', padding: 16 }}>
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', paddingBottom: 10, marginBottom: 12, borderBottom: '1px solid var(--line)' }}>
+                  <b style={{ fontSize: 14 }}>{base ? 'Baseline' : `Quarter ${r.round} (Q${r.round})`}</b>
+                  {!base && (
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      Budget Utilised: <b style={{ fontFamily: 'monospace', color: 'var(--ink)' }}>GH₵{m.totalSpend.toLocaleString()}</b>
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', alignItems: 'start' }}>
+                  <div className="dg-moves-box" style={{ background: 'var(--surface-muted)', border: '1px solid var(--line)', borderRadius: 12, padding: '10px 12px' }}>
+                    <div className="muted" style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                      Decisions Taken (Moves)
+                    </div>
+                    {base ? (
+                      <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Starting benchmark before Quarter 1 (Q1) decisions.</p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {m.departments.map((d) => (
+                          <div key={d.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, paddingBottom: 4, borderBottom: '1px dashed var(--line)' }}>
+                            <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{d.title}</span>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>GH₵{d.amount.toLocaleString()}</span>
+                          </div>
+                        ))}
+                        {m.programmes.map((p) => (
+                          <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, padding: '4px 8px', borderRadius: 8, background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}>
+                            <span style={{ fontWeight: 600 }}>Channel: {p.name}</span>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>GH₵{Number(p.cost || 0).toLocaleString()}</span>
+                          </div>
+                        ))}
+                        {r.rationale && (
+                          <div style={{ marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
+                            <strong style={{ color: 'var(--ink)' }}>Rationale:</strong> {r.rationale}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))' }}>
+                    {[
+                      ['Revenue', `GH₵${Number(r.revenue || 0).toLocaleString()}`, 'var(--ink)'],
+                      ['Market Share', `${r.marketShare}%`, 'var(--accent)'],
+                      ['Sales Growth', `${r.salesGrowth ?? 0}%`, 'var(--ink)'],
+                      ['New Customers', Number(r.newCustomers || 0).toLocaleString(), 'var(--ink)'],
+                      ['CAC', `GH₵${r.cac}`, 'var(--ink)'],
+                      ['Retention', `${r.retentionRate}%`, 'var(--forest2)'],
+                      ['Defection', `${r.defectionRate ?? 0}%`, 'var(--bad)'],
+                      ['AIPT', `${r.aipt ?? 0} days`, 'var(--ink)'],
+                      ['P(Active)', `${r.pActive ?? 0}`, 'var(--ink)'],
+                      ['Survival Rate', `${r.survivalRate ?? 0}`, 'var(--ink)'],
+                      ['CLV', `GH₵${Number(r.clv || 0).toLocaleString()}`, 'var(--ink)'],
+                      ['Customer Equity', `GH₵${Number(r.customerEquity || 0).toLocaleString()}`, 'var(--ink)'],
+                      ['Active Customers', Number(r.activeCustomers || 0).toLocaleString(), 'var(--ink)'],
+                      ['Net Profit', `GH₵${profit.toLocaleString()}`, profit >= 0 ? 'var(--forest2)' : 'var(--bad)'],
+                    ].map(([lbl, val, col]) => (
+                      <div key={lbl} className="dg-outcome-tile" style={{ background: 'var(--surface-muted)', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px' }}>
+                        <div className="muted" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{lbl}</div>
+                        <div style={{ fontSize: 13.5, fontWeight: 700, color: col, fontFamily: 'monospace', marginTop: 2 }}>{val}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

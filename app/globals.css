@@ -4557,3 +4557,19 @@ html[data-theme="dark"] .dg-chart-wrap svg text[fill="#64748b"] {
 html[data-theme="dark"] .dg-chart-wrap svg line[stroke="#e2e8f0"] {
   stroke: #1e293b;
 }
+
+/* Keep Mathematical Working Sheet drawer crisp light-paper in Dark Mode */
+html[data-theme="dark"] .wb-drawer input,
+html[data-theme="dark"] .wb-drawer textarea,
+html[data-theme="dark"] .wb-drawer select {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #d6d0c4 !important;
+}
+html[data-theme="dark"] .wb-drawer input::placeholder,
+html[data-theme="dark"] .wb-drawer textarea::placeholder {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .wb-drawer label {
+  color: #57534e !important;
+}
