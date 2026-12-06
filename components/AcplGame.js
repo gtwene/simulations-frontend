@@ -5,13 +5,16 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
 import {
   ACPL_MAX_QUARTERS,
+  ACPL_BASELINE,
   acplStage,
   getAcplQuarterMeta,
-  ACPL_ELEMENTS_BY_QUARTER,
+  getQuarterElementGroups,
+  ACPL_CASE_QUESTIONS,
   ACPL_ACQUISITION_CHANNELS,
   ACPL_Q3_CUSTOMERS,
   normalizeAcplState,
   totalAcplBudget,
+  toggleAcplElement,
   toggleAcplActivity,
   setAcplActivityBudget,
   toggleAcplChannel,
@@ -48,6 +51,9 @@ export default function AcplGame({
   onChange,
   readOnly = false,
   maxQuarters = ACPL_MAX_QUARTERS,
+  distractorElements = [],
+  workings = {},
+  onOpenWorkbench,
   simTitle = 'ACPL Four-Quarter Marketing Simulation',
   studentName = '',
   studentId = '',
@@ -62,7 +68,10 @@ export default function AcplGame({
   const q = Math.min(currentRound, maxQ);
   const stage = acplStage(q);
   const qMeta = getAcplQuarterMeta(q);
-  const groups = ACPL_ELEMENTS_BY_QUARTER[stage] || [];
+  const groups = getQuarterElementGroups(q, distractorElements);
+  const selectedElements = roundDecisions.selectedElements || [];
+  const activeGroups = groups.filter((g) => selectedElements.includes(g.element));
+  const caseQuestions = ACPL_CASE_QUESTIONS[stage] || [];
 
   const [chartView, setChartView] = useState('all');
   const [chartOrder, setChartOrder] = useState(DEFAULT_CHART_ORDER);
@@ -129,8 +138,35 @@ export default function AcplGame({
     return key;
   };
 
+  const handleCaseAnswer = (qId, val) => {
+    commit({
+      ...state,
+      roundDecisions: {
+        ...roundDecisions,
+        caseAnswers: { ...(roundDecisions.caseAnswers || {}), [qId]: val },
+      },
+    });
+  };
+
+  const verifyCaseQuestion = (cq) => {
+    const raw = String(roundDecisions.caseAnswers?.[cq.id] ?? '').replace(/[,%\s]/g, '');
+    const num = Number(raw);
+    const isCorrect = raw !== '' && Number.isFinite(num) && Math.abs(num - cq.expected) <= (cq.tolerance ?? 0.5);
+    commit({
+      ...state,
+      roundDecisions: {
+        ...roundDecisions,
+        caseVerified: { ...(roundDecisions.caseVerified || {}), [cq.id]: { isCorrect } },
+      },
+    });
+  };
+
   const handleSimulate = () => {
     if (effectiveReadOnly || simulating) return;
+    if (selectedElements.length === 0) {
+      setNotice({ type: 'err', text: 'Select at least one Marketing Element before simulating.' });
+      return;
+    }
     if (over) {
       setNotice({ type: 'err', text: `Total budget exceeds the GH₵${ceiling.toLocaleString()} quarterly ceiling. Reduce allocations.` });
       return;
@@ -146,7 +182,7 @@ export default function AcplGame({
     const n = q;
     setSimulating(n);
     setTimeout(() => {
-      const next = executeAcplQuarter(state, maxQ);
+      const next = executeAcplQuarter(state, maxQ, distractorElements);
       const result = next.roundsHistory[next.roundsHistory.length - 1];
       setSimulating(null);
       setReveal(result);
@@ -232,6 +268,9 @@ export default function AcplGame({
               ['Market Share', `${reveal.marketShare}%`],
               ['Retention Rate', `${reveal.retentionRate}%`],
               ['Active Customers', Number(reveal.activeCustomers || 0).toLocaleString()],
+              ...(reveal.elementAudit
+                ? [['Element Score', `${reveal.elementAudit.elementScore}% (${reveal.elementAudit.wrongElements.length} distractor${reveal.elementAudit.wrongElements.length === 1 ? '' : 's'})`]]
+                : []),
             ].map(([lbl, val]) => (
               <div key={lbl} style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 12, padding: '9px 12px' }}>
                 <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#cbd5e1', fontWeight: 700 }}>{lbl}</div>
@@ -311,39 +350,140 @@ export default function AcplGame({
       </div>
 
       {!isComplete && (
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <div>
+              <span className="tag">Business Case · ACPL</span>
+              <h3 style={{ margin: '6px 0 2px' }}>Akwaaba Consumer Products Ltd. — Case Data &amp; Questions</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+                Baseline: Market {ACPL_BASELINE.marketVolume.toLocaleString()} units (GH₵{ACPL_BASELINE.marketValue.toLocaleString()}) · ACPL {ACPL_BASELINE.companyVolume.toLocaleString()} units (GH₵{ACPL_BASELINE.revenue.toLocaleString()}) · Price GH₵{ACPL_BASELINE.sellingPrice} · Variable Cost GH₵{ACPL_BASELINE.variableCost} · {ACPL_BASELINE.activeCustomers.toLocaleString()} accounts · {ACPL_BASELINE.outlets} outlets.
+              </p>
+            </div>
+          </div>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))' }}>
+            {caseQuestions.map((cq, idx) => {
+              const val = roundDecisions.caseAnswers?.[cq.id] ?? '';
+              const ver = roundDecisions.caseVerified?.[cq.id];
+              const wbKey = `acpl_case_${cq.id}`;
+              const hasWork = Array.isArray(workings?.[wbKey]) && workings[wbKey].some((pg) =>
+                Array.isArray(pg) ? pg.length > 0 : (pg?.strokes?.length > 0 || Boolean(pg?.text?.trim()))
+              );
+              return (
+                <div key={cq.id} className={`sub ${ver ? (ver.isCorrect ? 'correct' : 'wrong') : ''}`} style={{ marginTop: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>Q{q}.{idx + 1} — {cq.label}</div>
+                  <p className="muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>{cq.prompt}</p>
+                  <div className="row" style={{ gap: 6 }}>
+                    <input
+                      className="grow"
+                      inputMode="decimal"
+                      disabled={readOnly}
+                      value={val}
+                      onChange={(e) => handleCaseAnswer(cq.id, e.target.value)}
+                      placeholder={`Enter answer${cq.unit ? ` (${cq.unit})` : ''}…`}
+                      style={{ padding: '7px 10px', fontSize: 13 }}
+                    />
+                    {!readOnly && (
+                      <button type="button" className="btn light" style={{ padding: '6px 11px', fontSize: 12 }} onClick={() => verifyCaseQuestion(cq)}>
+                        Verify
+                      </button>
+                    )}
+                    {onOpenWorkbench && (
+                      <button
+                        type="button"
+                        className="btn light"
+                        style={{ padding: '6px 10px', fontSize: 12 }}
+                        onClick={() =>
+                          onOpenWorkbench({
+                            key: wbKey,
+                            questionNumber: `Q${q}.${idx + 1}`,
+                            questionTitle: cq.label,
+                            questionPrompt: cq.prompt,
+                            label: cq.label,
+                            unit: cq.unit,
+                            initialAnswer: val,
+                            onApply: (nextVal) => handleCaseAnswer(cq.id, nextVal),
+                          })
+                        }
+                      >
+                        ✎ Working Sheet{hasWork ? ' ✓' : ''}
+                      </button>
+                    )}
+                  </div>
+                  {ver && (
+                    <div style={{ marginTop: 6, fontSize: 12, fontWeight: 700 }} className={ver.isCorrect ? 'ok' : 'err'}>
+                      {ver.isCorrect ? '✓ Correct' : '✗ Incorrect — check your working and try again.'}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {!isComplete && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16, marginBottom: 16 }}>
-          {/* Marketing Elements → Activities */}
+          {/* Step 1: Identify Marketing Elements (real + distractors) -> Step 2: Select Marketing Activities */}
           <div className="card" style={{ marginBottom: 0 }}>
-            <h3 style={{ margin: 0 }}>Select Marketing Activities (GH₵)</h3>
+            <h3 style={{ margin: 0 }}>Step 1 · Identify Marketing Elements</h3>
+            <p className="muted" style={{ margin: '2px 0 10px', fontSize: 12 }}>
+              Select ONLY the true Marketing Elements for Quarter {q} (beware of non-marketing distractors — wrong selections penalise your score!).
+            </p>
+            <div className="row" style={{ gap: 6, marginBottom: 16 }}>
+              {groups.map((g) => {
+                const on = selectedElements.includes(g.element);
+                return (
+                  <button
+                    key={g.element}
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => commit(toggleAcplElement(state, g.element, distractorElements))}
+                    className={`btn dg-pick-btn ${on ? 'is-picked' : 'light'}`}
+                    style={{ padding: '6px 12px', fontSize: 12.5 }}
+                  >
+                    {on ? '✓ ' : '+ '}
+                    {g.element}
+                  </button>
+                );
+              })}
+            </div>
+
+            <h3 style={{ margin: 0 }}>Step 2 · Select Marketing Activities (GH₵)</h3>
             <p className="muted" style={{ margin: '2px 0 12px', fontSize: 12 }}>
-              Choose activities under each marketing element and allocate budget. You may choose any combination within GH₵{ceiling.toLocaleString()}.
+              Choose activities under the Marketing Elements you selected above and allocate within GH₵{ceiling.toLocaleString()}.
             </p>
 
-            {groups.map((g) => (
-              <div key={g.element} style={{ marginBottom: 14 }}>
-                <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
-                  Marketing Element · {g.element}
-                </div>
-                <div className="row" style={{ gap: 6 }}>
-                  {g.activities.map((a) => {
-                    const picked = roundDecisions.selectedActivities.includes(a.key);
-                    return (
-                      <button
-                        key={a.key}
-                        type="button"
-                        disabled={readOnly}
-                        onClick={() => commit(toggleAcplActivity(state, a.key))}
-                        className={`btn dg-pick-btn ${picked ? 'is-picked' : 'light'}`}
-                        style={{ padding: '5px 11px', fontSize: 12 }}
-                      >
-                        {picked ? '✓ ' : '+ '}
-                        {a.title}
-                      </button>
-                    );
-                  })}
-                </div>
+            {activeGroups.length === 0 ? (
+              <div className="sub" style={{ textAlign: 'center', padding: 14, marginBottom: 12 }}>
+                <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Select Marketing Elements in Step 1 above to reveal their activities.</p>
               </div>
-            ))}
+            ) : (
+              activeGroups.map((g) => (
+                <div key={g.element} style={{ marginBottom: 14 }}>
+                  <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+                    Marketing Element · {g.element}
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    {g.activities.map((a) => {
+                      const picked = roundDecisions.selectedActivities.includes(a.key);
+                      return (
+                        <button
+                          key={a.key}
+                          type="button"
+                          disabled={readOnly}
+                          onClick={() => commit(toggleAcplActivity(state, a.key))}
+                          className={`btn dg-pick-btn ${picked ? 'is-picked' : 'light'}`}
+                          style={{ padding: '5px 11px', fontSize: 12 }}
+                        >
+                          {picked ? '✓ ' : '+ '}
+                          {a.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
 
             {roundDecisions.selectedActivities.length === 0 ? (
               <div className="sub" style={{ textAlign: 'center', padding: 18 }}>
@@ -671,6 +811,13 @@ export default function AcplGame({
                             <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>GH₵{Number(p.cost || 0).toLocaleString()}</span>
                           </div>
                         ))}
+                        {r.elementAudit && (
+                          <div style={{ marginTop: 4, fontSize: 11.5, color: r.elementAudit.wrongElements?.length ? 'var(--bad)' : 'var(--forest2)' }}>
+                            <strong>Elements Score:</strong> {r.elementAudit.elementScore}% ({r.elementAudit.correctElements?.length || 0} correct
+                            {r.elementAudit.wrongElements?.length ? ` · ${r.elementAudit.wrongElements.length} distractor(s): ${r.elementAudit.wrongElements.join(', ')}` : ''}
+                            {r.elementAudit.missedElements?.length ? ` · Missed: ${r.elementAudit.missedElements.join(', ')}` : ''})
+                          </div>
+                        )}
                         {r.rationale && (
                           <div style={{ marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
                             <strong style={{ color: 'var(--ink)' }}>Rationale:</strong> {r.rationale}

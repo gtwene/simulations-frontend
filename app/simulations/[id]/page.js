@@ -171,6 +171,7 @@ function Play() {
   const [timerInput, setTimerInput] = useState('30');
   const [timerMsg, setTimerMsg] = useState('');
   const [maxGameRounds, setMaxGameRounds] = useState(5);
+  const [distractorElements, setDistractorElements] = useState([]);
   const autoSubmittedRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
@@ -183,6 +184,7 @@ function Play() {
       setHistory(d.history || []);
       setUnlocked(d.solutionsUnlocked);
       if (d.maxGameRounds) setMaxGameRounds(d.maxGameRounds);
+      if (Array.isArray(d.distractorElements)) setDistractorElements(d.distractorElements);
       if (d.testConfig) {
         setTestConfig(d.testConfig);
         setTimerInput(String(d.testConfig.durationMins || 30));
@@ -1016,6 +1018,9 @@ function Play() {
           onChange={handleGameChange}
           readOnly={submitted}
           maxRounds={maxGameRounds}
+          distractorElements={distractorElements}
+          workings={workings}
+          onOpenWorkbench={(wb) => setActiveWb(wb)}
           simTitle={sim.title}
           studentName={sid.studentName}
           studentId={sid.studentId}
@@ -1158,13 +1163,21 @@ function Play() {
           timelineData={activeWb.timelineData}
           label={activeWb.label}
           unit={activeWb.unit}
-          initialAnswer={activeWb.isTest ? (testAnswers[activeWb.key] ?? '') : (answers[activeWb.key] ?? '')}
+          initialAnswer={
+            activeWb.initialAnswer !== undefined
+              ? activeWb.initialAnswer
+              : activeWb.isTest
+              ? (testAnswers[activeWb.key] ?? '')
+              : (answers[activeWb.key] ?? '')
+          }
           initialPages={workings[activeWb.key]}
           readOnly={submitted}
           storageKey={`sgh_wb_${id}_${activeWb.key}`}
           onSaveWorking={(pages) => handleWorkingChange(activeWb.key, pages)}
           onApply={(val) =>
-            activeWb.isTest
+            activeWb.onApply
+              ? activeWb.onApply(val)
+              : activeWb.isTest
               ? setTestAnswers((prev) => ({ ...prev, [activeWb.key]: val }))
               : setAnswer(activeWb.key, val)
           }

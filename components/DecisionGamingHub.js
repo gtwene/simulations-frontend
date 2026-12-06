@@ -34,6 +34,9 @@ export default function DecisionGamingHub({
   onChange,
   readOnly = false,
   maxRounds = 5,
+  distractorElements = [],
+  workings = {},
+  onOpenWorkbench,
   simTitle = 'Strategic Decision Game',
   studentName = '',
   studentId = '',
@@ -124,6 +127,9 @@ export default function DecisionGamingHub({
           onChange={handleAcplChange}
           readOnly={readOnly}
           maxQuarters={maxRounds}
+          distractorElements={distractorElements}
+          workings={workings}
+          onOpenWorkbench={onOpenWorkbench}
           simTitle="Akwaaba Consumer Products Ltd. (ACPL) — Marketing Simulation"
           studentName={studentName}
           studentId={studentId}

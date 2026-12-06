@@ -15,6 +15,9 @@ function Admin() {
   const [gradedTests, setGradedTests] = useState([]);
   const [q, setQ] = useState('');
   const [newSubject, setNewSubject] = useState('');
+  const [distQuarter, setDistQuarter] = useState('1');
+  const [distName, setDistName] = useState('');
+  const [distActs, setDistActs] = useState('');
   const [msg, setMsg] = useState('');
 
   const load = () => {
@@ -221,6 +224,77 @@ function Admin() {
               {settings.requireInstructorApproval ? 'Approval Required: ON' : 'Approval Required: OFF'}
             </button>
           </div>
+        </div>
+        <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+          <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>Decision Gaming — Distractor Marketing Elements</h3>
+          <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
+            Add confusing / non-marketing elements to mix with the real Marketing Elements in Basic · Level 2 so students must identify the correct ones.
+          </p>
+          <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+            <select
+              value={distQuarter}
+              onChange={(e) => setDistQuarter(e.target.value)}
+              style={{ width: 140 }}
+            >
+              <option value="1">Quarter 1 (4Ps)</option>
+              <option value="2">Quarter 2 (4Cs)</option>
+              <option value="3">Quarter 3</option>
+              <option value="4">Quarter 4</option>
+              <option value="ALL">All Quarters</option>
+            </select>
+            <input
+              className="grow"
+              placeholder="Distractor element e.g. Payroll Tax Audit"
+              value={distName}
+              onChange={(e) => setDistName(e.target.value)}
+            />
+            <input
+              className="grow"
+              placeholder="Activities (comma-separated, optional)"
+              value={distActs}
+              onChange={(e) => setDistActs(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                if (!distName.trim()) return;
+                const current = Array.isArray(settings.distractorElements) ? settings.distractorElements : [];
+                const next = [
+                  ...current,
+                  {
+                    id: `adm_${Date.now()}`,
+                    quarter: distQuarter,
+                    element: distName.trim(),
+                    activities: distActs.split(',').map((s) => s.trim()).filter(Boolean),
+                  },
+                ];
+                await saveSettings({ distractorElements: next });
+                setDistName('');
+                setDistActs('');
+              }}
+            >
+              + Add Distractor
+            </button>
+          </div>
+          {Array.isArray(settings.distractorElements) && settings.distractorElements.length > 0 && (
+            <div className="row" style={{ gap: 6 }}>
+              {settings.distractorElements.map((d) => (
+                <span key={d.id} className="tag gold" style={{ textTransform: 'none', letterSpacing: 0 }}>
+                  {d.quarter === 'ALL' ? 'All' : `Q${d.quarter}`}: {d.element}
+                  <a
+                    style={{ cursor: 'pointer', marginLeft: 6 }}
+                    onClick={() => {
+                      const next = settings.distractorElements.filter((x) => x.id !== d.id);
+                      saveSettings({ distractorElements: next });
+                    }}
+                  >
+                    ✕
+                  </a>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
