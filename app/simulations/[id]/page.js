@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { Protected, LoadingScreen } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import WorkbenchDrawer from '@/components/Workbench';
+import Calculator from '@/components/Calculator';
 import AuditBrief from '@/components/AuditBrief';
 import DecisionGamingHub from '@/components/DecisionGamingHub';
 import { initialGameState } from '@/lib/gameEngine';
@@ -151,6 +152,7 @@ function Play() {
   const [memo, setMemo] = useState('');
   const [workings, setWorkings] = useState({});
   const [activeWb, setActiveWb] = useState(null);
+  const [showCalculator, setShowCalculator] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
   const [sid, setSid] = useState({
     studentName: '',
@@ -1021,6 +1023,7 @@ function Play() {
           distractorElements={distractorElements}
           workings={workings}
           onOpenWorkbench={(wb) => setActiveWb(wb)}
+          onOpenCalculator={() => setShowCalculator((v) => !v)}
           simTitle={sim.title}
           studentName={sid.studentName}
           studentId={sid.studentId}
@@ -1182,8 +1185,29 @@ function Play() {
               : setAnswer(activeWb.key, val)
           }
           onClose={() => setActiveWb(null)}
+          onOpenCalculator={() => setShowCalculator((v) => !v)}
         />
       )}
+
+      {/* Floating Calculator toggle & panel */}
+      <button
+        type="button"
+        className="btn"
+        onClick={() => setShowCalculator((v) => !v)}
+        title="Open or close Calculator"
+        style={{
+          position: 'fixed',
+          right: 20,
+          bottom: 20,
+          zIndex: 1200,
+          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.25)',
+          padding: '10px 16px',
+          borderRadius: 999,
+        }}
+      >
+        🧮 {showCalculator ? 'Hide Calculator' : 'Calculator'}
+      </button>
+      <Calculator open={showCalculator} onClose={() => setShowCalculator(false)} />
 
       {/* Student ID & Recipient Submission Modal */}
       {showSubmit && (

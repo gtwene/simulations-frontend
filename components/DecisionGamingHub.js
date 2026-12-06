@@ -37,6 +37,7 @@ export default function DecisionGamingHub({
   distractorElements = [],
   workings = {},
   onOpenWorkbench,
+  onOpenCalculator,
   simTitle = 'Strategic Decision Game',
   studentName = '',
   studentId = '',
@@ -130,6 +131,7 @@ export default function DecisionGamingHub({
           distractorElements={distractorElements}
           workings={workings}
           onOpenWorkbench={onOpenWorkbench}
+          onOpenCalculator={onOpenCalculator}
           simTitle="Akwaaba Consumer Products Ltd. (ACPL) — Marketing Simulation"
           studentName={studentName}
           studentId={studentId}

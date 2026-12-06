@@ -55,6 +55,7 @@ export default function AcplGame({
   distractorElements = [],
   workings = {},
   onOpenWorkbench,
+  onOpenCalculator,
   simTitle = 'ACPL Four-Quarter Marketing Simulation',
   studentName = '',
   studentId = '',
@@ -468,6 +469,16 @@ export default function AcplGame({
                 Baseline: Market {ACPL_BASELINE.marketVolume.toLocaleString()} units (GH₵{ACPL_BASELINE.marketValue.toLocaleString()}) · ACPL {ACPL_BASELINE.companyVolume.toLocaleString()} units (GH₵{ACPL_BASELINE.revenue.toLocaleString()}) · Price GH₵{ACPL_BASELINE.sellingPrice} · Variable Cost GH₵{ACPL_BASELINE.variableCost} · {ACPL_BASELINE.activeCustomers.toLocaleString()} accounts · {ACPL_BASELINE.outlets} outlets.
               </p>
             </div>
+            {onOpenCalculator && (
+              <button
+                type="button"
+                className="btn light"
+                style={{ padding: '6px 12px', fontSize: 12.5, whiteSpace: 'nowrap' }}
+                onClick={onOpenCalculator}
+              >
+                🧮 Calculator
+              </button>
+            )}
           </div>
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))' }}>
             {caseQuestions.map((cq, idx) => {
