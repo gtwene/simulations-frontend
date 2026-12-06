@@ -79,6 +79,7 @@ export default function AcplGame({
   const [dragKey, setDragKey] = useState(null);
   const [dragOverKey, setDragOverKey] = useState(null);
   const [simulating, setSimulating] = useState(null);
+  const [showCaseBrief, setShowCaseBrief] = useState(true);
 
   const orderKey = `sgh_acpl_chart_order_${user?.id || 'guest'}`;
   useEffect(() => {
@@ -297,6 +298,81 @@ export default function AcplGame({
           </div>
         </div>
       )}
+
+      {/* Business Case Brief */}
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <div>
+            <span className="tag">Business Case</span>
+            <h2 style={{ margin: '6px 0 0' }}>Akwaaba Consumer Products Ltd. (ACPL)</h2>
+          </div>
+          <button
+            type="button"
+            className="btn light"
+            style={{ padding: '4px 12px', fontSize: 12 }}
+            onClick={() => setShowCaseBrief((v) => !v)}
+          >
+            {showCaseBrief ? 'Hide Case Brief' : 'Show Case Brief'}
+          </button>
+        </div>
+
+        {showCaseBrief && (
+          <div style={{ marginTop: 12 }}>
+            <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
+              ACPL is a hypothetical Ghanaian FMCG company producing fruit-based beverages distributed through
+              supermarkets, retail outlets, convenience stores and online channels. It faces price competition, changing
+              preferences, rising acquisition costs and declining loyalty. The new marketing team must transition from
+              transactional to relationship marketing without compromising sales, share or profitability. Customer
+              accounts are identifiable purchasing customers with trackable transactions.
+            </p>
+
+            <div style={{ overflowX: 'auto', marginBottom: 14 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid var(--line)', textAlign: 'left' }}>
+                    <th style={{ padding: '8px 10px' }}>Baseline indicator</th>
+                    <th style={{ padding: '8px 10px' }}>Volume</th>
+                    <th style={{ padding: '8px 10px' }}>Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid var(--line)' }}>
+                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>Market sales volume / value</td>
+                    <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>500,000 units</td>
+                    <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>GHS 5,000,000</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid var(--line)' }}>
+                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>Company sales volume / value</td>
+                    <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>80,000 units</td>
+                    <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>GHS 800,000</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid var(--line)' }}>
+                    <td style={{ padding: '8px 10px', fontWeight: 600 }}>Market share (volume / value)</td>
+                    <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>16%</td>
+                    <td style={{ padding: '8px 10px', fontFamily: 'monospace' }}>16%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+              {[
+                ['Selling price', 'GHS 10'],
+                ['Variable unit cost', 'GHS 6'],
+                ['Active customer accounts', '1,350'],
+                ['Quarterly marketing budget', 'GHS 100,000'],
+                ['Distribution outlets', '150'],
+                ['Major competitors', '4'],
+              ].map(([label, val]) => (
+                <div key={label} className="sub" style={{ marginTop: 0, padding: '9px 12px' }}>
+                  <div className="muted" style={{ fontSize: 11.5 }}>{label}</div>
+                  <div style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: 14, marginTop: 2 }}>{val}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Quarter briefing */}
       <div className="card dg-card">
