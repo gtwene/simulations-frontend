@@ -19,6 +19,7 @@ import {
   setAcplActivityBudget,
   toggleAcplChannel,
   resetAcplBudget,
+  resetAcplGame,
   executeAcplQuarter,
 } from '../lib/acplEngine';
 import {
@@ -128,6 +129,22 @@ export default function AcplGame({
     if (effectiveReadOnly) return;
     if (msg) setNotice(msg);
     if (onChange) onChange(next);
+  };
+
+  const handleResetGame = () => {
+    if (readOnly) return;
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Reset all Level 2 simulation quarters back to Quarter 1 (Q1) and set all allocations to GH₵0?')
+    ) {
+      return;
+    }
+    setReveal(null);
+    setNotice({
+      type: 'ok',
+      text: 'Level 2 simulation reset to Quarter 1 (Q1) with GH₵0 allocations.',
+    });
+    if (onChange) onChange(resetAcplGame());
   };
 
   const activityTitle = (key) => {
@@ -304,16 +321,33 @@ export default function AcplGame({
               </p>
             )}
           </div>
-          {!isComplete && (
-            <div style={{ minWidth: 190 }}>
-              <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Quarterly Budget</div>
-              <div style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: 17, color: over ? 'var(--bad)' : 'var(--forest)' }}>
-                GH₵{budget.toLocaleString()} / GH₵{ceiling.toLocaleString()}
-              </div>
+          {(!isComplete || !readOnly) && (
+            <div style={{ minWidth: isComplete ? undefined : 190 }}>
+              {!isComplete && (
+                <>
+                  <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Quarterly Budget</div>
+                  <div style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: 17, color: over ? 'var(--bad)' : 'var(--forest)' }}>
+                    GH₵{budget.toLocaleString()} / GH₵{ceiling.toLocaleString()}
+                  </div>
+                </>
+              )}
               {!readOnly && (
-                <button type="button" className="btn danger" style={{ padding: '4px 10px', fontSize: 12, marginTop: 6 }} onClick={() => commit(resetAcplBudget(state))}>
-                  Reset to GH₵0
-                </button>
+                <div className="row" style={{ gap: 6, marginTop: isComplete ? 0 : 6 }}>
+                  {!isComplete && (
+                    <button type="button" className="btn danger" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => commit(resetAcplBudget(state))}>
+                      Reset to GH₵0
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn light"
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={handleResetGame}
+                    title="Reset Level 2 simulation back to Quarter 1 (Q1) with GH₵0 allocations"
+                  >
+                    Reset Game
+                  </button>
+                </div>
               )}
             </div>
           )}

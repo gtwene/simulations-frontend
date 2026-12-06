@@ -22,8 +22,8 @@ const TIERS = [
     levels: [{ n: 1, title: 'Level 1', sub: 'Coming soon', ready: false }],
   },
   {
-    key: 'excellent',
-    name: 'Excellent',
+    key: 'expert',
+    name: 'Expert',
     tagline: 'Strategic customer portfolio mastery',
     levels: [{ n: 1, title: 'Level 1', sub: 'Coming soon', ready: false }],
   },
