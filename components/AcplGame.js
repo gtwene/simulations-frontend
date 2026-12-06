@@ -322,8 +322,7 @@ export default function AcplGame({
               ACPL is a hypothetical Ghanaian FMCG company producing fruit-based beverages distributed through
               supermarkets, retail outlets, convenience stores and online channels. It faces price competition, changing
               preferences, rising acquisition costs and declining loyalty. The new marketing team must transition from
-              transactional to relationship marketing without compromising sales, share or profitability. Customer
-              accounts are identifiable purchasing customers with trackable transactions.
+              transactional to relationship marketing without compromising sales, share or profitability.
             </p>
 
             <div style={{ overflowX: 'auto', marginBottom: 14 }}>
