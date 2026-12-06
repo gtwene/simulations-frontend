@@ -462,9 +462,9 @@ export default function AcplGame({
                   </p>
                   {(stage === 1
                     ? [
-                        ['MS volume', 'Company sales volume ÷ market sales volume × 100'],
-                        ['MS value', 'Company sales value ÷ market sales value × 100'],
-                        ['SG', '(Current − previous sales) ÷ previous sales × 100'],
+                        ['Market Share (MS) — Volume', 'Company sales volume ÷ market sales volume × 100'],
+                        ['Market Share (MS) — Value', 'Company sales value ÷ market sales value × 100'],
+                        ['Sales Growth (SG)', '(Current − previous sales) ÷ previous sales × 100'],
                         ['Gross profit', 'Revenue − cost of goods sold'],
                         ['Marketing expenditure ratio', 'Marketing expenditure ÷ revenue × 100'],
                       ]
