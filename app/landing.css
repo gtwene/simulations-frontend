@@ -324,7 +324,17 @@ html[data-theme="dark"] .v2-hero-veil {
     linear-gradient(to top, rgba(6,10,23,1) 0%, rgba(6,10,23,0) 24%);
 }
 html[data-theme="dark"] .v2-eyebrow { background: rgba(15, 23, 42, 0.85); border-color: rgba(255,255,255,0.12); color: #e2e8f0; }
+html[data-theme="dark"] .v2-btn-dark { background: linear-gradient(135deg, #2563eb, #4f46e5); color: #ffffff; border-color: transparent; }
+html[data-theme="dark"] .v2-btn-dark:hover { background: linear-gradient(135deg, #1d4ed8, #4338ca); }
+html[data-theme="dark"] .v2-btn-light { background: #ffffff; color: #0b1220; }
 html[data-theme="dark"] .v2-btn-ghost { background: rgba(15,23,42,0.75); border-color: rgba(255,255,255,0.18); color: #f8fafc; }
+html[data-theme="dark"] .v2-btn-ghost:hover { background: #1e293b; border-color: #60a5fa; color: #ffffff; }
+html[data-theme="dark"] .v2-play { background: #2563eb; color: #ffffff; }
+html[data-theme="dark"] .v2-subject-foot i { background: #2563eb; color: #ffffff; }
+html[data-theme="dark"] .v2-chip { background: rgba(15, 23, 42, 0.92); border-color: rgba(255,255,255,0.14); color: #f8fafc; }
+html[data-theme="dark"] .v2-chip b { color: #f8fafc; }
+html[data-theme="dark"] .v2-sheet { color: #1c1917; }
+html[data-theme="dark"] .v2-input { color: #0f172a; }
 html[data-theme="dark"] .v2-marquee { background: #090f20; border-color: #1e293b; }
 html[data-theme="dark"] .v2-marquee-track span { color: #cbd5e1; }
 html[data-theme="dark"] .v2-stat-n { background: linear-gradient(135deg, #f8fafc, #93c5fd); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }

@@ -1065,7 +1065,7 @@ export default function DecisionGame({
                           alignItems: 'center',
                           paddingBottom: 10,
                           marginBottom: 12,
-                          borderBottom: '1px solid #eef2f6',
+                          borderBottom: '1px solid var(--line)',
                         }}
                       >
                         <div className="row" style={{ gap: 8, alignItems: 'center' }}>
@@ -1073,7 +1073,7 @@ export default function DecisionGame({
                             style={{
                               fontWeight: 700,
                               fontSize: 14,
-                              color: '#0f172a',
+                              color: 'var(--ink)',
                             }}
                           >
                             {r.round === 0 ? 'Baseline' : `Quarter ${r.round} (Q${r.round})`}
@@ -1085,7 +1085,7 @@ export default function DecisionGame({
                         {!isBaseline && (
                           <span className="muted" style={{ fontSize: 12 }}>
                             Capital Utilised:{' '}
-                            <b style={{ color: '#0f172a', fontFamily: 'monospace' }}>
+                            <b style={{ color: 'var(--ink)', fontFamily: 'monospace' }}>
                               GH₵{m.totalSpend.toLocaleString()}
                             </b>
                           </span>
@@ -1143,11 +1143,11 @@ export default function DecisionGame({
                                     gap: 10,
                                     fontSize: 12.5,
                                     paddingBottom: 4,
-                                    borderBottom: '1px dashed #e2e8f0',
+                                    borderBottom: '1px dashed var(--line)',
                                   }}
                                 >
-                                  <span style={{ color: '#1e293b', fontWeight: 500 }}>{d.title}</span>
-                                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                                  <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{d.title}</span>
+                                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>
                                     GH₵{d.amount.toLocaleString()}
                                   </span>
                                 </div>
@@ -1163,8 +1163,8 @@ export default function DecisionGame({
                                     fontSize: 12.5,
                                     padding: '4px 8px',
                                     borderRadius: 8,
-                                    background: '#eff6ff',
-                                    color: '#1e40af',
+                                    background: 'var(--accent-soft)',
+                                    color: 'var(--accent-ink)',
                                   }}
                                 >
                                   <span style={{ fontWeight: 600 }}>Programme: {p.name}</span>
@@ -1180,7 +1180,7 @@ export default function DecisionGame({
                               style={{
                                 marginTop: 10,
                                 paddingTop: 8,
-                                borderTop: '1px solid #e2e8f0',
+                                borderTop: '1px solid var(--line)',
                                 fontSize: 12,
                                 color: 'var(--muted)',
                                 lineHeight: 1.5,

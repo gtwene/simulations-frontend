@@ -4451,6 +4451,14 @@ html[data-theme="dark"] label {
   color: #cbd5e1;
 }
 
+html[data-theme="dark"] .btn:not(.light):not(.ghost):not(.danger) {
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  border-color: transparent;
+  color: #ffffff;
+}
+html[data-theme="dark"] .btn:not(.light):not(.ghost):not(.danger):hover:not(:disabled) {
+  background: linear-gradient(135deg, #1d4ed8, #4338ca);
+}
 html[data-theme="dark"] .btn.light,
 html[data-theme="dark"] .btn.ghost {
   background: #1e293b;
@@ -4460,11 +4468,38 @@ html[data-theme="dark"] .btn.ghost {
 html[data-theme="dark"] .btn.light:hover:not(:disabled),
 html[data-theme="dark"] .btn.ghost:hover:not(:disabled) {
   background: #334155;
+  border-color: #475569;
+  color: #f8fafc;
 }
 html[data-theme="dark"] .btn.danger {
-  background: rgba(220, 38, 38, 0.14);
-  border-color: rgba(248, 113, 113, 0.4);
+  background: rgba(220, 38, 38, 0.16);
+  border-color: rgba(248, 113, 113, 0.42);
   color: #fca5a5;
+}
+html[data-theme="dark"] .btn.danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.28);
+  color: #fecaca;
+}
+
+html[data-theme="dark"] .tag {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.28);
+}
+html[data-theme="dark"] .tag.gold {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.3);
+}
+html[data-theme="dark"] .tag.good {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.3);
+}
+html[data-theme="dark"] .tag.bad {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.3);
 }
 
 html[data-theme="dark"] .lab-tabs {
@@ -4476,8 +4511,13 @@ html[data-theme="dark"] .lab-tabs .btn.light {
   border-color: transparent;
   color: #94a3b8;
 }
+html[data-theme="dark"] .lab-tabs .btn.light:hover:not(:disabled) {
+  background: rgba(30, 41, 59, 0.75);
+  color: #f8fafc;
+}
 html[data-theme="dark"] .lab-tabs .btn:not(.light) {
   background: #1e293b;
+  background-image: none;
   color: #f8fafc;
 }
 
