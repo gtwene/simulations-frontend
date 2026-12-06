@@ -228,7 +228,7 @@ export default function Calculator({ open, onClose }) {
         top: `${pos.y}px`,
         width: 304,
         zIndex: 1300,
-        background: 'var(--card)',
+        background: 'var(--surface, #ffffff)',
         color: 'var(--ink)',
         border: '1px solid var(--line)',
         borderRadius: 16,
@@ -248,7 +248,7 @@ export default function Calculator({ open, onClose }) {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '9px 12px',
-          background: 'var(--soft)',
+          background: 'var(--surface-muted, #f1f5f9)',
           borderBottom: '1px solid var(--line)',
           cursor: 'grab',
         }}
@@ -263,7 +263,7 @@ export default function Calculator({ open, onClose }) {
           aria-label="Close calculator"
           style={{
             border: '1px solid var(--line)',
-            background: 'var(--card)',
+            background: 'var(--surface, #ffffff)',
             color: 'var(--ink)',
             borderRadius: 8,
             width: 24,
@@ -353,8 +353,8 @@ export default function Calculator({ open, onClose }) {
                   : isOp
                   ? 'rgba(37, 99, 235, 0.14)'
                   : isFn
-                  ? 'var(--soft)'
-                  : 'var(--card)',
+                  ? 'var(--surface-muted, #f1f5f9)'
+                  : 'var(--surface, #ffffff)',
                 color: isEq ? '#fff' : isOp ? 'var(--accent)' : 'var(--ink)',
               }}
             >
