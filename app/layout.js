@@ -5,31 +5,31 @@ import { Nav } from '@/components/Chrome';
 
 export const metadata = {
   metadataBase: new URL('https://simulations-frontend.vercel.app'),
-  title: 'SimulationsGH — Practical Business & Management Simulations',
-  description: 'Work through real business and management case studies on a digital examination sheet.',
+  title: 'Baobab Simulations — Practical Business & Management Simulations',
+  description: 'Work through real business and management case studies on a digital examination sheet. Intellectually Curious!',
   icons: {
-    icon: '/logo.svg',
-    shortcut: '/logo.svg',
-    apple: '/logo.svg'
+    icon: '/baobab-icon.png',
+    shortcut: '/baobab-icon.png',
+    apple: '/baobab-icon.png'
   },
   openGraph: {
-    title: 'SimulationsGH — Practical Business & Management Simulations',
+    title: 'Baobab Simulations — Practical Business & Management Simulations',
     description: 'Solve real business and management case studies on a digital examination sheet.',
     url: 'https://simulations-frontend.vercel.app',
-    siteName: 'SimulationsGH',
+    siteName: 'Baobab Simulations',
     images: [
       {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'SimulationsGH — Practical Business & Management Simulations'
+        alt: 'Baobab Simulations — Intellectually Curious!'
       }
     ],
     type: 'website'
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SimulationsGH — Practical Business & Management Simulations',
+    title: 'Baobab Simulations — Practical Business & Management Simulations',
     description: 'Solve real business and management case studies on a digital examination sheet.',
     images: ['/og-image.png']
   }
@@ -52,7 +52,7 @@ export default function RootLayout({ children }) {
           <AuthProvider>
             <Nav />
             <main className="container">{children}</main>
-            <footer className="footer">© {new Date().getFullYear()} simulationsgh.com</footer>
+            <footer className="footer">© {new Date().getFullYear()} Baobab Simulations • Intellectually Curious!</footer>
           </AuthProvider>
         </ThemeProvider>
       </body>

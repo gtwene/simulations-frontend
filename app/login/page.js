@@ -75,8 +75,12 @@ export default function Login() {
 
       <div className="auth-container">
         <header className="auth-top">
-          <Link href="/" className="auth-brand">
-            SimulationsGH
+          <Link href="/" className="auth-brand" aria-label="Baobab Simulations">
+            <img
+              src="/baobab-logo.png"
+              alt="Baobab Simulations — Intellectually Curious!"
+              style={{ height: 38, width: 'auto', display: 'block', background: 'rgba(255,255,255,0.95)', padding: '4px 10px', borderRadius: 10 }}
+            />
           </Link>
           <Link href="/" className="auth-help-pill">
             Home

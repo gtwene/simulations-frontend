@@ -71,8 +71,12 @@ export default function Signup() {
 
       <div className="auth-container">
         <header className="auth-top">
-          <Link href="/" className="auth-brand">
-            SimulationsGH
+          <Link href="/" className="auth-brand" aria-label="Baobab Simulations">
+            <img
+              src="/baobab-logo.png"
+              alt="Baobab Simulations — Intellectually Curious!"
+              style={{ height: 38, width: 'auto', display: 'block', background: 'rgba(255,255,255,0.95)', padding: '4px 10px', borderRadius: 10 }}
+            />
           </Link>
           <Link href="/" className="auth-help-pill">
             Home
@@ -94,7 +98,7 @@ export default function Signup() {
 
           <form className="auth-glass-card" onSubmit={submit}>
             <h2 className="auth-card-title">Create Account</h2>
-            <p className="auth-card-sub">Choose how you want to join SimulationsGH.</p>
+            <p className="auth-card-sub">Choose how you want to join Baobab Simulations.</p>
             <div className="auth-card-divider" />
 
             <div className="auth-role-switch" role="group" aria-label="Account role">

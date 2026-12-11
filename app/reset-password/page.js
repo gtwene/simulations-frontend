@@ -48,7 +48,13 @@ export default function ResetPassword() {
 
       <div className="auth-container">
         <header className="auth-top">
-          <Link href="/" className="auth-brand">SimulationsGH</Link>
+          <Link href="/" className="auth-brand" aria-label="Baobab Simulations">
+            <img
+              src="/baobab-logo.png"
+              alt="Baobab Simulations — Intellectually Curious!"
+              style={{ height: 38, width: 'auto', display: 'block', background: 'rgba(255,255,255,0.95)', padding: '4px 10px', borderRadius: 10 }}
+            />
+          </Link>
           <Link href="/login" className="auth-help-pill">Sign In</Link>
         </header>
 
@@ -61,7 +67,7 @@ export default function ResetPassword() {
             </h1>
             <div className="auth-rule" aria-hidden="true" />
             <p className="auth-sub">
-              Pick a strong password with at least 8 characters to secure your SimulationsGH account.
+              Pick a strong password with at least 8 characters to secure your Baobab Simulations account.
             </p>
           </div>
 

@@ -22,9 +22,12 @@ export function Nav() {
 
   return (
     <header className="nav">
-      <Link href="/" className="brand">
-        <img src="/logo.svg" alt="" width={28} height={28} style={{ borderRadius: 8, display: 'block' }} />
-        <span>Simulations<span className="brand-accent">GH</span></span>
+      <Link href="/" className="brand" aria-label="Baobab Simulations">
+        <img
+          src="/baobab-logo.png"
+          alt="Baobab Simulations — Intellectually Curious!"
+          style={{ height: 34, width: 'auto', display: 'block', background: 'rgba(255,255,255,0.95)', padding: '3px 8px', borderRadius: 8 }}
+        />
       </Link>
       <nav>
         {user && <Link href="/simulations" className="nav-link">Simulations</Link>}

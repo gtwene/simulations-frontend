@@ -71,9 +71,12 @@ export default function DashboardShell({
       {sidebarOpen && (
         <aside className="min-sidebar" aria-label="Workspace Navigation">
           <div className="min-sidebar-top">
-            <Link href="/" className="min-brand">
-              <img src="/logo.svg" alt="" width={28} height={28} style={{ borderRadius: 8, display: 'block' }} />
-              <span>SimulationsGH</span>
+            <Link href="/" className="min-brand" aria-label="Baobab Simulations">
+              <img
+                src="/baobab-logo.png"
+                alt="Baobab Simulations — Intellectually Curious!"
+                style={{ height: 34, width: 'auto', display: 'block', background: 'rgba(255,255,255,0.95)', padding: '3px 8px', borderRadius: 8 }}
+              />
             </Link>
             <button
               type="button"

@@ -172,9 +172,8 @@ export default function Home() {
 
       {/* NAV */}
       <header className={`v2-nav ${scrolled ? 'is-scrolled' : ''}`}>
-        <Link href="/" className="v2-brand">
-          <img src="/logo.svg" alt="" width={30} height={30} />
-          <span>Simulations<b>GH</b></span>
+        <Link href="/" className="v2-brand" aria-label="Baobab Simulations">
+          <img src="/baobab-logo.png" alt="Baobab Simulations — Intellectually Curious!" className="v2-brand-logo" />
         </Link>
         <nav className="v2-links">
           <a href="#how">How it works</a>
@@ -204,6 +203,9 @@ export default function Home() {
         <div className="v2-mesh" aria-hidden="true">
           <i className="b1" /><i className="b2" /><i className="b3" />
           <span className="v2-grid" />
+        </div>
+        <div className="v2-particles" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span />
         </div>
 
         <div className="v2-hero-inner">
@@ -252,6 +254,7 @@ export default function Home() {
             onMouseMove={onTilt}
             onMouseLeave={resetTilt}
           >
+            <div className="v2-sheet-glow" aria-hidden="true" />
             <div className="v2-sheet" ref={heroCard}>
               <div className="v2-sheet-bar">
                 <span /><span /><span />
@@ -376,6 +379,9 @@ export default function Home() {
               <span className="v2-bico">⚖</span>
               <h3>Boardroom decision game</h3>
               <p>Multi-round budget allocation across departments, finished with an executive memo.</p>
+              <div className="v2-mini-bars" aria-hidden="true">
+                <i /><i /><i /><i />
+              </div>
             </article>
             <article className="v2-bcard" data-rv style={{ '--d': '160ms' }} onMouseMove={spot}>
               <span className="v2-bico">⇄</span>
@@ -458,15 +464,17 @@ export default function Home() {
       <footer className="v2-footer">
         <div className="v2-wrap v2-foot-grid">
           <div>
-            <div className="v2-brand v2-brand-light"><img src="/logo.svg" alt="" width={28} height={28} /><span>Simulations<b>GH</b></span></div>
-            <p>Practical Business &amp; Management Simulations.</p>
+            <div className="v2-brand v2-brand-light">
+              <img src="/baobab-logo.png" alt="Baobab Simulations — Intellectually Curious!" className="v2-brand-logo v2-brand-logo-foot" />
+            </div>
+            <p>Practical Business &amp; Management Simulations. Intellectually Curious!</p>
           </div>
           <div><h4>Platform</h4><a href="#how">How it works</a><a href="#features">Features</a><a href="#catalog">Subjects</a></div>
           <div><h4>Account</h4><Link href="/login">Log in</Link><Link href="/signup">Student sign up</Link><Link href="/signup?creator=1">Lecturer sign up</Link></div>
         </div>
         <div className="v2-wrap v2-foot-base">
-          <span>© {new Date().getFullYear()} simulationsgh.com</span>
-          <span>Made for students in Ghana 🇬🇭</span>
+          <span>© {new Date().getFullYear()} Baobab Simulations</span>
+          <span>Intellectually Curious! • Made for students in Ghana 🇬🇭</span>
         </div>
       </footer>
     </div>
