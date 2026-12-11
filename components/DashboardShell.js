@@ -206,7 +206,7 @@ export default function DashboardShell({
                 <div
                   key={idx}
                   className="min-kpi-card"
-                  style={{ '--kc': k.color || '#2563eb', '--kb': k.bg || '#eff6ff', '--i': `${idx * 80}ms` }}
+                  style={{ '--kc': k.color || '#1b4d2e', '--kb': k.bg || '#ecfdf5', '--i': `${idx * 80}ms` }}
                 >
                   <div className="min-kpi-top">
                     <span className="min-kpi-ico" aria-hidden="true">{k.icon || '•'}</span>
