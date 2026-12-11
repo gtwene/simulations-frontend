@@ -59,6 +59,29 @@ function CaseTimeline({ data }) {
   );
 }
 
+function extractFinalAnswerFromPages(pages) {
+  if (!Array.isArray(pages)) return '';
+  for (let p = pages.length - 1; p >= 0; p -= 1) {
+    const pg = pages[p];
+    const txt = pg && typeof pg === 'object' && !Array.isArray(pg) ? pg.text : '';
+    if (!txt || typeof txt !== 'string') continue;
+    const lines = txt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      const line = lines[i];
+      const eqIdx = line.lastIndexOf('=');
+      if (eqIdx === -1) continue;
+      const rhs = line.slice(eqIdx + 1).trim();
+      if (!rhs) continue;
+      // Match a numeric value optionally preceded by currency (GH₵ / GHS / $) and/or followed by % or units
+      const m = rhs.match(/^(?:GH₵|GHS|₵|\$)?\s*(-?\d[\d,]*(?:\.\d+)?)\s*(?:%|units?)?/i);
+      if (m && m[1]) {
+        return m[1].replace(/,/g, '');
+      }
+    }
+  }
+  return '';
+}
+
 export default function WorkbenchDrawer({
   questionNumber,
   questionTitle,
@@ -82,6 +105,8 @@ export default function WorkbenchDrawer({
     Array.isArray(initialPages) && initialPages.length > 0 ? initialPages : [[]]
   );
   const [finalAnswer, setFinalAnswer] = useState(initialAnswer ?? '');
+  const manualFinalRef = useRef(Boolean(String(initialAnswer ?? '').trim()));
+  const [autoDetected, setAutoDetected] = useState('');
   const [showCaseDetails, setShowCaseDetails] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [showLocalCalc, setShowLocalCalc] = useState(false);
@@ -253,6 +278,11 @@ export default function WorkbenchDrawer({
   const handlePagesChange = (nextPages) => {
     setPages(nextPages);
     onSaveWorking?.(nextPages);
+    const detected = extractFinalAnswerFromPages(nextPages);
+    setAutoDetected(detected);
+    if (detected && !manualFinalRef.current) {
+      setFinalAnswer(detected);
+    }
     if (errorMsg) setErrorMsg('');
   };
 
@@ -270,9 +300,9 @@ export default function WorkbenchDrawer({
       onClose?.();
       return;
     }
-    const trimmed = String(finalAnswer ?? '').trim();
+    const trimmed = String(finalAnswer ?? '').trim() || extractFinalAnswerFromPages(pages);
     if (!trimmed) {
-      setErrorMsg('Please enter your final answer before submitting.');
+      setErrorMsg('Please write "= your answer" on the sheet or enter your final answer below.');
       return;
     }
     onSaveWorking?.(pages);
@@ -393,10 +423,13 @@ export default function WorkbenchDrawer({
                 />
               </div>
 
-              {/* 3. Separate Final Answer Field */}
+              {/* 3. Final Answer Field (auto-filled from "= answer" in working) */}
               <div className="exam-section">
                 <label htmlFor="exam-final-answer" className="exam-section-label">
                   <span>Final answer{unit ? ` (${unit})` : ''}</span>
+                  {autoDetected && finalAnswer === autoDetected && (
+                    <span className="exam-ink-status">✓ Auto-filled from &ldquo;=&rdquo;</span>
+                  )}
                 </label>
                 <input
                   id="exam-final-answer"
@@ -405,14 +438,16 @@ export default function WorkbenchDrawer({
                   disabled={readOnly}
                   value={finalAnswer}
                   onChange={(e) => {
-                    setFinalAnswer(e.target.value);
+                    const nextVal = e.target.value;
+                    manualFinalRef.current = Boolean(nextVal.trim());
+                    setFinalAnswer(nextVal);
                     if (errorMsg) setErrorMsg('');
                   }}
-                  placeholder="Write your final answer here..."
+                  placeholder='Auto-fills when you type "= answer", or type here…'
                   className="exam-final-input"
                 />
                 <p className="exam-footer-caption">
-                  The student independently writes the formula, substitutes the figures, performs the calculations, and arrives at the answer.
+                  Tip: Typing <b>= your answer</b> on the working sheet automatically fills your final answer — no need to type it twice.
                 </p>
               </div>
 

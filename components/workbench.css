@@ -1306,7 +1306,9 @@
 .exam-sheet-body {
   padding: 18px 20px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1849,9 +1851,33 @@
     top: 0 !important;
     width: 100vw !important;
     height: 100vh !important;
+    height: 100dvh !important;
     max-width: 100vw;
-    max-height: 100vh;
+    max-height: 100dvh;
     border-radius: 0;
+  }
+  .exam-sheet-header {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .exam-sheet-title-wrap {
+    gap: 6px;
+  }
+  .wb-exam-drawer .exam-sheet-body {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .wb-exam-drawer .exam-paper-surface {
+    min-height: 165px;
+  }
+  .exam-sheet-footer {
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .exam-submit-btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
   .exam-resize-corner,
   .exam-drag-dots {
