@@ -125,6 +125,8 @@ export default function AcplMultiplayerResults({ room }) {
               <th style={{ padding: '8px 10px' }}>Revenue</th>
               <th style={{ padding: '8px 10px' }}>Market Share</th>
               <th style={{ padding: '8px 10px' }}>Retention</th>
+              <th style={{ padding: '8px 10px' }}>Defection</th>
+              <th style={{ padding: '8px 10px' }}>AIPT</th>
               <th style={{ padding: '8px 10px' }}>Active Cust.</th>
               <th style={{ padding: '8px 10px' }}>New Cust.</th>
               <th style={{ padding: '8px 10px' }}>CAC</th>
@@ -176,6 +178,14 @@ export default function AcplMultiplayerResults({ room }) {
                     {s.retentionRate}%
                     <DeltaArrow cur={s.retentionRate} prev={p?.retentionRate} higherIsBetter />
                   </td>
+                  <td style={{ padding: '9px 10px', fontFamily: 'monospace', whiteSpace: 'nowrap', color: p && Number(s.defectionRate) < Number(p.defectionRate) ? 'var(--forest2)' : p && Number(s.defectionRate) > Number(p.defectionRate) ? 'var(--bad)' : undefined }}>
+                    {s.defectionRate ?? 0}%
+                    <DeltaArrow cur={s.defectionRate} prev={p?.defectionRate} higherIsBetter={false} />
+                  </td>
+                  <td style={{ padding: '9px 10px', fontFamily: 'monospace', whiteSpace: 'nowrap', color: p && Number(s.aipt) < Number(p.aipt) ? 'var(--forest2)' : p && Number(s.aipt) > Number(p.aipt) ? 'var(--bad)' : undefined }}>
+                    {s.aipt ?? 0}d
+                    <DeltaArrow cur={s.aipt} prev={p?.aipt} higherIsBetter={false} />
+                  </td>
                   <td style={{ padding: '9px 10px', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
                     {Number(s.activeCustomers || 0).toLocaleString()}
                     <DeltaArrow cur={s.activeCustomers} prev={p?.activeCustomers} higherIsBetter />
@@ -196,7 +206,18 @@ export default function AcplMultiplayerResults({ room }) {
                     GH₵{Number(s.budget || 0).toLocaleString()}
                   </td>
                   <td style={{ padding: '9px 10px', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
-                    {s.elementAudit ? `${s.elementAudit.elementScore}%` : '—'}
+                    {s.elementAudit ? (
+                      <div>
+                        <b>{s.elementAudit.elementScore}%</b>
+                        {Array.isArray(s.elementAudit.selectedElements) && s.elementAudit.selectedElements.length > 0 && (
+                          <div className="muted" style={{ fontFamily: 'inherit', fontSize: 10.5, whiteSpace: 'normal', maxWidth: 180 }}>
+                            {s.elementAudit.selectedElements.join(', ')}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                 </tr>
               );
