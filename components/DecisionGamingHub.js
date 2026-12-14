@@ -30,6 +30,7 @@ const TIERS = [
 ];
 
 export default function DecisionGamingHub({
+  simulationId = '',
   value,
   onChange,
   readOnly = false,
@@ -124,6 +125,7 @@ export default function DecisionGamingHub({
 
       {tierKey === 'basic' && activeLevel.n === 2 && (
         <AcplGame
+          simulationId={simulationId}
           value={acplValue}
           onChange={handleAcplChange}
           readOnly={readOnly}

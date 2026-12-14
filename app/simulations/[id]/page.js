@@ -1016,6 +1016,7 @@ function Play() {
       {/* TAB 3: MULTI-ROUND DECISION GAME */}
       {activeTab === 'game' && (
         <DecisionGamingHub
+          simulationId={sim.id}
           value={gameState}
           onChange={handleGameChange}
           readOnly={submitted}

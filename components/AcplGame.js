@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
+import { api } from '../lib/api';
+import AcplMultiplayerResults from './AcplMultiplayerResults';
 import {
   ACPL_MAX_QUARTERS,
   ACPL_BASELINE,
@@ -12,6 +14,7 @@ import {
   ACPL_CASE_QUESTIONS,
   ACPL_ACQUISITION_CHANNELS,
   ACPL_Q3_CUSTOMERS,
+  emptyAcplDecisions,
   normalizeAcplState,
   totalAcplBudget,
   toggleAcplElement,
@@ -48,6 +51,7 @@ const CHART_TAB_LABELS = {
 };
 
 export default function AcplGame({
+  simulationId = '',
   value,
   onChange,
   readOnly = false,
@@ -81,6 +85,179 @@ export default function AcplGame({
   const [dragOverKey, setDragOverKey] = useState(null);
   const [simulating, setSimulating] = useState(null);
   const [showCaseBrief, setShowCaseBrief] = useState(true);
+
+  // Live Multiplayer Room state
+  const [playMode, setPlayMode] = useState('solo'); // 'solo' | 'multiplayer'
+  const [room, setRoom] = useState(null);
+  const [mpTeamCount, setMpTeamCount] = useState(3);
+  const [mpTeamName, setMpTeamName] = useState('');
+  const [mpJoinCode, setMpJoinCode] = useState('');
+  const [mpBusy, setMpBusy] = useState(false);
+  const [mpError, setMpError] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const roomStorageKey = simulationId ? `sgh_acpl_room_${simulationId}_${user?.id || 'guest'}` : '';
+  const myTeam = room?.teams?.find((t) => t.isMine) || null;
+  const isMultiplayer = playMode === 'multiplayer';
+  const mpWaitingForOthers = Boolean(isMultiplayer && room && room.status === 'ACTIVE' && myTeam?.hasSubmitted);
+
+  // Restore saved multiplayer room if user refreshes
+  useEffect(() => {
+    if (!roomStorageKey || typeof window === 'undefined') return;
+    try {
+      const savedCode = localStorage.getItem(roomStorageKey);
+      if (savedCode) {
+        api(`/rooms/${savedCode}`)
+          .then((d) => {
+            if (d?.room) {
+              setRoom(d.room);
+              setPlayMode('multiplayer');
+            }
+          })
+          .catch(() => localStorage.removeItem(roomStorageKey));
+      }
+    } catch {}
+  }, [roomStorageKey]);
+
+  const syncRoomToState = (nextRoom, prevRoom) => {
+    setRoom(nextRoom);
+    const mine = nextRoom?.teams?.find((t) => t.isMine);
+    if (!mine) return;
+    const prevRounds = prevRoom?.teams?.find((t) => t.isMine)?.roundsHistory?.length || 0;
+    const nextRounds = mine.roundsHistory?.length || 0;
+    if (nextRounds > prevRounds && nextRounds > 1) {
+      const latest = mine.roundsHistory[mine.roundsHistory.length - 1];
+      setReveal(latest);
+      setNotice({
+        type: 'ok',
+        text:
+          nextRoom.status === 'COMPLETED'
+            ? `Final Quarter ${latest.round} (Q${latest.round}) resolved for all teams!`
+            : `Quarter ${latest.round} (Q${latest.round}) resolved! Quarter ${nextRoom.currentRound} (Q${nextRoom.currentRound}) is now open.`,
+      });
+      if (onChange) {
+        onChange({
+          currentRound: nextRoom.status === 'COMPLETED' ? nextRoom.maxQuarters + 1 : nextRoom.currentRound,
+          roundsHistory: mine.roundsHistory,
+          roundDecisions: emptyAcplDecisions(),
+        });
+      }
+    } else if (nextRoom.currentRound !== state.currentRound || nextRounds !== state.roundsHistory.length) {
+      if (onChange) {
+        onChange({
+          currentRound: nextRoom.status === 'COMPLETED' ? nextRoom.maxQuarters + 1 : nextRoom.currentRound,
+          roundsHistory: mine.roundsHistory,
+          roundDecisions: state.roundDecisions,
+        });
+      }
+    }
+  };
+
+  // Poll live room every 3 seconds when in multiplayer mode
+  useEffect(() => {
+    if (!isMultiplayer || !room?.code || room.status === 'COMPLETED') return;
+    const timer = setInterval(() => {
+      api(`/rooms/${room.code}`)
+        .then((d) => {
+          if (d?.room) syncRoomToState(d.room, room);
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => clearInterval(timer);
+  });
+
+  const handleCreateRoom = async () => {
+    if (!simulationId) return setMpError('Save or open a published simulation to host a live room.');
+    setMpBusy(true);
+    setMpError('');
+    try {
+      const d = await api('/rooms', {
+        method: 'POST',
+        body: {
+          simulationId,
+          teamCount: mpTeamCount,
+          maxQuarters: maxQ,
+          teamName: mpTeamName.trim() || `${user?.name?.split(' ')[0] || 'Team'} 1`,
+        },
+      });
+      if (roomStorageKey) localStorage.setItem(roomStorageKey, d.room.code);
+      syncRoomToState(d.room, null);
+    } catch (e) {
+      setMpError(e.message || 'Could not create live room.');
+    } finally {
+      setMpBusy(false);
+    }
+  };
+
+  const handleJoinRoom = async () => {
+    const code = mpJoinCode.trim().toUpperCase();
+    if (!code) return setMpError('Enter a room code (e.g. BAO-4821).');
+    setMpBusy(true);
+    setMpError('');
+    try {
+      const d = await api('/rooms/join', {
+        method: 'POST',
+        body: { code, teamName: mpTeamName.trim() || undefined },
+      });
+      if (roomStorageKey) localStorage.setItem(roomStorageKey, d.room.code);
+      syncRoomToState(d.room, null);
+    } catch (e) {
+      setMpError(e.message || 'Could not join live room.');
+    } finally {
+      setMpBusy(false);
+    }
+  };
+
+  const handleStartRoom = async () => {
+    if (!room?.code) return;
+    setMpBusy(true);
+    setMpError('');
+    try {
+      const d = await api(`/rooms/${room.code}/start`, { method: 'POST' });
+      syncRoomToState(d.room, room);
+    } catch (e) {
+      setMpError(e.message || 'Could not start session.');
+    } finally {
+      setMpBusy(false);
+    }
+  };
+
+  const handleAdvanceRoom = async () => {
+    if (!room?.code) return;
+    setMpBusy(true);
+    setMpError('');
+    try {
+      const d = await api(`/rooms/${room.code}/advance`, { method: 'POST' });
+      syncRoomToState(d.room, room);
+    } catch (e) {
+      setMpError(e.message || 'Could not resolve quarter.');
+    } finally {
+      setMpBusy(false);
+    }
+  };
+
+  const handleResetRoom = async () => {
+    if (!room?.code) return;
+    if (typeof window !== 'undefined' && !window.confirm('Reset the live multiplayer session for all teams back to Quarter 1?')) return;
+    setMpBusy(true);
+    setMpError('');
+    try {
+      const d = await api(`/rooms/${room.code}/reset`, { method: 'POST' });
+      setReveal(null);
+      setRoom(d.room);
+      if (onChange) onChange(resetAcplGame());
+    } catch (e) {
+      setMpError(e.message || 'Could not reset session.');
+    } finally {
+      setMpBusy(false);
+    }
+  };
+
+  const handleLeaveRoom = () => {
+    if (roomStorageKey) localStorage.removeItem(roomStorageKey);
+    setRoom(null);
+    setMpError('');
+  };
 
   const orderKey = `sgh_acpl_chart_order_${user?.id || 'guest'}`;
   useEffect(() => {
@@ -181,7 +358,7 @@ export default function AcplGame({
     });
   };
 
-  const handleSimulate = () => {
+  const handleSimulate = async () => {
     if (effectiveReadOnly || simulating) return;
     if (selectedElements.length === 0) {
       setNotice({ type: 'err', text: 'Select at least one Marketing Element before simulating.' });
@@ -199,6 +376,30 @@ export default function AcplGame({
       setNotice({ type: 'err', text: `Please add a rationale note explaining why you allocated these amounts before advancing from Quarter ${q} (Q${q}).` });
       return;
     }
+
+    if (isMultiplayer && room?.code) {
+      setMpBusy(true);
+      setNotice(null);
+      try {
+        const d = await api(`/rooms/${room.code}/submit`, {
+          method: 'POST',
+          body: { roundDecisions },
+        });
+        syncRoomToState(d.room, room);
+        if (!d.resolved) {
+          setNotice({
+            type: 'ok',
+            text: `Quarter ${q} (Q${q}) decisions submitted! Waiting for the other team(s) to submit…`,
+          });
+        }
+      } catch (e) {
+        setNotice({ type: 'err', text: e.message || 'Could not submit team decisions.' });
+      } finally {
+        setMpBusy(false);
+      }
+      return;
+    }
+
     const n = q;
     setSimulating(n);
     setTimeout(() => {
@@ -217,6 +418,34 @@ export default function AcplGame({
   };
 
   const simulated = roundsHistory.filter((r) => r.round > 0);
+  const revealPrev = reveal ? roundsHistory.find((r) => r.round === reveal.round - 1) : null;
+  const renderDelta = (curVal, prevVal, higherIsBetter = true, onDark = false) => {
+    if (prevVal === undefined || prevVal === null) return null;
+    const cur = Number(curVal);
+    const prev = Number(prevVal);
+    if (!Number.isFinite(cur) || !Number.isFinite(prev) || Math.abs(cur - prev) < 1e-6) return null;
+    const wentUp = cur > prev;
+    const improved = higherIsBetter ? wentUp : !wentUp;
+    const color = onDark
+      ? improved ? '#4ade80' : '#f87171'
+      : improved ? '#16a34a' : '#dc2626';
+    return (
+      <span
+        title={`${improved ? 'Improved' : 'Declined'} from ${prev.toLocaleString()}`}
+        style={{
+          marginLeft: 6,
+          fontSize: 11,
+          fontWeight: 800,
+          color,
+          display: 'inline-flex',
+          alignItems: 'center',
+        }}
+        aria-label={improved ? 'Improved' : 'Declined'}
+      >
+        {wentUp ? '▲' : '▼'}
+      </span>
+    );
+  };
   const liveMoves = extractRoundMoves(
     {
       departmentBudgets: roundDecisions.activityBudgets || {},
@@ -250,6 +479,169 @@ export default function AcplGame({
 
   return (
     <div className="dg-root">
+      {/* Solo vs Live Multiplayer Mode Switcher */}
+      <div className="card" style={{ paddingBottom: 14 }}>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: isMultiplayer ? 14 : 0 }}>
+          <div>
+            <span className="tag">Session Mode</span>
+            <h3 style={{ margin: '6px 0 2px' }}>Play Solo or Live Multiplayer</h3>
+            <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+              Compete in a live shared-market room with 2–6 teams and compare all teams&apos; results every quarter.
+            </p>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <button
+              type="button"
+              className={`btn ${!isMultiplayer ? 'accent' : 'light'}`}
+              onClick={() => setPlayMode('solo')}
+            >
+              👤 Solo Mode
+            </button>
+            <button
+              type="button"
+              className={`btn ${isMultiplayer ? 'accent' : 'light'}`}
+              onClick={() => setPlayMode('multiplayer')}
+            >
+              👥 Multiplayer Live Session
+            </button>
+          </div>
+        </div>
+
+        {isMultiplayer && !room && (
+          <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' }}>
+            <div className="sub" style={{ marginTop: 0 }}>
+              <h4 style={{ margin: '0 0 8px' }}>Host a Live Room</h4>
+              <label style={{ marginTop: 0 }}>Number of Teams</label>
+              <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+                {[2, 3, 4, 5, 6].map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    className={`btn ${mpTeamCount === cnt ? 'accent' : 'light'}`}
+                    style={{ padding: '6px 12px', fontSize: 12.5 }}
+                    onClick={() => setMpTeamCount(cnt)}
+                  >
+                    {cnt} Teams
+                  </button>
+                ))}
+              </div>
+              <label>Your Team Name</label>
+              <input
+                value={mpTeamName}
+                onChange={(e) => setMpTeamName(e.target.value)}
+                placeholder="e.g. Team Alpha"
+                style={{ marginBottom: 10 }}
+              />
+              <button type="button" className="btn accent" disabled={mpBusy} onClick={handleCreateRoom} style={{ width: '100%', justifyContent: 'center' }}>
+                {mpBusy ? 'Creating Room…' : `Create ${mpTeamCount}-Team Live Room`}
+              </button>
+            </div>
+
+            <div className="sub" style={{ marginTop: 0 }}>
+              <h4 style={{ margin: '0 0 8px' }}>Join a Live Room</h4>
+              <label style={{ marginTop: 0 }}>Room Code</label>
+              <input
+                value={mpJoinCode}
+                onChange={(e) => setMpJoinCode(e.target.value.toUpperCase())}
+                placeholder="e.g. BAO-4821"
+                style={{ marginBottom: 10, fontFamily: 'monospace', fontWeight: 700, textTransform: 'uppercase' }}
+              />
+              <label>Your Team Name</label>
+              <input
+                value={mpTeamName}
+                onChange={(e) => setMpTeamName(e.target.value)}
+                placeholder="e.g. Team Beta"
+                style={{ marginBottom: 10 }}
+              />
+              <button type="button" className="btn" disabled={mpBusy} onClick={handleJoinRoom} style={{ width: '100%', justifyContent: 'center' }}>
+                {mpBusy ? 'Joining…' : 'Join Live Session'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isMultiplayer && mpError && (
+          <div className="err" style={{ marginTop: 10, fontSize: 13 }}>{mpError}</div>
+        )}
+
+        {isMultiplayer && room && (
+          <div className="sub" style={{ marginTop: 0 }}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                <span className="tag good" style={{ fontFamily: 'monospace', fontSize: 13, marginRight: 0 }}>
+                  Room: {room.code}
+                </span>
+                <button
+                  type="button"
+                  className="btn light"
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => {
+                    navigator.clipboard?.writeText(room.code);
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 1500);
+                  }}
+                >
+                  {copiedCode ? 'Copied!' : 'Copy Code'}
+                </button>
+                <span className="muted" style={{ fontSize: 12.5 }}>
+                  {room.teamCount} Teams · {room.status === 'LOBBY' ? 'Waiting in Lobby' : room.status === 'COMPLETED' ? 'Completed' : `Quarter ${room.currentRound} of ${room.maxQuarters}`}
+                </span>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                {room.isHost && room.status === 'LOBBY' && (
+                  <button type="button" className="btn accent" style={{ padding: '5px 12px', fontSize: 12 }} disabled={mpBusy} onClick={handleStartRoom}>
+                    Start Live Session →
+                  </button>
+                )}
+                {room.isHost && room.status === 'ACTIVE' && (
+                  <button type="button" className="btn light" style={{ padding: '5px 12px', fontSize: 12 }} disabled={mpBusy} onClick={handleAdvanceRoom}>
+                    Force Resolve Q{room.currentRound}
+                  </button>
+                )}
+                {room.isHost && (
+                  <button type="button" className="btn light" style={{ padding: '5px 10px', fontSize: 12 }} disabled={mpBusy} onClick={handleResetRoom}>
+                    Reset Room
+                  </button>
+                )}
+                <button type="button" className="btn danger" style={{ padding: '5px 10px', fontSize: 12 }} onClick={handleLeaveRoom}>
+                  Leave Room
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+              {(room.teams || []).map((t) => (
+                <div
+                  key={t.slot}
+                  style={{
+                    padding: '8px 11px',
+                    borderRadius: 10,
+                    border: `1.5px solid ${t.isMine ? '#1b4d2e' : 'var(--line)'}`,
+                    background: t.isMine ? 'rgba(105, 158, 52, 0.1)' : 'var(--surface)',
+                  }}
+                >
+                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                    <b style={{ fontSize: 13 }}>{t.name}</b>
+                    {t.isMine && <span className="tag good" style={{ fontSize: 10, padding: '1px 6px', marginRight: 0 }}>You</span>}
+                  </div>
+                  <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                    {!t.userId
+                      ? 'Open slot — share room code'
+                      : room.status === 'LOBBY'
+                      ? `✓ Joined (${t.userName})`
+                      : t.hasSubmitted
+                      ? `✓ Submitted Q${room.currentRound}`
+                      : `⏳ Deciding Q${room.currentRound}…`}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {isMultiplayer && room && <AcplMultiplayerResults room={room} />}
+
       {simulating !== null &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -283,18 +675,21 @@ export default function AcplGame({
           </div>
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
             {[
-              ['Net Profit', `GH₵${Number(reveal.netProfit || 0).toLocaleString()}`],
-              ['Total Revenue', `GH₵${Number(reveal.revenue || 0).toLocaleString()}`],
-              ['Market Share', `${reveal.marketShare}%`],
-              ['Retention Rate', `${reveal.retentionRate}%`],
-              ['Active Customers', Number(reveal.activeCustomers || 0).toLocaleString()],
+              ['Net Profit', `GH₵${Number(reveal.netProfit || 0).toLocaleString()}`, renderDelta(reveal.netProfit, revealPrev?.netProfit, true, true)],
+              ['Total Revenue', `GH₵${Number(reveal.revenue || 0).toLocaleString()}`, renderDelta(reveal.revenue, revealPrev?.revenue, true, true)],
+              ['Market Share', `${reveal.marketShare}%`, renderDelta(reveal.marketShare, revealPrev?.marketShare, true, true)],
+              ['Retention Rate', `${reveal.retentionRate}%`, renderDelta(reveal.retentionRate, revealPrev?.retentionRate, true, true)],
+              ['Active Customers', Number(reveal.activeCustomers || 0).toLocaleString(), renderDelta(reveal.activeCustomers, revealPrev?.activeCustomers, true, true)],
               ...(reveal.elementAudit
-                ? [['Element Score', `${reveal.elementAudit.elementScore}% (${reveal.elementAudit.wrongElements.length} distractor${reveal.elementAudit.wrongElements.length === 1 ? '' : 's'})`]]
+                ? [['Element Score', `${reveal.elementAudit.elementScore}% (${reveal.elementAudit.wrongElements.length} distractor${reveal.elementAudit.wrongElements.length === 1 ? '' : 's'})`, null]]
                 : []),
-            ].map(([lbl, val]) => (
+            ].map(([lbl, val, delta]) => (
               <div key={lbl} style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 12, padding: '9px 12px' }}>
                 <div style={{ fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#cbd5e1', fontWeight: 700 }}>{lbl}</div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', marginTop: 2 }}>{val}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', marginTop: 2, display: 'flex', alignItems: 'center' }}>
+                  <span>{val}</span>
+                  {delta}
+                </div>
               </div>
             ))}
           </div>
@@ -820,14 +1215,20 @@ export default function AcplGame({
                 type="button"
                 className="btn dg-sim-btn"
                 style={{ width: '100%', justifyContent: 'center', padding: '12px 16px' }}
-                disabled={effectiveReadOnly || over || simulating !== null}
+                disabled={effectiveReadOnly || over || simulating !== null || mpBusy || mpWaitingForOthers || (isMultiplayer && !room)}
                 onClick={handleSimulate}
               >
-                {simulating !== null
+                {mpWaitingForOthers
+                  ? `✓ Submitted Q${q} — Waiting for other team(s)…`
+                  : mpBusy
+                  ? 'Submitting Team Decisions…'
+                  : simulating !== null
                   ? `Simulating Quarter ${simulating} (Q${simulating})…`
+                  : isMultiplayer
+                  ? `Submit Team Decisions for Q${q} →`
                   : q >= maxQ
-                    ? 'Simulate Final Quarter →'
-                    : 'Simulate & Advance to Next Quarter →'}
+                  ? 'Simulate Final Quarter →'
+                  : 'Simulate & Advance to Next Quarter →'}
               </button>
             </div>
           </div>
@@ -945,9 +1346,10 @@ export default function AcplGame({
           Every marketing activity, acquisition channel and financial outcome per quarter.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {roundsHistory.map((r) => {
+          {roundsHistory.map((r, rIdx) => {
             const m = extractRoundMoves(r, []);
             const base = r.round === 0;
+            const prevR = !base && rIdx > 0 ? roundsHistory[rIdx - 1] : null;
             const profit = Number(r.netProfit || 0);
             return (
               <div key={r.round} className="dg-round-card" style={{ border: '1px solid var(--line)', borderRadius: 16, background: 'var(--surface)', padding: 16 }}>
@@ -997,24 +1399,27 @@ export default function AcplGame({
                   </div>
                   <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))' }}>
                     {[
-                      ['Revenue', `GH₵${Number(r.revenue || 0).toLocaleString()}`, 'var(--ink)'],
-                      ['Market Share', `${r.marketShare}%`, 'var(--accent)'],
-                      ['Sales Growth', `${r.salesGrowth ?? 0}%`, 'var(--ink)'],
-                      ['New Customers', Number(r.newCustomers || 0).toLocaleString(), 'var(--ink)'],
-                      ['CAC', `GH₵${r.cac}`, 'var(--ink)'],
-                      ['Retention', `${r.retentionRate}%`, 'var(--forest2)'],
-                      ['Defection', `${r.defectionRate ?? 0}%`, 'var(--bad)'],
-                      ['AIPT', `${r.aipt ?? 0} days`, 'var(--ink)'],
-                      ['P(Active)', `${r.pActive ?? 0}`, 'var(--ink)'],
-                      ['Survival Rate', `${r.survivalRate ?? 0}`, 'var(--ink)'],
-                      ['CLV', `GH₵${Number(r.clv || 0).toLocaleString()}`, 'var(--ink)'],
-                      ['Customer Equity', `GH₵${Number(r.customerEquity || 0).toLocaleString()}`, 'var(--ink)'],
-                      ['Active Customers', Number(r.activeCustomers || 0).toLocaleString(), 'var(--ink)'],
-                      ['Net Profit', `GH₵${profit.toLocaleString()}`, profit >= 0 ? 'var(--forest2)' : 'var(--bad)'],
-                    ].map(([lbl, val, col]) => (
+                      ['Revenue', `GH₵${Number(r.revenue || 0).toLocaleString()}`, 'var(--ink)', r.revenue, prevR?.revenue, true],
+                      ['Market Share', `${r.marketShare}%`, 'var(--accent)', r.marketShare, prevR?.marketShare, true],
+                      ['Sales Growth', `${r.salesGrowth ?? 0}%`, 'var(--ink)', r.salesGrowth, prevR?.salesGrowth, true],
+                      ['New Customers', Number(r.newCustomers || 0).toLocaleString(), 'var(--ink)', r.newCustomers, prevR?.newCustomers, true],
+                      ['CAC', `GH₵${r.cac}`, 'var(--ink)', r.cac, prevR?.cac, false],
+                      ['Retention', `${r.retentionRate}%`, 'var(--forest2)', r.retentionRate, prevR?.retentionRate, true],
+                      ['Defection', `${r.defectionRate ?? 0}%`, 'var(--bad)', r.defectionRate, prevR?.defectionRate, false],
+                      ['AIPT', `${r.aipt ?? 0} days`, 'var(--ink)', r.aipt, prevR?.aipt, false],
+                      ['P(Active)', `${r.pActive ?? 0}`, 'var(--ink)', r.pActive, prevR?.pActive, true],
+                      ['Survival Rate', `${r.survivalRate ?? 0}`, 'var(--ink)', r.survivalRate, prevR?.survivalRate, true],
+                      ['CLV', `GH₵${Number(r.clv || 0).toLocaleString()}`, 'var(--ink)', r.clv, prevR?.clv, true],
+                      ['Customer Equity', `GH₵${Number(r.customerEquity || 0).toLocaleString()}`, 'var(--ink)', r.customerEquity, prevR?.customerEquity, true],
+                      ['Active Customers', Number(r.activeCustomers || 0).toLocaleString(), 'var(--ink)', r.activeCustomers, prevR?.activeCustomers, true],
+                      ['Net Profit', `GH₵${profit.toLocaleString()}`, profit >= 0 ? 'var(--forest2)' : 'var(--bad)', r.netProfit, prevR?.netProfit, true],
+                    ].map(([lbl, val, col, curNum, prevNum, higherIsBetter]) => (
                       <div key={lbl} className="dg-outcome-tile" style={{ background: 'var(--surface-muted)', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px' }}>
                         <div className="muted" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{lbl}</div>
-                        <div style={{ fontSize: 13.5, fontWeight: 700, color: col, fontFamily: 'monospace', marginTop: 2 }}>{val}</div>
+                        <div style={{ fontSize: 13.5, fontWeight: 700, color: col, fontFamily: 'monospace', marginTop: 2, display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
+                          <span>{val}</span>
+                          {!base && renderDelta(curNum, prevNum, higherIsBetter, false)}
+                        </div>
                       </div>
                     ))}
                   </div>
