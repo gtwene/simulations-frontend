@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
+import { buildAiDecisionSummary } from '../lib/aiSummary';
 import AcplMultiplayerResults from './AcplMultiplayerResults';
 import {
   ACPL_MAX_QUARTERS,
@@ -74,7 +75,31 @@ export default function AcplGame({
   const q = Math.min(currentRound, maxQ);
   const stage = acplStage(q);
   const qMeta = getAcplQuarterMeta(q);
-  const groups = getQuarterElementGroups(q, distractorElements);
+  const userSeed = user?.id || studentId || 'guest';
+  const groups = getQuarterElementGroups(q, distractorElements, userSeed);
+  const fallbackIntro = buildAiDecisionSummary({ simTitle, gameState: state, studentName });
+  const [aiSummary, setAiSummary] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const aiIntro = aiSummary || fallbackIntro;
+
+  const fetchAiIntro = async (targetState = state) => {
+    const simCount = (targetState?.roundsHistory || []).filter((r) => r.round > 0).length;
+    if (simCount === 0) return;
+    setAiLoading(true);
+    try {
+      const d = await api('/simulations/ai-intro', {
+        method: 'POST',
+        body: { simTitle, studentName, gameState: targetState },
+      });
+      if (d?.ok && d.summary) setAiSummary(d.summary);
+    } catch {} finally {
+      setAiLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (completed > 0) fetchAiIntro(state);
+  }, [completed]);
   const selectedElements = roundDecisions.selectedElements || [];
   const activeGroups = groups.filter((g) => selectedElements.includes(g.element));
   const caseQuestions = ACPL_CASE_QUESTIONS[stage] || [];
@@ -1010,86 +1035,73 @@ export default function AcplGame({
                           {pickedCount} / {g.activities.length} selected
                         </span>
                       </div>
-                      <div className="acpl-tile-grid">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {g.activities.map((a) => {
                           const picked = roundDecisions.selectedActivities.includes(a.key);
+                          const val = Number(roundDecisions.activityBudgets?.[a.key] || 0);
                           return (
-                            <button
+                            <div
                               key={a.key}
-                              type="button"
-                              disabled={readOnly}
-                              onClick={() => commit(toggleAcplActivity(state, a.key))}
-                              className={`acpl-tile ${picked ? 'is-on' : ''}`}
-                              aria-pressed={picked}
+                              style={{
+                                borderRadius: 11,
+                                border: `1.5px solid ${picked ? '#1b4d2e' : 'var(--line)'}`,
+                                background: picked ? 'rgba(105, 158, 52, 0.08)' : 'var(--surface)',
+                                overflow: 'hidden',
+                              }}
                             >
-                              <span className="acpl-tile-box" aria-hidden="true">{picked ? '✓' : ''}</span>
-                              <span>{a.title}</span>
-                            </button>
+                              <button
+                                type="button"
+                                disabled={readOnly}
+                                onClick={() => commit(toggleAcplActivity(state, a.key))}
+                                className={`acpl-tile ${picked ? 'is-on' : ''}`}
+                                style={{ border: 'none', borderRadius: 0, background: 'transparent', boxShadow: 'none' }}
+                                aria-pressed={picked}
+                              >
+                                <span className="acpl-tile-box" aria-hidden="true">{picked ? '✓' : ''}</span>
+                                <span>{a.title}</span>
+                              </button>
+                              {picked && (
+                                <div className="dg-item-enter" style={{ padding: '10px 12px 12px', borderTop: '1px dashed var(--line)', background: 'var(--surface)' }}>
+                                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 }}>
+                                    <span className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>
+                                      Budget Allocation (GH₵)
+                                    </span>
+                                    <div className="row" style={{ gap: 6 }}>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        step={1000}
+                                        disabled={readOnly}
+                                        value={val}
+                                        onChange={(e) => commit(setAcplActivityBudget(state, a.key, e.target.value))}
+                                        style={{ width: 110, padding: '5px 8px', fontFamily: 'monospace', fontWeight: 700, fontSize: 13 }}
+                                      />
+                                      {!readOnly && (
+                                        <button type="button" className="btn light" style={{ padding: '4px 8px', fontSize: 11 }} onClick={() => commit(toggleAcplActivity(state, a.key))}>
+                                          Remove
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <input
+                                    type="range"
+                                    min={0}
+                                    max={ceiling}
+                                    step={1000}
+                                    disabled={readOnly}
+                                    value={Math.min(val, ceiling)}
+                                    onChange={(e) => commit(setAcplActivityBudget(state, a.key, e.target.value))}
+                                    style={{ width: '100%', padding: 0, border: 'none', background: 'transparent', accentColor: '#1b4d2e' }}
+                                  />
+                                </div>
+                              )}
+                            </div>
                           );
                         })}
                       </div>
                     </div>
                   );
                 })
-              )}
-
-              {roundDecisions.selectedActivities.length === 0 ? (
-                <div className="acpl-group-card" style={{ textAlign: 'center', padding: 18, marginBottom: 0 }}>
-                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                    No activities selected yet. Pick activities above to allocate your budget.
-                  </p>
-                </div>
-              ) : (
-                <div style={{ marginTop: 12 }}>
-                  <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                    Budget Allocation ({roundDecisions.selectedActivities.length})
-                  </div>
-                  {roundDecisions.selectedActivities.map((key) => {
-                    const val = Number(roundDecisions.activityBudgets?.[key] || 0);
-                    const meta = activityMeta(key);
-                    return (
-                      <div key={key} className="acpl-group-card dg-item-enter">
-                        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
-                          <div>
-                            {meta.element && (
-                              <span className="tag" style={{ fontSize: 10, padding: '2px 7px', marginBottom: 4 }}>
-                                {meta.element}
-                              </span>
-                            )}
-                            <div style={{ fontWeight: 700, fontSize: 13.5 }}>{meta.title}</div>
-                          </div>
-                          <div className="row" style={{ gap: 8 }}>
-                            <span className="muted" style={{ fontSize: 11, fontWeight: 700 }}>GH₵</span>
-                            <input
-                              type="number"
-                              min={0}
-                              step={1000}
-                              disabled={readOnly}
-                              value={val}
-                              onChange={(e) => commit(setAcplActivityBudget(state, key, e.target.value))}
-                              style={{ width: 112, padding: '6px 8px', fontFamily: 'monospace', fontWeight: 700 }}
-                            />
-                            {!readOnly && (
-                              <button type="button" className="btn light" style={{ padding: '4px 9px', fontSize: 11 }} onClick={() => commit(toggleAcplActivity(state, key))}>
-                                Remove
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={ceiling}
-                          step={1000}
-                          disabled={readOnly}
-                          value={Math.min(val, ceiling)}
-                          onChange={(e) => commit(setAcplActivityBudget(state, key, e.target.value))}
-                          style={{ width: '100%', padding: 0, border: 'none', background: 'transparent', accentColor: '#1b4d2e' }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
               )}
             </div>
           </div>
@@ -1235,6 +1247,33 @@ export default function AcplGame({
         </div>
       )}
 
+      {/* AI-Assisted Intro (Rationale, Decisions & Outcomes) */}
+      <div className="card" style={{ borderLeft: '4px solid #699e34' }}>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <span className="tag good">✨ AI-Assisted Intro</span>
+          {completed > 0 && (
+            <button type="button" className="btn light" style={{ padding: '4px 10px', fontSize: 11.5 }} disabled={aiLoading} onClick={() => fetchAiIntro(state)}>
+              {aiLoading ? 'Generating…' : '✨ Refresh AI Intro'}
+            </button>
+          )}
+        </div>
+        <h3 style={{ margin: '6px 0 10px' }}>{aiIntro.headline}</h3>
+        <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <div className="sub" style={{ marginTop: 0 }}>
+            <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Rationale Notes</div>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>{aiIntro.rationaleSummary}</p>
+          </div>
+          <div className="sub" style={{ marginTop: 0 }}>
+            <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Decisions Taken</div>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>{aiIntro.decisionsSummary}</p>
+          </div>
+          <div className="sub" style={{ marginTop: 0 }}>
+            <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Resulting Outcomes</div>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>{aiIntro.outcomesSummary}</p>
+          </div>
+        </div>
+      </div>
+
       {/* Visualisation */}
       <div className="card">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
@@ -1261,6 +1300,7 @@ export default function AcplGame({
                   studentName,
                   studentId,
                   chartOrder,
+                  aiIntro,
                 })
               }
             >

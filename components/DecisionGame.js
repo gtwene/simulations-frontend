@@ -29,6 +29,8 @@ import {
   buildAllocationDonutSvg,
 } from '../lib/decisionCharts';
 import { openDecisionGamePdf } from '../lib/solutionsPdf';
+import { api } from '../lib/api';
+import { shuffleWithSeed, buildAiDecisionSummary } from '../lib/aiSummary';
 
 const DEFAULT_CHART_ORDER = [
   'allocation',
@@ -122,6 +124,31 @@ export default function DecisionGame({
   };
 
   const isCustomOrder = chartOrder.some((k, i) => k !== DEFAULT_CHART_ORDER[i]);
+  const userSeed = user?.id || studentId || 'guest';
+  const randomizedCatalog = shuffleWithSeed(DEPARTMENT_CATALOG, `${userSeed}::l1_r${currentRound}`);
+  const fallbackIntro = buildAiDecisionSummary({ simTitle, gameState: state, studentName });
+  const [aiSummary, setAiSummary] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const aiIntro = aiSummary || fallbackIntro;
+
+  const fetchAiIntro = async (targetState = state) => {
+    const simCount = (targetState?.roundsHistory || []).filter((r) => r.round > 0).length;
+    if (simCount === 0) return;
+    setAiLoading(true);
+    try {
+      const d = await api('/simulations/ai-intro', {
+        method: 'POST',
+        body: { simTitle, studentName, gameState: targetState },
+      });
+      if (d?.ok && d.summary) setAiSummary(d.summary);
+    } catch {} finally {
+      setAiLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (completedRoundsCount > 0) fetchAiIntro(state);
+  }, [completedRoundsCount]);
 
   const allDepartments = [...DEPARTMENT_CATALOG, ...(roundDecisions.customDepartments || [])];
   const selectedKeys = roundDecisions.selectedDepartments || [];
@@ -536,7 +563,7 @@ export default function DecisionGame({
                 Select Marketing Activities (Max {MAX_ACTIVE_DEPARTMENTS})
               </div>
               <div className="row" style={{ gap: 6 }}>
-                {DEPARTMENT_CATALOG.map((dept) => {
+                {randomizedCatalog.map((dept) => {
                   const isPicked = selectedKeys.includes(dept.key);
                   const disabled = !isPicked && atMaxDepartments;
                   return (
@@ -878,6 +905,31 @@ export default function DecisionGame({
 
         return (
           <>
+            {/* AI-Assisted Intro (Rationale, Decisions & Outcomes) */}
+            <div className="card" style={{ borderLeft: '4px solid #699e34' }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <span className="tag good">✨ AI-Assisted Intro</span>
+                <button type="button" className="btn light" style={{ padding: '4px 10px', fontSize: 11.5 }} disabled={aiLoading} onClick={() => fetchAiIntro(state)}>
+                  {aiLoading ? 'Generating…' : '✨ Refresh AI Intro'}
+                </button>
+              </div>
+              <h3 style={{ margin: '6px 0 10px' }}>{aiIntro.headline}</h3>
+              <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Rationale Notes</div>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>{aiIntro.rationaleSummary}</p>
+                </div>
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Decisions Taken</div>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>{aiIntro.decisionsSummary}</p>
+                </div>
+                <div className="sub" style={{ marginTop: 0 }}>
+                  <div className="muted" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>Resulting Outcomes</div>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>{aiIntro.outcomesSummary}</p>
+                </div>
+              </div>
+            </div>
+
             <div className="card">
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                 <div>
@@ -908,6 +960,7 @@ export default function DecisionGame({
                         studentName,
                         studentId,
                         chartOrder,
+                        aiIntro,
                       })
                     }
                   >
