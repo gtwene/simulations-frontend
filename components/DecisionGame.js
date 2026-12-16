@@ -30,7 +30,7 @@ import {
 } from '../lib/decisionCharts';
 import { openDecisionGamePdf } from '../lib/solutionsPdf';
 import { api } from '../lib/api';
-import { shuffleWithSeed, buildAiDecisionSummary } from '../lib/aiSummary';
+import { buildAiDecisionSummary } from '../lib/aiSummary';
 
 const DEFAULT_CHART_ORDER = [
   'allocation',
@@ -124,8 +124,6 @@ export default function DecisionGame({
   };
 
   const isCustomOrder = chartOrder.some((k, i) => k !== DEFAULT_CHART_ORDER[i]);
-  const userSeed = user?.id || studentId || 'guest';
-  const randomizedCatalog = shuffleWithSeed(DEPARTMENT_CATALOG, `${userSeed}::l1_r${currentRound}`);
   const fallbackIntro = buildAiDecisionSummary({ simTitle, gameState: state, studentName });
   const [aiSummary, setAiSummary] = useState(null);
   const [aiLoading, setAiLoading] = useState(false);
@@ -563,7 +561,7 @@ export default function DecisionGame({
                 Select Marketing Activities (Max {MAX_ACTIVE_DEPARTMENTS})
               </div>
               <div className="row" style={{ gap: 6 }}>
-                {randomizedCatalog.map((dept) => {
+                {DEPARTMENT_CATALOG.map((dept) => {
                   const isPicked = selectedKeys.includes(dept.key);
                   const disabled = !isPicked && atMaxDepartments;
                   return (
