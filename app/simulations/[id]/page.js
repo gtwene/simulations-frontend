@@ -7,6 +7,7 @@ import { Protected, LoadingScreen } from '@/components/Chrome';
 import DashboardShell from '@/components/DashboardShell';
 import WorkbenchDrawer from '@/components/Workbench';
 import Calculator from '@/components/Calculator';
+import RecipientPicker from '@/components/RecipientPicker';
 import AuditBrief from '@/components/AuditBrief';
 import DecisionGamingHub from '@/components/DecisionGamingHub';
 import { initialGameState } from '@/lib/gameEngine';
@@ -159,6 +160,7 @@ function Play() {
     studentId: '',
     recipientMode: 'creator',
     recipientId: '',
+    recipientIds: [],
     recipientEmail: ''
   });
   const [submitErr, setSubmitErr] = useState('');
@@ -277,15 +279,23 @@ function Play() {
         studentName: sid.studentName,
         studentId: sid.studentId
       };
-      if (sid.recipientMode === 'instructor' && sid.recipientId) {
-        payload.recipientId = sid.recipientId;
-      } else if (sid.recipientMode === 'colleague') {
-        if (sid.recipientId) payload.recipientId = sid.recipientId;
-        else if (sid.recipientEmail.trim()) payload.recipientEmail = sid.recipientEmail.trim();
+      if (sid.recipientMode === 'instructor' || sid.recipientMode === 'colleague') {
+        if (Array.isArray(sid.recipientIds) && sid.recipientIds.length > 0) {
+          payload.recipientIds = sid.recipientIds;
+          payload.recipientId = sid.recipientIds[0];
+        } else if (sid.recipientId) {
+          payload.recipientId = sid.recipientId;
+        }
+        if (sid.recipientMode === 'colleague' && sid.recipientEmail.trim()) {
+          payload.recipientEmail = sid.recipientEmail.trim();
+        }
       }
 
       const res = await api(`/simulations/${id}/submit`, { method: 'POST', body: payload });
       const submittedRun = res.run;
+      const sentNames = Array.isArray(res.recipientNames) && res.recipientNames.length > 0
+        ? res.recipientNames.join(', ')
+        : submittedRun?.recipientName || sim?.creator?.name || 'Lecturer';
 
       // Clear active simulation workspace so the student can practise again immediately
       clearLocalWorkingSheets();
@@ -297,7 +307,7 @@ function Play() {
       setActiveWb(null);
       setShowSubmit(false);
       setSubmitSuccess(
-        `Attempt #${submittedRun?.attemptNumber || history.length + 1} submitted to ${submittedRun?.recipientName || sim?.creator?.name || 'Lecturer'}. Your workspace has been cleared for a fresh attempt.`
+        `Attempt #${submittedRun?.attemptNumber || history.length + 1} submitted to ${sentNames}. Your workspace has been cleared for a fresh attempt.`
       );
       setActiveTab('history');
       load();
@@ -331,12 +341,17 @@ function Play() {
     setTestBusy(true);
     try {
       const recipientPayload =
-        sid.recipientMode === 'instructor'
-          ? { recipientId: sid.recipientId }
-          : sid.recipientMode === 'colleague'
-          ? sid.recipientId
-            ? { recipientId: sid.recipientId }
-            : { recipientEmail: sid.recipientEmail }
+        sid.recipientMode === 'instructor' || sid.recipientMode === 'colleague'
+          ? {
+              ...(Array.isArray(sid.recipientIds) && sid.recipientIds.length > 0
+                ? { recipientIds: sid.recipientIds, recipientId: sid.recipientIds[0] }
+                : sid.recipientId
+                ? { recipientId: sid.recipientId }
+                : {}),
+              ...(sid.recipientMode === 'colleague' && sid.recipientEmail.trim()
+                ? { recipientEmail: sid.recipientEmail.trim() }
+                : {}),
+            }
           : {};
       const d = await api(`/simulations/${id}/test-submit`, {
         method: 'POST',
@@ -917,81 +932,13 @@ function Play() {
                   </div>
                 </div>
 
-                <label style={{ marginTop: 4 }}>Submit to</label>
-                <div className="row" style={{ gap: 6, marginBottom: 10 }}>
-                  <button
-                    type="button"
-                    className={`btn ${sid.recipientMode === 'creator' ? '' : 'light'}`}
-                    style={{ padding: '6px 12px', fontSize: 12 }}
-                    onClick={() => setSid({ ...sid, recipientMode: 'creator', recipientId: '', recipientEmail: '' })}
-                  >
-                    Course Lecturer ({sim.creator?.name})
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn ${sid.recipientMode === 'instructor' ? '' : 'light'}`}
-                    style={{ padding: '6px 12px', fontSize: 12 }}
-                    onClick={() => setSid({ ...sid, recipientMode: 'instructor', recipientId: recipients.instructors[0]?.id || '', recipientEmail: '' })}
-                  >
-                    Choose Lecturer
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn ${sid.recipientMode === 'colleague' ? '' : 'light'}`}
-                    style={{ padding: '6px 12px', fontSize: 12 }}
-                    onClick={() => setSid({ ...sid, recipientMode: 'colleague', recipientId: '', recipientEmail: '' })}
-                  >
-                    Send to Colleague
-                  </button>
-                </div>
-
-                {sid.recipientMode === 'instructor' && (
-                  <div style={{ marginBottom: 12 }}>
-                    <label style={{ marginTop: 0 }}>Select Lecturer / Creator</label>
-                    <select
-                      value={sid.recipientId}
-                      onChange={(e) => setSid({ ...sid, recipientId: e.target.value })}
-                    >
-                      {recipients.instructors.map((ins) => (
-                        <option key={ins.id} value={ins.id}>
-                          {ins.name} ({ins.email})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {sid.recipientMode === 'colleague' && (
-                  <div style={{ marginBottom: 12 }}>
-                    {recipients.colleagues.length > 0 && (
-                      <>
-                        <label style={{ marginTop: 0 }}>Choose Colleague (or enter email below)</label>
-                        <select
-                          value={sid.recipientId}
-                          onChange={(e) => setSid({ ...sid, recipientId: e.target.value, recipientEmail: '' })}
-                        >
-                          <option value="">— Enter colleague email manually —</option>
-                          {recipients.colleagues.map((col) => (
-                            <option key={col.id} value={col.id}>
-                              {col.name} ({col.email})
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    )}
-                    {!sid.recipientId && (
-                      <>
-                        <label>Colleague&apos;s Email</label>
-                        <input
-                          type="email"
-                          value={sid.recipientEmail}
-                          onChange={(e) => setSid({ ...sid, recipientEmail: e.target.value })}
-                          placeholder="colleague@university.edu"
-                        />
-                      </>
-                    )}
-                  </div>
-                )}
+                <RecipientPicker
+                  simCreatorName={sim.creator?.name || 'Lecturer'}
+                  recipients={recipients}
+                  onRecipientsUpdate={setRecipients}
+                  sid={sid}
+                  setSid={setSid}
+                />
 
                 {testErr && <p className="err">{testErr}</p>}
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1120,7 +1067,6 @@ function Play() {
                       <td>{h.submittedAt ? new Date(h.submittedAt).toLocaleString() : '—'}</td>
                       <td>
                         <b>{h.recipientName || sim.creator?.name || 'Lecturer'}</b>
-                        {h.recipientEmail && <><br /><small className="muted">{h.recipientEmail}</small></>}
                       </td>
                       <td>{h.studentId || '—'}</td>
                       <td>{h.state?.testResult?.scoreText || `${h.autoCorrect}/${h.autoTotal}`}</td>
@@ -1223,81 +1169,13 @@ function Play() {
             <label>Index Number / Student ID</label>
             <input autoFocus value={sid.studentId} onChange={(e) => setSid({ ...sid, studentId: e.target.value })} placeholder="e.g. 10928374" />
 
-            <label>Submit to</label>
-            <div className="row" style={{ gap: 6, marginBottom: 8 }}>
-              <button
-                type="button"
-                className={`btn ${sid.recipientMode === 'creator' ? '' : 'light'}`}
-                style={{ padding: '6px 12px', fontSize: 12 }}
-                onClick={() => setSid({ ...sid, recipientMode: 'creator', recipientId: '', recipientEmail: '' })}
-              >
-                Course Lecturer ({sim.creator?.name})
-              </button>
-              <button
-                type="button"
-                className={`btn ${sid.recipientMode === 'instructor' ? '' : 'light'}`}
-                style={{ padding: '6px 12px', fontSize: 12 }}
-                onClick={() => setSid({ ...sid, recipientMode: 'instructor', recipientId: recipients.instructors[0]?.id || '', recipientEmail: '' })}
-              >
-                Choose Lecturer
-              </button>
-              <button
-                type="button"
-                className={`btn ${sid.recipientMode === 'colleague' ? '' : 'light'}`}
-                style={{ padding: '6px 12px', fontSize: 12 }}
-                onClick={() => setSid({ ...sid, recipientMode: 'colleague', recipientId: '', recipientEmail: '' })}
-              >
-                Send to Colleague
-              </button>
-            </div>
-
-            {sid.recipientMode === 'instructor' && (
-              <>
-                <label>Select Lecturer / Instructor</label>
-                <select
-                  value={sid.recipientId}
-                  onChange={(e) => setSid({ ...sid, recipientId: e.target.value })}
-                >
-                  {recipients.instructors.map((ins) => (
-                    <option key={ins.id} value={ins.id}>
-                      {ins.name} ({ins.email})
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-
-            {sid.recipientMode === 'colleague' && (
-              <>
-                {recipients.colleagues.length > 0 && (
-                  <>
-                    <label>Choose Colleague (or enter email below)</label>
-                    <select
-                      value={sid.recipientId}
-                      onChange={(e) => setSid({ ...sid, recipientId: e.target.value, recipientEmail: '' })}
-                    >
-                      <option value="">— Enter colleague email manually —</option>
-                      {recipients.colleagues.map((col) => (
-                        <option key={col.id} value={col.id}>
-                          {col.name} ({col.email})
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-                {!sid.recipientId && (
-                  <>
-                    <label>Colleague&apos;s Email</label>
-                    <input
-                      type="email"
-                      value={sid.recipientEmail}
-                      onChange={(e) => setSid({ ...sid, recipientEmail: e.target.value })}
-                      placeholder="colleague@university.edu"
-                    />
-                  </>
-                )}
-              </>
-            )}
+            <RecipientPicker
+              simCreatorName={sim.creator?.name || 'Lecturer'}
+              recipients={recipients}
+              onRecipientsUpdate={setRecipients}
+              sid={sid}
+              setSid={setSid}
+            />
 
             {submitErr && <p className="err">{submitErr}</p>}
             <div className="row" style={{ marginTop: 16 }}>
