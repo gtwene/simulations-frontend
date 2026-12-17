@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Protected, LoadingScreen } from '@/components/Chrome';
@@ -111,6 +112,16 @@ function Admin() {
         loadUsers(val);
       }}
       searchPlaceholder="Search users by name or email…"
+      headerActions={
+        <div className="row" style={{ gap: 8 }}>
+          <Link href="/creator" className="btn light" style={{ padding: '8px 14px', fontSize: 13 }}>
+            Manage Simulations
+          </Link>
+          <Link href="/creator/new" className="btn accent" style={{ padding: '8px 14px', fontSize: 13 }}>
+            + Create New Simulation
+          </Link>
+        </div>
+      }
       kpis={[
         {
           label: 'Creators',
