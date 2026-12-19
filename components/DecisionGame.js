@@ -51,6 +51,7 @@ export default function DecisionGame({
   simTitle = 'Strategic Decision Game',
   studentName = '',
   studentId = '',
+  customConfig = null,
 }) {
   const { user } = useAuth();
   const state = normalizeGameState(value);
@@ -86,14 +87,14 @@ export default function DecisionGame({
         const missing = DEFAULT_CHART_ORDER.filter((k) => !valid.includes(k));
         setChartOrder([...valid, ...missing]);
       }
-    } catch {}
+    } catch { }
   }, [orderStorageKey]);
 
   const updateChartOrder = (nextOrder) => {
     setChartOrder(nextOrder);
     try {
       localStorage.setItem(orderStorageKey, JSON.stringify(nextOrder));
-    } catch {}
+    } catch { }
   };
 
   const moveChartCard = (key, dir) => {
@@ -139,7 +140,7 @@ export default function DecisionGame({
         body: { simTitle, studentName, gameState: targetState },
       });
       if (d?.ok && d.summary) setAiSummary(d.summary);
-    } catch {} finally {
+    } catch { } finally {
       setAiLoading(false);
     }
   };
@@ -148,7 +149,13 @@ export default function DecisionGame({
     if (completedRoundsCount > 0) fetchAiIntro(state);
   }, [completedRoundsCount]);
 
-  const allDepartments = [...DEPARTMENT_CATALOG, ...(roundDecisions.customDepartments || [])];
+  const activeCatalog = customConfig?.departments?.length ? customConfig.departments : DEPARTMENT_CATALOG;
+  const activeInitiatives = customConfig?.initiatives?.length ? customConfig.initiatives : STRATEGIC_INITIATIVES;
+  const quarterBrief = customConfig?.quarters?.length
+    ? customConfig.quarters.find((q) => Number(q.round) === Number(currentRound)) ||
+      customConfig.quarters[Math.min(Math.max(0, currentRound - 1), customConfig.quarters.length - 1)]
+    : null;
+  const allDepartments = [...activeCatalog, ...(roundDecisions.customDepartments || [])];
   const selectedKeys = roundDecisions.selectedDepartments || [];
   const activeDepartments = selectedKeys
     .map((k) => allDepartments.find((d) => d.key === k))
@@ -344,19 +351,29 @@ export default function DecisionGame({
               {isGameComplete
                 ? `Completed (${completedRoundsCount}/${maxRounds} Quarters)`
                 : hasMaxRounds
-                ? `Quarter ${currentRound} of ${maxRounds} (Q${currentRound})`
-                : 'Decision Phase'}
+                  ? `Quarter ${currentRound} of ${maxRounds} (Q${currentRound})`
+                  : 'Decision Phase'}
             </span>
             <h2 style={{ marginTop: 6 }}>
               {isGameComplete
                 ? `All ${maxRounds} Quarters Completed`
+                : quarterBrief?.title
+                ? `Quarter ${currentRound} (Q${currentRound}) — ${quarterBrief.title}`
                 : `Quarter ${currentRound} (Q${currentRound}) Managerial Decisions`}
             </h2>
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              {isGameComplete
-                ? `You have completed all ${maxRounds} permitted quarters. Review your visualisations, download your Decision Report (PDF), or proceed to Executive Memo & Submit.`
-                : `Allocate your quarterly capital budget (GH₵${maxRoundBudget.toLocaleString()} max) across marketing activities and strategic programmes.`}
-            </p>
+            {quarterBrief && !isGameComplete ? (
+              <div style={{ marginTop: 6 }}>
+                {quarterBrief.objective && <p className="muted" style={{ margin: '0 0 4px', fontSize: 13 }}><b>Objective:</b> {quarterBrief.objective}</p>}
+                {quarterBrief.challenge && <p className="muted" style={{ margin: '0 0 4px', fontSize: 13 }}><b>Challenge:</b> {quarterBrief.challenge}</p>}
+                {quarterBrief.externalEvent && <p style={{ margin: 0, fontSize: 13, color: 'var(--warn)' }}><b>⚠ {quarterBrief.externalEvent}</b></p>}
+              </div>
+            ) : (
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                {isGameComplete
+                  ? `You have completed all ${maxRounds} permitted quarters. Review your visualisations, download your Decision Report (PDF), or proceed to Executive Memo & Submit.`
+                  : `Allocate your quarterly capital budget (GH₵${maxRoundBudget.toLocaleString()} max) across activities and strategic programmes.`}
+              </p>
+            )}
           </div>
 
           <div
@@ -561,7 +578,7 @@ export default function DecisionGame({
                 Select Marketing Activities (Max {MAX_ACTIVE_DEPARTMENTS})
               </div>
               <div className="row" style={{ gap: 6 }}>
-                {DEPARTMENT_CATALOG.map((dept) => {
+                {activeCatalog.map((dept) => {
                   const isPicked = selectedKeys.includes(dept.key);
                   const disabled = !isPicked && atMaxDepartments;
                   return (
@@ -734,7 +751,7 @@ export default function DecisionGame({
               Select key programmes to fund in Quarter {currentRound} (Q{currentRound}). Each provides concrete market levers.
             </p>
 
-            {STRATEGIC_INITIATIVES.map((init) => {
+            {activeInitiatives.map((init) => {
               const isSelected = roundDecisions.selectedInitiatives.includes(init.id);
               return (
                 <div
@@ -826,8 +843,8 @@ export default function DecisionGame({
               {isGameComplete
                 ? `All ${maxRounds} Quarters Completed`
                 : simulatingRound !== null
-                ? `Simulating Quarter ${simulatingRound} (Q${simulatingRound})…`
-                : 'Simulate & Advance to Next Quarter →'}
+                  ? `Simulating Quarter ${simulatingRound} (Q${simulatingRound})…`
+                  : 'Simulate & Advance to Next Quarter →'}
             </button>
           </div>
         </div>

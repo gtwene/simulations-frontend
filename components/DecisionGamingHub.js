@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import DecisionGame from './DecisionGame';
 import AcplGame from './AcplGame';
 import { initialAcplState } from '../lib/acplEngine';
 
-const TIERS = [
+const DEFAULT_TIERS = [
   {
     key: 'basic',
     name: 'Basic',
@@ -24,10 +24,17 @@ const TIERS = [
   {
     key: 'expert',
     name: 'Expert',
-    tagline: 'Strategic customer portfolio mastery',
+    tagline: 'Strategic portfolio mastery',
     levels: [{ n: 1, title: 'Level 1', sub: 'Coming soon', ready: false }],
   },
 ];
+
+const toTierKey = (t) => {
+  const s = String(t || '').toLowerCase();
+  if (s === 'expert') return 'expert';
+  if (s === 'intermediate') return 'intermediate';
+  return 'basic';
+};
 
 export default function DecisionGamingHub({
   simulationId = '',
@@ -42,14 +49,46 @@ export default function DecisionGamingHub({
   simTitle = 'Strategic Decision Game',
   studentName = '',
   studentId = '',
+  simTier = '',
+  customDecisionGame = null,
 }) {
-  const [tierKey, setTierKey] = useState('basic');
+  const preferredTier = toTierKey(customDecisionGame?.tier || simTier);
+  const [tierKey, setTierKey] = useState(preferredTier);
   const [level, setLevel] = useState(1);
 
-  const tier = TIERS.find((t) => t.key === tierKey) || TIERS[0];
+  useEffect(() => {
+    if (customDecisionGame?.tier || simTier) {
+      setTierKey(toTierKey(customDecisionGame?.tier || simTier));
+      setLevel(1);
+    }
+  }, [customDecisionGame?.tier, simTier]);
+
+  const tiers = customDecisionGame
+    ? DEFAULT_TIERS.map((t) =>
+        t.key === preferredTier
+          ? {
+              ...t,
+              tagline: customDecisionGame.tagline || t.tagline,
+              levels: [
+                {
+                  n: 1,
+                  title: customDecisionGame.title || `${t.name} Decision Simulation`,
+                  sub: customDecisionGame.tagline || simTitle,
+                  ready: true,
+                },
+              ],
+            }
+          : {
+              ...t,
+              levels: [{ n: 1, title: 'Level 1', sub: `Configured for ${preferredTier.toUpperCase()} tier`, ready: false }],
+            }
+      )
+    : DEFAULT_TIERS;
+
+  const tier = tiers.find((t) => t.key === tierKey) || tiers[0];
   const activeLevel = tier.levels.find((l) => l.n === level) || tier.levels[0];
 
-  // Level 1 state lives at the root of `value`; Level 2 (ACPL) is namespaced under `value.acpl`
+  // Level 1 (or custom simulation) state lives at the root of `value`; Level 2 (ACPL) is namespaced under `value.acpl`
   const acplValue = value?.acpl || initialAcplState();
 
   const handleLevel1Change = (next) => {
@@ -72,7 +111,7 @@ export default function DecisionGamingHub({
         <p className="muted" style={{ margin: '0 0 12px', fontSize: 13 }}>{tier.tagline}</p>
 
         <div className="row lab-tabs" style={{ marginBottom: 12 }}>
-          {TIERS.map((t) => (
+          {tiers.map((t) => (
             <button key={t.key} type="button" className={`btn ${tierKey === t.key ? '' : 'light'}`} onClick={() => pickTier(t.key)}>
               {t.name}
             </button>
@@ -111,7 +150,20 @@ export default function DecisionGamingHub({
         </div>
       </div>
 
-      {tierKey === 'basic' && activeLevel.n === 1 && (
+      {customDecisionGame && tierKey === preferredTier && (
+        <DecisionGame
+          value={value}
+          onChange={handleLevel1Change}
+          readOnly={readOnly}
+          maxRounds={customDecisionGame.maxRounds || maxRounds}
+          simTitle={customDecisionGame.title || simTitle}
+          studentName={studentName}
+          studentId={studentId}
+          customConfig={customDecisionGame}
+        />
+      )}
+
+      {!customDecisionGame && tierKey === 'basic' && activeLevel.n === 1 && (
         <DecisionGame
           value={value}
           onChange={handleLevel1Change}
@@ -123,7 +175,7 @@ export default function DecisionGamingHub({
         />
       )}
 
-      {tierKey === 'basic' && activeLevel.n === 2 && (
+      {!customDecisionGame && tierKey === 'basic' && activeLevel.n === 2 && (
         <AcplGame
           simulationId={simulationId}
           value={acplValue}
@@ -140,10 +192,14 @@ export default function DecisionGamingHub({
         />
       )}
 
-      {!(tierKey === 'basic') && (
+      {!(customDecisionGame ? tierKey === preferredTier : tierKey === 'basic') && (
         <div className="card" style={{ textAlign: 'center', padding: 36 }}>
           <h3 style={{ marginBottom: 6 }}>{tier.name} tier is coming soon</h3>
-          <p className="muted" style={{ margin: 0 }}>New levels are being prepared. Continue with Basic Level 1 or Level 2 in the meantime.</p>
+          <p className="muted" style={{ margin: 0 }}>
+            {customDecisionGame
+              ? `This simulation is configured for the ${preferredTier.toUpperCase()} tier above.`
+              : 'New levels are being prepared. Continue with Basic Level 1 or Level 2 in the meantime.'}
+          </p>
         </div>
       )}
     </div>

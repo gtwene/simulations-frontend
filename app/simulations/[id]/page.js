@@ -975,6 +975,8 @@ function Play() {
           simTitle={sim.title}
           studentName={sid.studentName}
           studentId={sid.studentId}
+          simTier={sim.content?.tier || ''}
+          customDecisionGame={sim.content?.decisionGame || null}
         />
       )}
 
