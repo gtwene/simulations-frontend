@@ -22,18 +22,35 @@ export default function Builder({ simId }) {
   const [docs, setDocs] = useState([]);
   const [f, setF] = useState({ title: '', description: '', subjectId: '', isFree: false, intro: '' });
   const [questions, setQuestions] = useState([newQuestion()]);
+  const [extraContent, setExtraContent] = useState({});
   const [id, setId] = useState(simId || null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [autoAiOnUpload, setAutoAiOnUpload] = useState(true);
+
+  const hydrateSimulation = (s) => {
+    setF({
+      title: s.title || '',
+      description: s.description || '',
+      subjectId: s.subjectId || '',
+      isFree: Boolean(s.isFree),
+      intro: s.content?.intro || '',
+    });
+    const qs = Array.isArray(s.content?.questions) && s.content.questions.length > 0
+      ? s.content.questions.map((q) => ({ ...q, tableText: fromTable(q.tableData) }))
+      : [newQuestion()];
+    setQuestions(qs);
+    const { intro: _i, questions: _q, ...restContent } = s.content || {};
+    setExtraContent(restContent);
+    setDocs(s.documents || []);
+  };
 
   useEffect(() => {
     api('/platform/subjects').then((d) => { setSubjects(d.subjects); if (!simId && d.subjects[0]) setF((p) => ({ ...p, subjectId: d.subjects[0].id })); });
     if (simId)
       api(`/simulations/${simId}`).then((d) => {
-        const s = d.simulation;
-        setF({ title: s.title, description: s.description || '', subjectId: s.subjectId, isFree: s.isFree, intro: s.content?.intro || '' });
-        setQuestions((s.content?.questions || []).map((q) => ({ ...q, tableText: fromTable(q.tableData) })));
-        setDocs(s.documents);
+        hydrateSimulation(d.simulation);
       });
   }, [simId]);
 
@@ -45,6 +62,7 @@ export default function Builder({ simId }) {
     setBusy(true); setMsg('');
     try {
       const content = {
+        ...extraContent,
         intro: f.intro,
         questions: questions.map(({ tableText, ...q }) => ({
           ...q, tableData: toTable(tableText),
@@ -62,11 +80,56 @@ export default function Builder({ simId }) {
     setBusy(false);
   };
 
+  const generateFromDoc = async (targetSimId, docId) => {
+    setAiBusy(true);
+    setMsg('✨ AI is reading the document & learning from existing simulations…');
+    try {
+      const res = await api(`/simulations/${targetSimId}/ai-from-document`, {
+        method: 'POST',
+        body: { documentId: docId },
+      });
+      if (res?.simulation) {
+        hydrateSimulation(res.simulation);
+        setMsg(
+          `✓ AI built and saved this simulation${res.referenceUsed ? ` (modeled after "${res.referenceUsed}")` : ''}! Review below and click Publish when ready.`
+        );
+      }
+    } catch (e) {
+      setMsg(e.message || 'Could not generate simulation from document.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const upload = async (file) => {
-    if (!id) return setMsg('Save the simulation first, then upload documents.');
-    const form = new FormData(); form.append('file', file);
-    try { const d = await api(`/simulations/${id}/documents`, { method: 'POST', form }); setDocs((p) => [...p, d.document]); setMsg(''); }
-    catch (e) { setMsg(e.message); }
+    setMsg('');
+    try {
+      let targetId = id;
+      if (!targetId) {
+        const draftBody = {
+          title: f.title.trim() || file.name.replace(/\.[^.]+$/, ''),
+          description: f.description || '',
+          subjectId: f.subjectId || subjects[0]?.id,
+          isFree: f.isFree,
+          content: { intro: f.intro || '', questions: [] },
+        };
+        const created = await api('/simulations', { method: 'POST', body: draftBody });
+        targetId = created.simulation.id;
+        setId(targetId);
+        router.replace(`/creator/${targetId}/edit`);
+      }
+      const form = new FormData();
+      form.append('file', file);
+      const d = await api(`/simulations/${targetId}/documents`, { method: 'POST', form });
+      setDocs((p) => [...p, d.document]);
+      if (autoAiOnUpload) {
+        await generateFromDoc(targetId, d.document.id);
+      } else {
+        setMsg('Document uploaded ✓ — click "✨ Build Simulation with AI" to auto-generate.');
+      }
+    } catch (e) {
+      setMsg(e.message);
+    }
   };
   const delDoc = async (d) => { await api(`/simulations/documents/${d.id}`, { method: 'DELETE' }); setDocs((p) => p.filter((x) => x.id !== d.id)); };
 
@@ -86,10 +149,23 @@ export default function Builder({ simId }) {
       </div>
 
       <div className="card">
-        <h3>Documents</h3>
-        <p className="muted">Upload case documents, datasets or readings (PDF, Word, Excel, PowerPoint, images — max 15MB).</p>
-        <input type="file" onChange={(e) => e.target.files[0] && upload(e.target.files[0])} />
-        {docs.map((d) => <div className="row" key={d.id}><span className="grow">📄 {d.filename}</span><button className="btn danger" onClick={() => delDoc(d)}>Remove</button></div>)}
+        <h3>Documents &amp; AI Case Builder</h3>
+        <p className="muted">Upload case documents, datasets or readings (PDF, Word, Excel, PowerPoint, images — max 15MB). AI will read your file, learn from your existing simulations (especially the 2nd simulation), and auto-build &amp; save this simulation.</p>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={autoAiOnUpload} onChange={(e) => setAutoAiOnUpload(e.target.checked)} />
+          <span>✨ Automatically build &amp; save simulation with AI when a document is uploaded</span>
+        </label>
+        <input type="file" disabled={aiBusy} onChange={(e) => e.target.files[0] && upload(e.target.files[0])} />
+        {aiBusy && <p className="ok" style={{ marginTop: 8 }}>✨ Analyzing document &amp; generating structured simulation…</p>}
+        {docs.map((d) => (
+          <div className="row" key={d.id} style={{ marginTop: 8, gap: 8 }}>
+            <span className="grow">📄 {d.filename}</span>
+            <button type="button" className="btn accent" disabled={aiBusy || !id} onClick={() => generateFromDoc(id, d.id)}>
+              ✨ Build Simulation with AI
+            </button>
+            <button type="button" className="btn danger" disabled={aiBusy} onClick={() => delDoc(d)}>Remove</button>
+          </div>
+        ))}
       </div>
 
       {questions.map((q, qi) => (
