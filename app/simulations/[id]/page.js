@@ -11,6 +11,7 @@ import RecipientPicker from '@/components/RecipientPicker';
 import AuditBrief from '@/components/AuditBrief';
 import DecisionGamingHub from '@/components/DecisionGamingHub';
 import { initialGameState } from '@/lib/gameEngine';
+import { shuffleWithSeed } from '@/lib/aiSummary';
 import { openSolutionsPdf, openGradedTestPdf, openRunPdf } from '@/lib/solutionsPdf';
 
 function Table({ data }) {
@@ -51,7 +52,7 @@ function Timeline({ data }) {
   );
 }
 
-function QuestionCard({ q, qi, answers, verified, workings, submitted, unlocked, onAnswer, onVerify, onOpenWorkbench }) {
+function QuestionCard({ q, qi, answers, verified, workings, submitted, unlocked, userSeed = 'guest', onAnswer, onVerify, onOpenWorkbench }) {
   return (
     <div className="card" key={q.id}>
       <h3>{q.questionNumber ? `Question ${q.questionNumber}: ` : qi !== undefined ? `${qi + 1}. ` : ''}{q.title}</h3>
@@ -118,7 +119,75 @@ function QuestionCard({ q, qi, answers, verified, workings, submitted, unlocked,
                 )}
               </div>
             );
-          }) : (
+          }) : s.type === 'MULTI_SELECT' && Array.isArray(s.options) ? (() => {
+            const selKey = `select::${q.id}::${s.id}`;
+            const selected = Array.isArray(answers[selKey]) ? answers[selKey] : [];
+            const ver = verified[selKey];
+            const shuffledOptions = shuffleWithSeed(s.options, `${userSeed}::${q.id}::${s.id}`);
+            const toggleOpt = (optId) => {
+              if (submitted) return;
+              const next = selected.includes(optId)
+                ? selected.filter((x) => x !== optId)
+                : [...selected, optId];
+              onAnswer(selKey, next);
+            };
+            return (
+              <div style={{ marginTop: 8 }}>
+                <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>
+                  Select all accurate option(s) from the list below (beware of distractors):
+                </div>
+                <div className="acpl-tile-grid">
+                  {shuffledOptions.map((opt) => {
+                    const on = selected.includes(opt.id);
+                    const isOfficial = unlocked && Array.isArray(s.correctOptions) && s.correctOptions.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={submitted}
+                        onClick={() => toggleOpt(opt.id)}
+                        className={`acpl-tile ${on ? 'is-on' : ''}`}
+                        style={isOfficial ? { borderColor: '#16a34a' } : undefined}
+                        aria-pressed={on}
+                      >
+                        <span className="acpl-tile-box" aria-hidden="true">{on ? '✓' : ''}</span>
+                        <span style={{ flex: 1 }}>
+                          {opt.label}
+                          {isOfficial && <span className="tag good" style={{ marginLeft: 6, fontSize: 10, padding: '1px 5px' }}>Correct</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="row" style={{ marginTop: 8, justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ padding: '6px 14px', fontSize: 12.5 }}
+                    disabled={submitted || selected.length === 0}
+                    onClick={() => onVerify(q, s, null)}
+                  >
+                    Verify Selection ({selected.length})
+                  </button>
+                  {ver && (
+                    <span className={ver.isCorrect ? 'ok' : 'err'} style={{ fontSize: 12.5, fontWeight: 700 }}>
+                      {ver.isCorrect
+                        ? `✓ All ${ver.totalCorrect} correct option(s) identified!`
+                        : `✗ ${ver.correctCount}/${ver.totalCorrect} correct · ${ver.wrongCount} distractor(s) selected`}
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  rows={2}
+                  disabled={submitted}
+                  value={answers[`essay::${q.id}::${s.id}`] ?? ''}
+                  onChange={(e) => onAnswer(`essay::${q.id}::${s.id}`, e.target.value)}
+                  placeholder="Optional justification / explanation…"
+                  style={{ marginTop: 8, fontSize: 13 }}
+                />
+              </div>
+            );
+          })() : (
             <textarea
               rows={5}
               disabled={submitted}
@@ -256,6 +325,16 @@ function Play() {
   };
 
   const verify = async (q, s, t) => {
+    if (!t && s.type === 'MULTI_SELECT') {
+      const selKey = `select::${q.id}::${s.id}`;
+      const selected = Array.isArray(answers[selKey]) ? answers[selKey] : [];
+      const d = await api(`/simulations/${id}/verify`, {
+        method: 'POST',
+        body: { questionId: q.id, subId: s.id, selected },
+      });
+      setVerified((v) => ({ ...v, [selKey]: d }));
+      return;
+    }
     const k = keyOf(q.id, s.id, t.id);
     const d = await api(`/simulations/${id}/verify`, { method: 'POST', body: { questionId: q.id, subId: s.id, targetId: t.id, value: answers[k] } });
     setVerified((p) => ({ ...p, [k]: { isCorrect: d.isCorrect } }));
@@ -577,7 +656,23 @@ function Play() {
       {(sim.description || c.intro || sim.documents.length > 0 || run?.feedback) && (
         <div className="card" style={{ marginBottom: 0 }}>
           {sim.description && <p className="muted" style={{ marginTop: 0 }}>{sim.description}</p>}
-          {c.intro && <p style={{ marginBottom: sim.documents.length ? 10 : 0 }}>{c.intro}</p>}
+          {c.intro && (
+            <div style={{ marginBottom: sim.documents.length ? 10 : 0 }}>
+              {c.intro.split(/\n\s*\n/).map((para, idx, arr) => (
+                <p
+                  key={idx}
+                  style={{
+                    marginTop: idx === 0 ? 0 : 10,
+                    marginBottom: idx === arr.length - 1 ? 0 : 10,
+                    lineHeight: 1.65,
+                    whiteSpace: 'pre-line',
+                  }}
+                >
+                  {para.trim()}
+                </p>
+              ))}
+            </div>
+          )}
           {sim.documents.length > 0 && (
             <div className="row">{sim.documents.map((d) => <button key={d.id} className="btn light" onClick={() => downloadDoc(d)}>📄 {d.filename}</button>)}</div>
           )}
@@ -673,6 +768,7 @@ function Play() {
               workings={workings}
               submitted={submitted}
               unlocked={unlocked}
+              userSeed={user?.id || 'guest'}
               onAnswer={setAnswer}
               onVerify={verify}
               onOpenWorkbench={setActiveWb}
@@ -695,6 +791,7 @@ function Play() {
               workings={workings}
               submitted={submitted}
               unlocked={unlocked}
+              userSeed={user?.id || 'guest'}
               onAnswer={setAnswer}
               onVerify={verify}
               onOpenWorkbench={setActiveWb}
