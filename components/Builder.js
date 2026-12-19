@@ -20,7 +20,7 @@ export default function Builder({ simId }) {
   const router = useRouter();
   const [subjects, setSubjects] = useState([]);
   const [docs, setDocs] = useState([]);
-  const [f, setF] = useState({ title: '', description: '', subjectId: '', isFree: false, intro: '' });
+  const [f, setF] = useState({ title: '', description: '', subjectId: '', tier: 'Basic', isFree: false, intro: '' });
   const [questions, setQuestions] = useState([newQuestion()]);
   const [extraContent, setExtraContent] = useState({});
   const [id, setId] = useState(simId || null);
@@ -34,6 +34,7 @@ export default function Builder({ simId }) {
       title: s.title || '',
       description: s.description || '',
       subjectId: s.subjectId || '',
+      tier: ['Basic', 'Intermediate', 'Expert'].includes(s.content?.tier) ? s.content.tier : 'Basic',
       isFree: Boolean(s.isFree),
       intro: s.content?.intro || '',
     });
@@ -63,6 +64,7 @@ export default function Builder({ simId }) {
     try {
       const content = {
         ...extraContent,
+        tier: f.tier,
         intro: f.intro,
         questions: questions.map(({ tableText, ...q }) => ({
           ...q, tableData: toTable(tableText),
@@ -80,13 +82,13 @@ export default function Builder({ simId }) {
     setBusy(false);
   };
 
-  const generateFromDoc = async (targetSimId, docId) => {
+  const generateFromDoc = async (targetSimId, docId, selectedTier = f.tier) => {
     setAiBusy(true);
-    setMsg('✨ AI is reading the document & learning from existing simulations…');
+    setMsg(`✨ AI is reading the document & building a ${selectedTier}-tier simulation…`);
     try {
       const res = await api(`/simulations/${targetSimId}/ai-from-document`, {
         method: 'POST',
-        body: { documentId: docId },
+        body: { documentId: docId, tier: selectedTier },
       });
       if (res?.simulation) {
         hydrateSimulation(res.simulation);
@@ -111,7 +113,7 @@ export default function Builder({ simId }) {
           description: f.description || '',
           subjectId: f.subjectId || subjects[0]?.id,
           isFree: f.isFree,
-          content: { intro: f.intro || '', questions: [] },
+          content: { tier: f.tier, intro: f.intro || '', questions: [] },
         };
         const created = await api('/simulations', { method: 'POST', body: draftBody });
         targetId = created.simulation.id;
@@ -140,6 +142,20 @@ export default function Builder({ simId }) {
         <label>Title</label><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
         <label>Subject</label>
         <select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <label>Difficulty Tier</label>
+        <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+          {['Basic', 'Intermediate', 'Expert'].map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`btn ${f.tier === t ? 'accent' : 'light'}`}
+              style={{ padding: '6px 14px', fontSize: 12.5 }}
+              onClick={() => setF({ ...f, tier: t })}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
         <label>Short description</label><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
         <label>Introduction / case background</label><textarea rows={4} value={f.intro} onChange={(e) => setF({ ...f, intro: e.target.value })} />
         <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -150,7 +166,21 @@ export default function Builder({ simId }) {
 
       <div className="card">
         <h3>Documents &amp; AI Case Builder</h3>
-        <p className="muted">Upload case documents, datasets or readings (PDF, Word, Excel, PowerPoint, images — max 15MB). AI will read your file, learn from your existing simulations (especially the 2nd simulation), and auto-build &amp; save this simulation.</p>
+        <p className="muted">Upload case documents, datasets or readings (PDF, Word, Excel, PowerPoint, images — max 15MB). Select the tier below, and AI will read your file, learn from your existing simulations (especially the 2nd simulation), and auto-build &amp; save this simulation.</p>
+        <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 10 }}>
+          <span className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>Target Tier:</span>
+          {['Basic', 'Intermediate', 'Expert'].map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`btn ${f.tier === t ? 'accent' : 'light'}`}
+              style={{ padding: '5px 12px', fontSize: 12 }}
+              onClick={() => setF({ ...f, tier: t })}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={autoAiOnUpload} onChange={(e) => setAutoAiOnUpload(e.target.checked)} />
           <span>✨ Automatically build &amp; save simulation with AI when a document is uploaded</span>
