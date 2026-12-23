@@ -397,7 +397,7 @@ function Play() {
 
   const c = sim?.content || {};
   const modules = c.modules || [];
-  const hasAuditLab = Boolean(c.auditLab?.questions?.length);
+  const hasAuditLab = false; // Temporarily hidden (was: Boolean(c.auditLab?.questions?.length))
   const hasGradedTest = Boolean(c.gradedTest?.questions?.length);
   const hasFullSuite = modules.length > 0 || hasAuditLab || hasGradedTest;
   const activeMod = modules.find((m) => m.key === modKey) || modules[0];
@@ -532,8 +532,8 @@ function Play() {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
-  // Compute overall accuracy across cases + audit lab
-  const allCalcTargets = [...(c.questions || []), ...(c.auditLab?.questions || [])].flatMap((q) =>
+  // Compute overall accuracy across cases (and audit lab when enabled)
+  const allCalcTargets = [...(c.questions || []), ...(hasAuditLab ? (c.auditLab?.questions || []) : [])].flatMap((q) =>
     (q.subQuestions || []).filter((s) => s.type === 'CALCULATION').flatMap((s) => (s.targets || []).map((t) => `${q.id}::${s.id}::${t.id}`))
   );
   const auditTargets = (c.auditLab?.questions || []).flatMap((q) =>
@@ -609,7 +609,7 @@ function Play() {
       kpis={[
         {
           label: 'Verified Answers',
-          sub: 'Cases + Audit Lab',
+          sub: hasAuditLab ? 'Cases + Audit Lab' : 'Case Questions',
           value: `${totalCorrect}/${allCalcTargets.length}`,
           badge: `${accuracyPct}%`,
           foot: `${allCalcTargets.length - totalCorrect} remaining`,
@@ -617,16 +617,18 @@ function Play() {
           bg: '#eff6ff',
           icon: '✓'
         },
-        {
-          label: 'Audit Lab',
-          sub: '19-metric benchmark',
-          value: `${auditCorrect}/${auditTargets.length}`,
-          badge: hasAuditLab ? 'Active' : 'N/A',
-          foot: 'Independent working',
-          color: '#06b6d4',
-          bg: '#ecfeff',
-          icon: '📊'
-        },
+        ...(hasAuditLab
+          ? [{
+              label: 'Audit Lab',
+              sub: '19-metric benchmark',
+              value: `${auditCorrect}/${auditTargets.length}`,
+              badge: 'Active',
+              foot: 'Independent working',
+              color: '#06b6d4',
+              bg: '#ecfeff',
+              icon: '📊'
+            }]
+          : []),
         {
           label: 'Decision Net Profit',
           sub: `Round ${gameState?.currentRound || 1}`,
