@@ -26,7 +26,86 @@ import {
   evaluateSheffieldGame,
 } from '../lib/sheffieldGameData';
 
-function RecallBlock({ id, state, onUpdate, readOnly }) {
+const CONFETTI_COLORS = ['#7c3aed', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#22d3ee'];
+
+function playGameSfx(type, enabled) {
+  if (!enabled || typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const tone = (freq, start, dur, wave = 'sine', gainVal = 0.08) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now + start);
+      gain.gain.setValueAtTime(gainVal, now + start);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + dur);
+    };
+    if (type === 'click') {
+      tone(520, 0, 0.06, 'triangle', 0.05);
+    } else if (type === 'win') {
+      tone(523.25, 0, 0.11, 'triangle', 0.09);
+      tone(659.25, 0.08, 0.12, 'triangle', 0.09);
+      tone(783.99, 0.16, 0.18, 'triangle', 0.1);
+    } else if (type === 'levelup') {
+      tone(440, 0, 0.09, 'triangle', 0.08);
+      tone(554.37, 0.08, 0.09, 'triangle', 0.08);
+      tone(659.25, 0.16, 0.09, 'triangle', 0.09);
+      tone(880, 0.24, 0.24, 'triangle', 0.11);
+    } else if (type === 'error') {
+      tone(210, 0, 0.14, 'sawtooth', 0.05);
+      tone(175, 0.1, 0.16, 'sawtooth', 0.05);
+    }
+  } catch {
+    // Ignore audio context restrictions
+  }
+}
+
+function getRankTitle(score) {
+  if (score >= 80) return '🏆 Boardroom Master';
+  if (score >= 55) return '🚀 Senior Director';
+  if (score >= 25) return '🧭 Market Strategist';
+  return '🎯 Junior Analyst';
+}
+
+function ChipRow({ options, value, onSelect, checked, expected, readOnly }) {
+  return (
+    <div className="sb-chip-group">
+      {options.map((opt) => {
+        const optVal = typeof opt === 'string' ? opt : opt.value;
+        const optLabel = typeof opt === 'string' ? opt : opt.label;
+        const isActive = value === optVal;
+        const isRight = Array.isArray(expected) ? expected.includes(optVal) : expected === optVal;
+        let cls = 'sb-chip';
+        if (checked && isActive) {
+          cls += isRight ? ' is-correct' : ' is-wrong';
+        } else if (isActive) {
+          cls += ' is-active';
+        }
+        return (
+          <button
+            key={optVal}
+            type="button"
+            disabled={readOnly}
+            className={cls}
+            onClick={() => onSelect(optVal)}
+          >
+            {checked && isActive ? (isRight ? '✓ ' : '✗ ') : ''}
+            {optLabel}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn }) {
   const cfg = RECALL_CHALLENGES[id];
   const rec = state || { input: '', hintsUsed: 0, submitted: false, score: 0 };
   const [shake, setShake] = useState(false);
@@ -35,6 +114,7 @@ function RecallBlock({ id, state, onUpdate, readOnly }) {
     const raw = (overrideText !== undefined ? overrideText : rec.input || '').trim().toLowerCase();
     if (!raw) {
       setShake(true);
+      playGameSfx('error', soundOn);
       setTimeout(() => setShake(false), 380);
       return;
     }
@@ -42,7 +122,10 @@ function RecallBlock({ id, state, onUpdate, readOnly }) {
     const pts = isOk ? Math.max(4, 10 - 2 * (rec.hintsUsed || 0)) : 0;
     if (!isOk) {
       setShake(true);
+      playGameSfx('error', soundOn);
       setTimeout(() => setShake(false), 380);
+    } else {
+      onReward(`+${pts} XP · Recall Nailed!`, true);
     }
     onUpdate({
       ...rec,
@@ -55,17 +138,18 @@ function RecallBlock({ id, state, onUpdate, readOnly }) {
 
   const revealHint = () => {
     if (readOnly || rec.hintsUsed >= 3) return;
+    playGameSfx('click', soundOn);
     onUpdate({ ...rec, hintsUsed: (rec.hintsUsed || 0) + 1 });
   };
 
   const availablePts = Math.max(4, 10 - 2 * (rec.hintsUsed || 0));
 
   return (
-    <div className={`sub sb-pop-in ${shake ? 'sb-shake' : ''}`} style={{ borderColor: rec.submitted ? (rec.isCorrect ? '#10b981' : '#f59e0b') : undefined }}>
+    <div className={`sub sb-pop-in ${shake ? 'sb-shake' : ''}`} style={{ borderColor: rec.submitted ? (rec.isCorrect ? '#10b981' : '#f59e0b') : 'rgba(124,58,237,0.3)' }}>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <span className="tag" style={{ marginRight: 0 }}>Active Recall</span>
+        <span className="tag" style={{ marginRight: 0 }}>⚡ Active Recall Challenge</span>
         <span className="tag gold" style={{ marginRight: 0 }}>
-          {rec.submitted && rec.isCorrect ? `Earned ${rec.score}/10 pts` : `Potential: ${availablePts}/10 pts`}
+          {rec.submitted && rec.isCorrect ? `★ Earned ${rec.score}/10 XP` : `Reward: ${availablePts}/10 XP`}
         </span>
       </div>
       <p style={{ margin: '0 0 10px', fontWeight: 600 }}>{cfg.prompt}</p>
@@ -76,17 +160,18 @@ function RecallBlock({ id, state, onUpdate, readOnly }) {
           disabled={readOnly}
           value={rec.input || ''}
           onChange={(e) => onUpdate({ ...rec, input: e.target.value, submitted: false })}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !readOnly) checkAnswer(); }}
           placeholder="Type the framework name from memory first..."
           style={{ flex: 1, minWidth: 220 }}
         />
         {!readOnly && (
           <>
-            <button type="button" className="btn" onClick={() => checkAnswer()}>
-              Verify Recall
+            <button type="button" className="sb-game-btn" onClick={() => checkAnswer()}>
+              ⚡ Verify Recall
             </button>
             {rec.hintsUsed < 3 && (
               <button type="button" className="btn light" onClick={revealHint}>
-                Hint {rec.hintsUsed + 1}/3 (−2 pts)
+                💡 Hint {rec.hintsUsed + 1}/3 (−2 XP)
               </button>
             )}
           </>
@@ -96,7 +181,7 @@ function RecallBlock({ id, state, onUpdate, readOnly }) {
       {rec.hintsUsed > 0 && (
         <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
           {cfg.hints.slice(0, rec.hintsUsed).map((h, i) => (
-            <div key={i} className="sb-pop-in" style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(124,58,237,0.08)', border: '1px solid rgba(124,58,237,0.22)', fontSize: 13 }}>
+            <div key={i} className="sb-pop-in" style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(124,58,237,0.09)', border: '1px solid rgba(124,58,237,0.24)', fontSize: 13 }}>
               <b>{h.label}:</b>{' '}
               {h.text ? (
                 <span>{h.text}</span>
@@ -121,8 +206,8 @@ function RecallBlock({ id, state, onUpdate, readOnly }) {
       )}
 
       {rec.submitted && (
-        <div className="sb-pop-in" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, background: rec.isCorrect ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)', fontSize: 13 }}>
-          {rec.isCorrect ? `✅ ${cfg.feedbackCorrect}` : `⚠️ ${cfg.feedbackWrong}`}
+        <div className="sb-pop-in" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, background: rec.isCorrect ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)', fontSize: 13, fontWeight: 600 }}>
+          {rec.isCorrect ? `🎉 ${cfg.feedbackCorrect}` : `⚠️ ${cfg.feedbackWrong}`}
         </div>
       )}
     </div>
@@ -139,6 +224,22 @@ export default function SheffieldDecisionGame({
 }) {
   const st = useMemo(() => ({ ...initialSheffieldState(), ...(value || {}) }), [value]);
   const [stageKeyAnim, setStageKeyAnim] = useState(0);
+  const [soundOn, setSoundOn] = useState(true);
+  const [streak, setStreak] = useState(0);
+  const [xpToast, setXpToast] = useState(null);
+  const [confettiBurst, setConfettiBurst] = useState(0);
+
+  const triggerReward = (label, celebrate = false) => {
+    setStreak((s) => s + 1);
+    setXpToast({ id: Date.now(), label });
+    if (celebrate) {
+      setConfettiBurst((c) => c + 1);
+      playGameSfx('win', soundOn);
+    } else {
+      playGameSfx('click', soundOn);
+    }
+    setTimeout(() => setXpToast(null), 1300);
+  };
 
   const patch = (updater) => {
     if (readOnly || !onChange) return;
@@ -146,7 +247,13 @@ export default function SheffieldDecisionGame({
     onChange(next);
   };
 
+  const tapChip = (updater) => {
+    playGameSfx('click', soundOn);
+    patch(updater);
+  };
+
   const goToStage = (n) => {
+    playGameSfx('click', soundOn);
     setStageKeyAnim((k) => k + 1);
     patch({ stage: n, showDashboard: false });
   };
@@ -154,6 +261,10 @@ export default function SheffieldDecisionGame({
   const completeAndNext = (stageNum) => {
     const completed = Array.from(new Set([...(st.completedStages || []), stageNum]));
     setStageKeyAnim((k) => k + 1);
+    setConfettiBurst((c) => c + 1);
+    playGameSfx('levelup', soundOn);
+    setXpToast({ id: Date.now(), label: stageNum >= 9 ? '🏆 Mission Complete!' : `⚡ Stage ${stageNum} Cleared!` });
+    setTimeout(() => setXpToast(null), 1400);
     if (stageNum >= 9) {
       patch({ completedStages: completed, showDashboard: true });
     } else {
@@ -171,57 +282,101 @@ export default function SheffieldDecisionGame({
 
   return (
     <div>
-      {/* Mission Header & Live Scoreboard */}
-      <div className="card" style={{ marginBottom: 14 }}>
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+      {/* Floating XP Toast */}
+      {xpToast && <div key={xpToast.id} className="sb-xp-toast">{xpToast.label}</div>}
+
+      {/* Confetti Particle Burst */}
+      {confettiBurst > 0 && (
+        <div key={confettiBurst} className="sb-confetti-wrap">
+          {Array.from({ length: 18 }, (_, i) => {
+            const angle = (i / 18) * Math.PI * 2;
+            const dist = 50 + (i % 4) * 32;
+            const x = Math.round(Math.cos(angle) * dist);
+            const y = Math.round(Math.sin(angle) * dist * 0.6);
+            return (
+              <span
+                key={i}
+                className="sb-confetti-piece"
+                style={{
+                  left: x,
+                  top: y,
+                  background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+                  animationDelay: `${(i % 5) * 0.04}s`,
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {/* ==================== ARCADE COMMAND CENTER HUD ==================== */}
+      <div className="sb-hud">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, position: 'relative' }}>
           <div>
-            <span className="tag">Baobab Decision Game · Expert Tier</span>
-            <h2 style={{ margin: '6px 0 4px' }}>Sheffield Brew Co. Ltd — Ghana Market Entry</h2>
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              Role: <b>International Marketing Director</b>
+            <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(16,185,129,0.22)', border: '1px solid rgba(16,185,129,0.45)', fontSize: 11, fontWeight: 800 }}>
+                EXPERT MISSION · GHANA ENTRY
+              </span>
+              <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(245,158,11,0.22)', border: '1px solid rgba(245,158,11,0.45)', fontSize: 11, fontWeight: 800 }}>
+                {getRankTitle(evalRes.totalScore)}
+              </span>
+              {streak > 0 && (
+                <span className="sb-pop-in" style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(239,68,68,0.28)', border: '1px solid rgba(248,113,113,0.5)', fontSize: 11, fontWeight: 800 }}>
+                  🔥 {streak}x Combo
+                </span>
+              )}
+            </div>
+            <h2 style={{ margin: '2px 0 4px', color: '#fff' }}>Sheffield Brew Co. Ltd — Boardroom Quest</h2>
+            <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
+              Role: <b style={{ color: '#fff' }}>International Marketing Director</b>
               {studentName ? ` · ${studentName}` : ''}
               {studentId ? ` (${studentId})` : ''} · Attempt #{st.attempts || 1}
             </p>
           </div>
+
           <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-            <div style={{ textAlign: 'right', padding: '6px 12px', borderRadius: 12, background: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.25)' }}>
-              <small className="muted" style={{ display: 'block', fontSize: 11 }}>LIVE SCORE</small>
-              <strong style={{ fontSize: 20, color: '#7c3aed' }}>{evalRes.totalScore} / 100</strong>
+            <div className="sb-hud-stat" style={{ textAlign: 'right' }}>
+              <small style={{ display: 'block', fontSize: 10, letterSpacing: '0.06em', color: '#94a3b8' }}>TOTAL XP</small>
+              <strong style={{ fontSize: 22, color: '#34d399' }}>{evalRes.totalScore} / 100</strong>
             </div>
-            <button type="button" className="btn light" onClick={() => patch({ showDashboard: !st.showDashboard })}>
-              {st.showDashboard ? '← Back to Game' : '📊 Performance Report'}
+            <button type="button" className="sb-hud-btn" onClick={() => setSoundOn((s) => !s)} title="Toggle Game Sound Effects">
+              {soundOn ? '🔊 SFX' : '🔇 Muted'}
+            </button>
+            <button type="button" className="sb-hud-btn" onClick={() => { playGameSfx('click', soundOn); patch({ showDashboard: !st.showDashboard }); }}>
+              {st.showDashboard ? '🎮 Resume' : '📊 Report'}
             </button>
             {!readOnly && (
               <button
                 type="button"
-                className="btn light"
+                className="sb-hud-btn"
                 onClick={() => {
-                  if (window.confirm('Start a new attempt? Your attempt counter will increment so you can measure improvement.')) {
+                  if (window.confirm('Start a new attempt? Your attempt counter will increment so you can beat your previous score.')) {
                     const fresh = initialSheffieldState();
                     fresh.attempts = (st.attempts || 1) + 1;
+                    setStreak(0);
                     onChange(fresh);
                   }
                 }}
               >
-                ↻ New Attempt
+                ↻ Retry
               </button>
             )}
           </div>
         </div>
 
-        {/* Animated Progress Bar */}
-        <div style={{ marginTop: 12 }}>
-          <div className="row" style={{ justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-            <span className="muted">Mission Progress: {st.completedStages?.length || 0} of 9 Decision Games Completed</span>
+        {/* Animated XP Progress Bar */}
+        <div style={{ marginTop: 14, position: 'relative' }}>
+          <div className="row" style={{ justifyContent: 'space-between', fontSize: 12, marginBottom: 5, color: '#e2e8f0' }}>
+            <span>Mission Progress: <b>{st.completedStages?.length || 0} / 9</b> Stages Cleared</span>
             <b>{progressPct}%</b>
           </div>
-          <div className="sb-progress-track">
+          <div className="sb-progress-track" style={{ background: 'rgba(255,255,255,0.14)' }}>
             <div className="sb-progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
         </div>
 
         {/* 9-Node Interactive Mission Map */}
-        <div className="sb-mission-map" style={{ marginTop: 10 }}>
+        <div className="sb-mission-map" style={{ marginTop: 12, position: 'relative' }}>
           {SHEFFIELD_STAGES.map((s) => {
             const isActive = !st.showDashboard && st.stage === s.id;
             const isDone = (st.completedStages || []).includes(s.id);
@@ -230,11 +385,16 @@ export default function SheffieldDecisionGame({
                 key={s.id}
                 type="button"
                 className={`sb-node ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
+                style={{
+                  background: isActive ? 'rgba(124, 58, 237, 0.35)' : isDone ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 23, 42, 0.45)',
+                  color: '#fff',
+                  borderColor: isActive ? '#a78bfa' : isDone ? '#34d399' : 'rgba(255,255,255,0.16)',
+                }}
                 onClick={() => goToStage(s.id)}
               >
-                <div className="row" style={{ justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
-                  <span className="muted">{s.weight}%</span>
-                  <span>{isDone ? '✅' : isActive ? '⚡' : '○'}</span>
+                <div className="row" style={{ justifyContent: 'space-between', fontSize: 11, marginBottom: 2, color: '#cbd5e1' }}>
+                  <span>{s.weight} XP</span>
+                  <span>{isDone ? '✅' : isActive ? '⚡' : '🔒'}</span>
                 </div>
                 <div style={{ fontSize: 12.5, fontWeight: 700 }}>{s.short}</div>
               </button>
@@ -246,17 +406,17 @@ export default function SheffieldDecisionGame({
       {/* PERFORMANCE DASHBOARD VIEW */}
       {st.showDashboard ? (
         <div key="dash" className="card sb-stage-enter">
-          <span className="tag good">Baobab Student Performance Report</span>
-          <h3 style={{ margin: '6px 0 4px' }}>Sheffield Brew Decision Game — Strategic Evaluation</h3>
+          <span className="tag good">🏆 Baobab Student Performance Report</span>
+          <h3 style={{ margin: '6px 0 4px' }}>Sheffield Brew Decision Game — Final Evaluation</h3>
           <p className="muted" style={{ margin: '0 0 16px', fontSize: 13 }}>
             Dual reporting across the 3 Baobab Theoretical Levels and the 9 Sequential Decision Games.
           </p>
 
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', marginBottom: 16 }}>
             <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">OVERALL SCORE</small>
+              <small className="muted">FINAL SCORE &amp; RANK</small>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#7c3aed' }}>{evalRes.totalScore}%</div>
-              <small className="muted">{st.completedStages?.length || 0}/9 Games Completed</small>
+              <small style={{ fontWeight: 700 }}>{getRankTitle(evalRes.totalScore)}</small>
             </div>
             <div className="sub" style={{ marginTop: 0 }}>
               <small className="muted">LEVEL 1 — ANCHOR (15%)</small>
@@ -298,7 +458,7 @@ export default function SheffieldDecisionGame({
                 <div className="row" style={{ justifyContent: 'space-between', marginBottom: 4 }}>
                   <b>{chk.label}</b>
                   <span className={`tag ${chk.ok === true ? 'good' : chk.ok === false ? 'gold' : ''}`} style={{ marginRight: 0 }}>
-                    {chk.ok === true ? 'Coherent' : chk.ok === false ? 'Inconsistency' : 'Pending'}
+                    {chk.ok === true ? '✓ Coherent' : chk.ok === false ? '⚠ Inconsistency' : 'Pending'}
                   </span>
                 </div>
                 <small className="muted">{chk.detail}</small>
@@ -311,31 +471,36 @@ export default function SheffieldDecisionGame({
         <div key={`${st.stage}-${stageKeyAnim}`} className="card sb-stage-enter">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span className="tag" style={{ marginRight: 0 }}>{activeStageMeta.level}</span>
-            <span className="muted" style={{ fontSize: 12 }}>Weight: {activeStageMeta.weight}%</span>
+            <span className="tag gold" style={{ marginRight: 0 }}>Stage Reward: {activeStageMeta.weight} XP</span>
           </div>
           <h3 style={{ margin: '0 0 12px' }}>{activeStageMeta.title}</h3>
 
           {/* ==================== STAGE 1: ANCHOR FRAMEWORK ==================== */}
           {st.stage === 1 && (
             <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <b>Boardroom Briefing:</b> Sheffield Brew’s Board requires a comprehensive strategic marketing plan before approving investment in Ghana — starting with environmental assessment, establishing outcomes, determining strategy, and setting implementation &amp; control mechanisms.
+              <div className="sb-advisor-box">
+                <div className="sb-advisor-avatar">🧑‍💼</div>
+                <div style={{ fontSize: 13.5 }}>
+                  <b>Boardroom Briefing:</b> Sheffield Brew’s Board requires a comprehensive strategic marketing plan before approving investment in Ghana — starting with environmental assessment, establishing outcomes, determining strategy, and setting implementation &amp; control mechanisms.
+                </div>
               </div>
 
               <RecallBlock
                 id="g1_anchor"
                 state={st.recalls?.g1_anchor}
                 readOnly={readOnly}
+                soundOn={soundOn}
+                onReward={triggerReward}
                 onUpdate={(r) => patch({ recalls: { ...st.recalls, g1_anchor: r } })}
               />
 
               {/* Q1b: Decompose & Order */}
               <div className="sub">
-                <b>Q1b. Framework Decomposition &amp; Chronological Sequence</b>
+                <b>Q1b. Build the Chronological Sequence (Pick 6, Dodge 4 Distractors)</b>
                 <p className="muted" style={{ margin: '4px 0 10px', fontSize: 13 }}>
-                  Click the <b>6 true constituent stages</b> in chronological order (beware of the 4 non-stage distractors).
+                  Tap the <b>6 true stages</b> in chronological order. Selected order: <b>{(st.g1?.selectedOrder || []).length}/6</b>
                 </p>
-                <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+                <div className="row" style={{ gap: 8, marginBottom: 8 }}>
                   {G1_ELEMENTS.map((el) => {
                     const idx = (st.g1?.selectedOrder || []).indexOf(el.id);
                     const picked = idx !== -1;
@@ -348,39 +513,36 @@ export default function SheffieldDecisionGame({
                         onClick={() => {
                           const cur = st.g1?.selectedOrder || [];
                           const next = picked ? cur.filter((x) => x !== el.id) : cur.length < 6 ? [...cur, el.id] : cur;
-                          patch({ g1: { ...st.g1, selectedOrder: next, checked: false } });
+                          tapChip({ g1: { ...st.g1, selectedOrder: next, checked: false } });
                         }}
                       >
-                        {picked ? `${idx + 1}. ` : ''}{el.label}
+                        {picked ? `#${idx + 1} · ` : ''}{el.label}
                       </button>
                     );
                   })}
                 </div>
                 {st.g1?.checked && (
-                  <small style={{ color: '#10b981', fontWeight: 600 }}>
-                    Correct sequence: 1. Situation analysis → 2. Objectives → 3. Strategy → 4. Tactics → 5. Action → 6. Control.
+                  <small style={{ color: '#10b981', fontWeight: 700 }}>
+                    ✓ Sequence: 1. Situation analysis → 2. Objectives → 3. Strategy → 4. Tactics → 5. Action → 6. Control.
                   </small>
                 )}
               </div>
 
-              {/* Q1c: Managerial Questions */}
+              {/* Q1c: Tactile Managerial Question Matching */}
               <div className="sub">
-                <b>Q1c. Match Managerial Questions to Framework Stages</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <b>Q1c. Snap Each Managerial Question to Its Stage</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G1_QUESTIONS.map((item) => (
-                    <div key={item.q} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 13.5, flex: 1 }}>{item.q}</span>
-                      <select
-                        disabled={readOnly}
+                    <div key={item.q} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{item.q}</div>
+                      <ChipRow
+                        options={G1_ELEMENTS.filter((x) => x.isReal).map((x) => x.label)}
                         value={st.g1?.matches?.[item.q] || ''}
-                        onChange={(e) => patch({ g1: { ...st.g1, matches: { ...(st.g1?.matches || {}), [item.q]: e.target.value } } })}
-                        style={{ minWidth: 190 }}
-                      >
-                        <option value="">Select stage…</option>
-                        {G1_ELEMENTS.filter((x) => x.isReal).map((x) => (
-                          <option key={x.id} value={x.label}>{x.label}</option>
-                        ))}
-                      </select>
+                        expected={item.answer}
+                        checked={st.g1?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g1: { ...st.g1, matches: { ...(st.g1?.matches || {}), [item.q]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
@@ -388,12 +550,12 @@ export default function SheffieldDecisionGame({
 
               <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
                 {!readOnly && (
-                  <button type="button" className="btn light" onClick={() => patch({ g1: { ...st.g1, checked: true } })}>
-                    Check Game 1
+                  <button type="button" className="btn light" onClick={() => { triggerReward('Stage 1 Checked!', true); patch({ g1: { ...st.g1, checked: true } }); }}>
+                    ✓ Check Answers
                   </button>
                 )}
-                <button type="button" className="btn" onClick={() => completeAndNext(1)}>
-                  Save &amp; Advance to Game 2 →
+                <button type="button" className="sb-game-btn" onClick={() => completeAndNext(1)}>
+                  Clear Stage 1 &amp; Advance →
                 </button>
               </div>
             </div>
@@ -402,88 +564,75 @@ export default function SheffieldDecisionGame({
           {/* ==================== STAGE 2: MACRO ENVIRONMENT ==================== */}
           {st.stage === 2 && (
             <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <b>Business Scenario:</b> Management wants to understand broader national conditions in Ghana beyond its direct control before committing capital.
+              <div className="sb-advisor-box">
+                <div className="sb-advisor-avatar">🌍</div>
+                <div style={{ fontSize: 13.5 }}>
+                  <b>Scenario:</b> Management must diagnose broader national conditions in Ghana beyond Sheffield Brew’s direct control before committing capital.
+                </div>
               </div>
 
               <div className="sub">
-                <b>Q2a. Identify the Analytical Domain</b>
-                <select
-                  disabled={readOnly}
-                  value={st.g2?.domain || ''}
-                  onChange={(e) => patch({ g2: { ...st.g2, domain: e.target.value } })}
-                  style={{ marginTop: 8, width: '100%' }}
-                >
-                  <option value="">Select analytical domain…</option>
-                  <option value="Macro-environmental analysis">Macro-environmental analysis</option>
-                  <option value="Micro-environmental analysis">Micro-environmental analysis</option>
-                  <option value="Product portfolio analysis">Product portfolio analysis</option>
-                  <option value="Internal organisational analysis">Internal organisational analysis</option>
-                  <option value="Industry structure analysis">Industry structure analysis</option>
-                </select>
+                <b>Q2a. Pick the Analytical Domain</b>
+                <div style={{ marginTop: 8 }}>
+                  <ChipRow
+                    options={['Macro-environmental analysis', 'Micro-environmental analysis', 'Product portfolio analysis', 'Internal organisational analysis', 'Industry structure analysis']}
+                    value={st.g2?.domain || ''}
+                    expected="Macro-environmental analysis"
+                    checked={st.g2?.checked}
+                    readOnly={readOnly}
+                    onSelect={(val) => tapChip({ g2: { ...st.g2, domain: val } })}
+                  />
+                </div>
               </div>
 
               <RecallBlock
                 id="g2_framework"
                 state={st.recalls?.g2_framework}
                 readOnly={readOnly}
+                soundOn={soundOn}
+                onReward={triggerReward}
                 onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_framework: r } })}
               />
 
               <div className="sub">
-                <b>Q2d. Classify Ghana Case Indicators</b>
-                <p className="muted" style={{ margin: '4px 0 10px', fontSize: 13 }}>
-                  Assign each Ghana market indicator to its macro-environmental dimension.
-                </p>
-                <div style={{ display: 'grid', gap: 8 }}>
-                  {G2_INDICATORS.map((ind) => {
-                    const val = st.g2?.classifications?.[ind.id] || '';
-                    const isOk = st.g2?.checked && ind.expected.includes(val);
-                    return (
-                      <div key={ind.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                        <span style={{ fontSize: 13, flex: 1 }}>
-                          {st.g2?.checked && (isOk ? '✅ ' : '❌ ')}{ind.text}
-                        </span>
-                        <select
-                          disabled={readOnly}
-                          value={val}
-                          onChange={(e) => patch({ g2: { ...st.g2, classifications: { ...(st.g2?.classifications || {}), [ind.id]: e.target.value } } })}
-                          style={{ minWidth: 165 }}
-                        >
-                          <option value="">Select category…</option>
-                          {['Political', 'Economic', 'Social', 'Technological', 'Environmental', 'Legal'].map((cat) => (
-                            <option key={cat} value={cat}>{cat}</option>
-                          ))}
-                        </select>
-                      </div>
-                    );
-                  })}
+                <b>Q2d. Tag Each Ghana Market Indicator</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                  {G2_INDICATORS.map((ind) => (
+                    <div key={ind.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{ind.text}</div>
+                      <ChipRow
+                        options={['Political', 'Economic', 'Social', 'Technological', 'Environmental', 'Legal']}
+                        value={st.g2?.classifications?.[ind.id] || ''}
+                        expected={ind.expected}
+                        checked={st.g2?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g2: { ...st.g2, classifications: { ...(st.g2?.classifications || {}), [ind.id]: val } } })}
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
 
               <div className="sub">
-                <b>Q2f. Identify the Information Gap in the Case</b>
+                <b>Q2f. Spot the Missing Case Information Gap</b>
                 <p className="muted" style={{ margin: '4px 0 8px', fontSize: 13 }}>
-                  Which macro-environmental dimension is NOT sufficiently addressed in the case and requires further research (water, energy, packaging waste, recycling)?
+                  Which dimension lacks data (water, energy, packaging waste, recycling) and requires further field research?
                 </p>
-                <select
-                  disabled={readOnly}
+                <ChipRow
+                  options={['Political', 'Economic', 'Social', 'Technological', 'Environmental', 'Legal']}
                   value={st.g2?.missingGap || ''}
-                  onChange={(e) => patch({ g2: { ...st.g2, missingGap: e.target.value } })}
-                  style={{ width: '100%' }}
-                >
-                  <option value="">Select missing dimension…</option>
-                  {['Political', 'Economic', 'Social', 'Technological', 'Environmental', 'Legal'].map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
+                  expected="Environmental"
+                  checked={st.g2?.checked}
+                  readOnly={readOnly}
+                  onSelect={(val) => tapChip({ g2: { ...st.g2, missingGap: val } })}
+                />
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(1)}>← Game 1</button>
+                <button type="button" className="btn light" onClick={() => goToStage(1)}>← Stage 1</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => patch({ g2: { ...st.g2, checked: true } })}>Check Game 2</button>}
-                  <button type="button" className="btn" onClick={() => completeAndNext(2)}>Save &amp; Advance to Game 3 →</button>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 2 Checked!', true); patch({ g2: { ...st.g2, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(2)}>Clear Stage 2 &amp; Advance →</button>
                 </div>
               </div>
             </div>
@@ -496,11 +645,13 @@ export default function SheffieldDecisionGame({
                 id="g3_framework"
                 state={st.recalls?.g3_framework}
                 readOnly={readOnly}
+                soundOn={soundOn}
+                onReward={triggerReward}
                 onUpdate={(r) => patch({ recalls: { ...st.recalls, g3_framework: r } })}
               />
 
               <div className="sub">
-                <b>Q3c. Select the 5 Constituent Forces (from 9 mixed concepts)</b>
+                <b>Q3c. Pick the 5 Competitive Forces (from 9 mixed cards)</b>
                 <div className="row" style={{ gap: 8, marginTop: 8 }}>
                   {G3_FORCES_BANK.map((f) => {
                     const on = (st.g3?.selectedForces || []).includes(f.id);
@@ -513,10 +664,10 @@ export default function SheffieldDecisionGame({
                         onClick={() => {
                           const cur = st.g3?.selectedForces || [];
                           const next = on ? cur.filter((x) => x !== f.id) : cur.length < 5 ? [...cur, f.id] : cur;
-                          patch({ g3: { ...st.g3, selectedForces: next } });
+                          tapChip({ g3: { ...st.g3, selectedForces: next } });
                         }}
                       >
-                        {f.label}
+                        {on ? '✓ ' : ''}{f.label}
                       </button>
                     );
                   })}
@@ -524,31 +675,26 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q3d. Classify Ghanaian Beer Industry Indicators</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <b>Q3d. Classify Ghanaian Beer Industry Evidence</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G3_INDICATORS.map((ind) => (
-                    <div key={ind.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 13, flex: 1 }}>
-                        {st.g3?.checked && (st.g3?.classifications?.[ind.id] === ind.expected ? '✅ ' : '❌ ')}{ind.text}
-                      </span>
-                      <select
-                        disabled={readOnly}
+                    <div key={ind.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{ind.text}</div>
+                      <ChipRow
+                        options={G3_FORCES_BANK.filter((x) => x.isReal).map((x) => x.label)}
                         value={st.g3?.classifications?.[ind.id] || ''}
-                        onChange={(e) => patch({ g3: { ...st.g3, classifications: { ...(st.g3?.classifications || {}), [ind.id]: e.target.value } } })}
-                        style={{ minWidth: 210 }}
-                      >
-                        <option value="">Select force…</option>
-                        {G3_FORCES_BANK.filter((x) => x.isReal).map((x) => (
-                          <option key={x.id} value={x.label}>{x.label}</option>
-                        ))}
-                      </select>
+                        expected={ind.expected}
+                        checked={st.g3?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g3: { ...st.g3, classifications: { ...(st.g3?.classifications || {}), [ind.id]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="sub">
-                <b>Q3e. Rate Competitive Intensity (1 = Very Low → 5 = Very High)</b>
+                <b>Q3e. Competitive Intensity Radar Sliders (1 = Very Low → 5 = Very High)</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G3_BENCHMARKS.map((b) => {
                     const val = st.g3?.ratings?.[b.key] ?? 3;
@@ -575,26 +721,29 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q3f. Board Recommendation</b>
-                <select
-                  disabled={readOnly}
-                  value={st.g3?.boardDecision || ''}
-                  onChange={(e) => patch({ g3: { ...st.g3, boardDecision: e.target.value } })}
-                  style={{ marginTop: 8, width: '100%' }}
-                >
-                  <option value="">Select Board conclusion…</option>
-                  <option value="A">A. Ghana is an attractive market with minimal competitive risk.</option>
-                  <option value="B">B. Ghana is unattractive and should be permanently excluded.</option>
-                  <option value="C">C. Ghana offers opportunities but requires a differentiated entry strategy, phased investment &amp; strong local partners.</option>
-                  <option value="D">D. Political stability eliminates competitive risks.</option>
-                </select>
+                <b>Q3f. Final Board Recommendation</b>
+                <div style={{ marginTop: 8 }}>
+                  <ChipRow
+                    options={[
+                      { value: 'A', label: 'A. Minimal competitive risk' },
+                      { value: 'B', label: 'B. Permanently exclude Ghana' },
+                      { value: 'C', label: 'C. Differentiated entry + phased investment + local partners' },
+                      { value: 'D', label: 'D. Political stability removes rivalry risk' },
+                    ]}
+                    value={st.g3?.boardDecision || ''}
+                    expected="C"
+                    checked={st.g3?.checked}
+                    readOnly={readOnly}
+                    onSelect={(val) => tapChip({ g3: { ...st.g3, boardDecision: val } })}
+                  />
+                </div>
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(2)}>← Game 2</button>
+                <button type="button" className="btn light" onClick={() => goToStage(2)}>← Stage 2</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => patch({ g3: { ...st.g3, checked: true } })}>Check Game 3</button>}
-                  <button type="button" className="btn" onClick={() => completeAndNext(3)}>Save &amp; Advance to Game 4 →</button>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 3 Checked!', true); patch({ g3: { ...st.g3, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(3)}>Clear Stage 3 &amp; Advance →</button>
                 </div>
               </div>
             </div>
@@ -616,10 +765,10 @@ export default function SheffieldDecisionGame({
                         className={`sb-pill-btn ${on ? 'is-selected' : ''}`}
                         onClick={() => {
                           const cur = st.g4?.frameworks || [];
-                          patch({ g4: { ...st.g4, frameworks: on ? cur.filter((x) => x !== fw) : [...cur, fw] } });
+                          tapChip({ g4: { ...st.g4, frameworks: on ? cur.filter((x) => x !== fw) : [...cur, fw] } });
                         }}
                       >
-                        {fw}
+                        {on ? '✓ ' : ''}{fw}
                       </button>
                     );
                   })}
@@ -627,52 +776,48 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q4b. Strategic Synthesis — Classify SWOT Cards</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <b>Q4b. Sort Strategic Cards into SWOT Quadrants</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G4_SWOT_CARDS.map((card) => (
-                    <div key={card.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 13, flex: 1 }}>
-                        {st.g4?.checked && (st.g4?.swot?.[card.id] === card.expected ? '✅ ' : '❌ ')}{card.text}
-                      </span>
-                      <select
-                        disabled={readOnly}
+                    <div key={card.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{card.text}</div>
+                      <ChipRow
+                        options={['Strengths', 'Weaknesses', 'Opportunities', 'Threats']}
                         value={st.g4?.swot?.[card.id] || ''}
-                        onChange={(e) => patch({ g4: { ...st.g4, swot: { ...(st.g4?.swot || {}), [card.id]: e.target.value } } })}
-                        style={{ minWidth: 160 }}
-                      >
-                        <option value="">Select quadrant…</option>
-                        {['Strengths', 'Weaknesses', 'Opportunities', 'Threats'].map((q) => <option key={q} value={q}>{q}</option>)}
-                      </select>
+                        expected={card.expected}
+                        checked={st.g4?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g4: { ...st.g4, swot: { ...(st.g4?.swot || {}), [card.id]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="sub">
-                <b>Q4d. TOWS Matrix — Convert Analysis into Strategic Options</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <b>Q4d. TOWS Matrix — Match Strategic Combinations</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G4_TOWS_OPTIONS.map((opt) => (
-                    <div key={opt.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <b style={{ fontSize: 13, minWidth: 195 }}>{opt.pair}</b>
-                      <select
-                        disabled={readOnly}
+                    <div key={opt.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{opt.pair}</div>
+                      <ChipRow
+                        options={G4_TOWS_OPTIONS.map((o) => o.expected)}
                         value={st.g4?.tows?.[opt.id] || ''}
-                        onChange={(e) => patch({ g4: { ...st.g4, tows: { ...(st.g4?.tows || {}), [opt.id]: e.target.value } } })}
-                        style={{ flex: 1 }}
-                      >
-                        <option value="">Select matching TOWS strategy…</option>
-                        {G4_TOWS_OPTIONS.map((o) => <option key={o.id} value={o.expected}>{o.expected}</option>)}
-                      </select>
+                        expected={opt.expected}
+                        checked={st.g4?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g4: { ...st.g4, tows: { ...(st.g4?.tows || {}), [opt.id]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(3)}>← Game 3</button>
+                <button type="button" className="btn light" onClick={() => goToStage(3)}>← Stage 3</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => patch({ g4: { ...st.g4, checked: true } })}>Check Game 4</button>}
-                  <button type="button" className="btn" onClick={() => completeAndNext(4)}>Save &amp; Advance to Game 5 →</button>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 4 Checked!', true); patch({ g4: { ...st.g4, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(4)}>Clear Stage 4 &amp; Advance →</button>
                 </div>
               </div>
             </div>
@@ -685,41 +830,33 @@ export default function SheffieldDecisionGame({
                 id="g5_ansoff"
                 state={st.recalls?.g5_ansoff}
                 readOnly={readOnly}
+                soundOn={soundOn}
+                onReward={triggerReward}
                 onUpdate={(r) => patch({ recalls: { ...st.recalls, g5_ansoff: r } })}
               />
 
               <div className="sub">
-                <b>Q5c. Which Ansoff growth direction describes entering Ghana with existing UK brands?</b>
-                <select
-                  disabled={readOnly}
-                  value={st.g5?.growthDirection || ''}
-                  onChange={(e) => patch({ g5: { ...st.g5, growthDirection: e.target.value } })}
-                  style={{ marginTop: 8, width: '100%' }}
-                >
-                  <option value="">Select growth direction…</option>
-                  <option value="Market penetration">Market penetration</option>
-                  <option value="Market development">Market development</option>
-                  <option value="Product development">Product development</option>
-                  <option value="Diversification">Diversification</option>
-                </select>
+                <b>Q5c. Select the Growth Direction for Entering Ghana with Existing UK Brands</b>
+                <div style={{ marginTop: 8 }}>
+                  <ChipRow
+                    options={['Market penetration', 'Market development', 'Product development', 'Diversification']}
+                    value={st.g5?.growthDirection || ''}
+                    expected="Market development"
+                    checked={st.g5?.checked}
+                    readOnly={readOnly}
+                    onSelect={(val) => tapChip({ g5: { ...st.g5, growthDirection: val } })}
+                  />
+                </div>
               </div>
 
               {/* BCG Interactive Bubble Visual */}
               <div className="sub">
-                <b>Q5d. UK Product Portfolio Assessment (Growth &gt; 8% = High · Relative Share ≥ 1.0 = High)</b>
+                <b>Q5d. UK Portfolio Matrix (Growth &gt; 8% = High · Relative Share ≥ 1.0 = High)</b>
                 <div className="sb-bcg-grid" style={{ marginTop: 10, marginBottom: 12 }}>
-                  <div className="sb-bcg-cell">
-                    <small className="muted" style={{ fontWeight: 700 }}>STAR (High Growth · High Share)</small>
-                  </div>
-                  <div className="sb-bcg-cell">
-                    <small className="muted" style={{ fontWeight: 700 }}>QUESTION MARK (High Growth · Low Share)</small>
-                  </div>
-                  <div className="sb-bcg-cell">
-                    <small className="muted" style={{ fontWeight: 700 }}>CASH COW (Low Growth · High Share)</small>
-                  </div>
-                  <div className="sb-bcg-cell">
-                    <small className="muted" style={{ fontWeight: 700 }}>DOG (Low Growth · Low Share)</small>
-                  </div>
+                  <div className="sb-bcg-cell"><small className="muted" style={{ fontWeight: 700 }}>★ STAR (High Growth · High Share)</small></div>
+                  <div className="sb-bcg-cell"><small className="muted" style={{ fontWeight: 700 }}>❓ QUESTION MARK (High Growth · Low Share)</small></div>
+                  <div className="sb-bcg-cell"><small className="muted" style={{ fontWeight: 700 }}>🐄 CASH COW (Low Growth · High Share)</small></div>
+                  <div className="sb-bcg-cell"><small className="muted" style={{ fontWeight: 700 }}>🐕 DOG (Low Growth · Low Share)</small></div>
                   {G5_BCG_BRANDS.map((b) => {
                     const leftPct = b.share >= 1.0 ? 25 : 75;
                     const topPct = b.growth > 8 ? 28 : 74;
@@ -737,40 +874,36 @@ export default function SheffieldDecisionGame({
                   })}
                 </div>
 
-                <div style={{ display: 'grid', gap: 8 }}>
+                <div style={{ display: 'grid', gap: 10 }}>
                   {G5_BCG_BRANDS.map((b) => (
-                    <div key={b.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 13 }}>
+                    <div key={b.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>
                         <b style={{ color: b.color }}>●</b> {b.name} (£{b.sales}m · {b.growth}% growth · {b.share}x share)
-                      </span>
-                      <select
-                        disabled={readOnly}
+                      </div>
+                      <ChipRow
+                        options={['Star', 'Cash cow', 'Question mark', 'Dog']}
                         value={st.g5?.bcg?.[b.id] || ''}
-                        onChange={(e) => patch({ g5: { ...st.g5, bcg: { ...(st.g5?.bcg || {}), [b.id]: e.target.value } } })}
-                        style={{ minWidth: 165 }}
-                      >
-                        <option value="">Classify brand…</option>
-                        {['Star', 'Cash cow', 'Question mark', 'Dog'].map((q) => <option key={q} value={q}>{q}</option>)}
-                      </select>
+                        expected={b.expected}
+                        checked={st.g5?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g5: { ...st.g5, bcg: { ...(st.g5?.bcg || {}), [b.id]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="sub">
-                <b>Q5e–Q5f. Setting Measurable Marketing Objectives</b>
-                <div className="row" style={{ gap: 10, marginTop: 8, marginBottom: 8 }}>
-                  <select
-                    disabled={readOnly}
+                <b>Q5e–Q5f. Objective-Setting Framework &amp; Measurable Targets</b>
+                <div style={{ marginTop: 8, marginBottom: 10 }}>
+                  <ChipRow
+                    options={['SMART', 'PESTEL', 'BCG']}
                     value={st.g5?.smartFramework || ''}
-                    onChange={(e) => patch({ g5: { ...st.g5, smartFramework: e.target.value } })}
-                    style={{ flex: 1 }}
-                  >
-                    <option value="">Select objective-setting framework…</option>
-                    <option value="SMART">SMART (Specific, Measurable, Achievable, Relevant, Time-bound)</option>
-                    <option value="PESTEL">PESTEL</option>
-                    <option value="BCG">BCG Matrix</option>
-                  </select>
+                    expected="SMART"
+                    checked={st.g5?.checked}
+                    readOnly={readOnly}
+                    onSelect={(val) => tapChip({ g5: { ...st.g5, smartFramework: val } })}
+                  />
                 </div>
                 <div className="row" style={{ gap: 8 }}>
                   {[
@@ -788,7 +921,7 @@ export default function SheffieldDecisionGame({
                         className={`sb-pill-btn ${on ? 'is-selected' : ''}`}
                         onClick={() => {
                           const cur = st.g5?.smartPicked || [];
-                          patch({ g5: { ...st.g5, smartPicked: on ? cur.filter((x) => x !== obj) : [...cur, obj] } });
+                          tapChip({ g5: { ...st.g5, smartPicked: on ? cur.filter((x) => x !== obj) : [...cur, obj] } });
                         }}
                       >
                         {on ? '✓ ' : ''}{obj}
@@ -799,10 +932,10 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(4)}>← Game 4</button>
+                <button type="button" className="btn light" onClick={() => goToStage(4)}>← Stage 4</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => patch({ g5: { ...st.g5, checked: true } })}>Check Game 5</button>}
-                  <button type="button" className="btn" onClick={() => completeAndNext(5)}>Save &amp; Advance to Game 6 →</button>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 5 Checked!', true); patch({ g5: { ...st.g5, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(5)}>Clear Stage 5 &amp; Advance →</button>
                 </div>
               </div>
             </div>
@@ -812,7 +945,7 @@ export default function SheffieldDecisionGame({
           {st.stage === 6 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>6A. Select International Market Entry Mode</b>
+                <b>6A. Choose Your International Market Entry Mode</b>
                 <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', marginTop: 10 }}>
                   {G6_ENTRY_MODES.map((m) => {
                     const on = st.g6?.entryMode === m.id;
@@ -821,17 +954,18 @@ export default function SheffieldDecisionGame({
                         key={m.id}
                         type="button"
                         disabled={readOnly}
-                        onClick={() => patch({ g6: { ...st.g6, entryMode: m.id } })}
+                        onClick={() => tapChip({ g6: { ...st.g6, entryMode: m.id } })}
                         className="sub"
                         style={{
                           marginTop: 0,
                           textAlign: 'left',
                           cursor: 'pointer',
                           borderColor: on ? '#7c3aed' : undefined,
-                          background: on ? 'rgba(124,58,237,0.1)' : undefined,
+                          background: on ? 'rgba(124,58,237,0.14)' : undefined,
+                          boxShadow: on ? '0 4px 14px rgba(124,58,237,0.2)' : undefined,
                         }}
                       >
-                        <b style={{ display: 'block', marginBottom: 4 }}>{m.label}</b>
+                        <b style={{ display: 'block', marginBottom: 4 }}>{on ? '⚡ ' : ''}{m.label}</b>
                         <small className="muted">Capital: {m.capital} · Control: {m.control} · Speed: {m.speed}</small>
                       </button>
                     );
@@ -841,37 +975,32 @@ export default function SheffieldDecisionGame({
 
               <div className="sub">
                 <b>6B. Competitive Strategy (Porter’s Generic Strategies)</b>
-                <select
-                  disabled={readOnly}
-                  value={st.g6?.compStrategy || ''}
-                  onChange={(e) => patch({ g6: { ...st.g6, compStrategy: e.target.value } })}
-                  style={{ marginTop: 8, width: '100%' }}
-                >
-                  <option value="">Select competitive strategy…</option>
-                  <option value="Cost leadership">Cost leadership (Compete via lowest cost)</option>
-                  <option value="Differentiation">Differentiation (Distinctive craft value across market)</option>
-                  <option value="Cost focus">Cost focus (Low cost in narrow niche)</option>
-                  <option value="Differentiation focus">Differentiation focus (Distinctive value in narrow urban/premium niche)</option>
-                </select>
+                <div style={{ marginTop: 8 }}>
+                  <ChipRow
+                    options={['Cost leadership', 'Differentiation', 'Cost focus', 'Differentiation focus']}
+                    value={st.g6?.compStrategy || ''}
+                    expected={['Differentiation', 'Differentiation focus']}
+                    checked={st.g6?.checked}
+                    readOnly={readOnly}
+                    onSelect={(val) => tapChip({ g6: { ...st.g6, compStrategy: val } })}
+                  />
+                </div>
               </div>
 
               <div className="sub">
-                <b>6C. Customer Strategy (STP) — Classify Segmentation Variables</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <b>6C. Customer Strategy (STP) — Tag Segmentation Variables</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G6_SEGMENT_VARS.map((s) => (
-                    <div key={s.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 13, flex: 1 }}>{s.text}</span>
-                      <select
-                        disabled={readOnly}
+                    <div key={s.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{s.text}</div>
+                      <ChipRow
+                        options={['Geographic', 'Demographic', 'Psychographic', 'Behavioural', 'Firmographic (B2B)', 'B2B behavioural']}
                         value={st.g6?.segments?.[s.id] || ''}
-                        onChange={(e) => patch({ g6: { ...st.g6, segments: { ...(st.g6?.segments || {}), [s.id]: e.target.value } } })}
-                        style={{ minWidth: 180 }}
-                      >
-                        <option value="">Select category…</option>
-                        {['Geographic', 'Demographic', 'Psychographic', 'Behavioural', 'Firmographic (B2B)', 'B2B behavioural'].map((c) => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      </select>
+                        expected={s.expected}
+                        checked={st.g6?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g6: { ...st.g6, segments: { ...(st.g6?.segments || {}), [s.id]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
@@ -880,17 +1009,17 @@ export default function SheffieldDecisionGame({
                     type="checkbox"
                     disabled={readOnly}
                     checked={Boolean(st.g6?.underageExcluded)}
-                    onChange={(e) => patch({ g6: { ...st.g6, underageExcluded: e.target.checked } })}
+                    onChange={(e) => tapChip({ g6: { ...st.g6, underageExcluded: e.target.checked } })}
                   />
-                  <span><b>Responsible Alcohol Marketing Compliance:</b> Explicitly exclude underage consumers (&lt;18) and non-compliant segments.</span>
+                  <span><b>Responsible Alcohol Compliance:</b> Exclude underage consumers (&lt;18) and non-compliant segments.</span>
                 </label>
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(5)}>← Game 5</button>
+                <button type="button" className="btn light" onClick={() => goToStage(5)}>← Stage 5</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => patch({ g6: { ...st.g6, checked: true } })}>Check Game 6</button>}
-                  <button type="button" className="btn" onClick={() => completeAndNext(6)}>Save &amp; Advance to Game 7 →</button>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 6 Checked!', true); patch({ g6: { ...st.g6, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(6)}>Clear Stage 6 &amp; Advance →</button>
                 </div>
               </div>
             </div>
@@ -900,20 +1029,19 @@ export default function SheffieldDecisionGame({
           {st.stage === 7 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q7b. Classify Tactical Marketing Mix Decisions (4Ps)</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <b>Q7b. Tag Tactical Marketing Mix Decisions (4Ps)</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G7_4PS_DECISIONS.map((d) => (
-                    <div key={d.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 13, flex: 1 }}>{d.text}</span>
-                      <select
-                        disabled={readOnly}
+                    <div key={d.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{d.text}</div>
+                      <ChipRow
+                        options={['Product', 'Price', 'Place', 'Promotion']}
                         value={st.g7?.decisions?.[d.id] || ''}
-                        onChange={(e) => patch({ g7: { ...st.g7, decisions: { ...(st.g7?.decisions || {}), [d.id]: e.target.value } } })}
-                        style={{ minWidth: 150 }}
-                      >
-                        <option value="">Select 4P…</option>
-                        {['Product', 'Price', 'Place', 'Promotion'].map((p) => <option key={p} value={p}>{p}</option>)}
-                      </select>
+                        expected={d.expected}
+                        checked={st.g7?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g7: { ...st.g7, decisions: { ...(st.g7?.decisions || {}), [d.id]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
@@ -921,19 +1049,18 @@ export default function SheffieldDecisionGame({
 
               <div className="sub">
                 <b>Q7d. Relationship Marketing Shift (4Ps → Customer-Oriented 4Cs)</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G7_4CS_PAIRS.map((pair) => (
-                    <div key={pair.p} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <b style={{ minWidth: 110 }}>{pair.p} →</b>
-                      <select
-                        disabled={readOnly}
+                    <div key={pair.p} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{pair.p} →</div>
+                      <ChipRow
+                        options={G7_4CS_PAIRS.map((x) => x.expected)}
                         value={st.g7?.fourCs?.[pair.p] || ''}
-                        onChange={(e) => patch({ g7: { ...st.g7, fourCs: { ...(st.g7?.fourCs || {}), [pair.p]: e.target.value } } })}
-                        style={{ flex: 1 }}
-                      >
-                        <option value="">Select 4C equivalent…</option>
-                        {G7_4CS_PAIRS.map((x) => <option key={x.p} value={x.expected}>{x.expected}</option>)}
-                      </select>
+                        expected={pair.expected}
+                        checked={st.g7?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g7: { ...st.g7, fourCs: { ...(st.g7?.fourCs || {}), [pair.p]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
@@ -944,18 +1071,18 @@ export default function SheffieldDecisionGame({
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <b>Q7e. GH₵5,000,000 Marketing Budget Allocator (5% increments)</b>
                   {!readOnly && (
-                    <button type="button" className="btn light" onClick={() => patch({ g7: { ...st.g7, budget: { ...G7_DEFAULT_BUDGET } } })}>
-                      Reset to Illustrative (25/10/35/20/10)
+                    <button type="button" className="btn light" onClick={() => tapChip({ g7: { ...st.g7, budget: { ...G7_DEFAULT_BUDGET } } })}>
+                      ↻ Reset (25/10/35/20/10)
                     </button>
                   )}
                 </div>
 
                 <div className="sb-stacked-bar" style={{ marginBottom: 12 }}>
-                  <div className="sb-stacked-seg" style={{ width: `${budget.product}%`, background: '#7c3aed' }} title={`Product: ${budget.product}%`} />
-                  <div className="sb-stacked-seg" style={{ width: `${budget.pricing}%`, background: '#2563eb' }} title={`Pricing: ${budget.pricing}%`} />
-                  <div className="sb-stacked-seg" style={{ width: `${budget.distribution}%`, background: '#10b981' }} title={`Distribution: ${budget.distribution}%`} />
-                  <div className="sb-stacked-seg" style={{ width: `${budget.comms}%`, background: '#f59e0b' }} title={`Comms: ${budget.comms}%`} />
-                  <div className="sb-stacked-seg" style={{ width: `${budget.reserve}%`, background: '#64748b' }} title={`Reserve: ${budget.reserve}%`} />
+                  <div className="sb-stacked-seg" style={{ width: `${budget.product}%`, background: '#7c3aed' }} />
+                  <div className="sb-stacked-seg" style={{ width: `${budget.pricing}%`, background: '#2563eb' }} />
+                  <div className="sb-stacked-seg" style={{ width: `${budget.distribution}%`, background: '#10b981' }} />
+                  <div className="sb-stacked-seg" style={{ width: `${budget.comms}%`, background: '#f59e0b' }} />
+                  <div className="sb-stacked-seg" style={{ width: `${budget.reserve}%`, background: '#64748b' }} />
                 </div>
 
                 {[
@@ -996,10 +1123,10 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(6)}>← Game 6</button>
+                <button type="button" className="btn light" onClick={() => goToStage(6)}>← Stage 6</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => patch({ g7: { ...st.g7, checked: true } })}>Check Game 7</button>}
-                  <button type="button" className="btn" onClick={() => completeAndNext(7)}>Save &amp; Advance to Game 8 →</button>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 7 Checked!', true); patch({ g7: { ...st.g7, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(7)}>Clear Stage 7 &amp; Advance →</button>
                 </div>
               </div>
             </div>
@@ -1038,30 +1165,29 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q8c. Assign Organisational Responsibilities (RACI)</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <b>Q8c. Assign Primary Organisational Owners (RACI)</b>
+                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G8_RACI.map((r) => (
-                    <div key={r.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 13, flex: 1 }}>{r.activity}</span>
-                      <select
-                        disabled={readOnly}
+                    <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.activity}</div>
+                      <ChipRow
+                        options={G8_RACI.map((x) => x.expected)}
                         value={st.g8?.raci?.[r.id] || ''}
-                        onChange={(e) => patch({ g8: { ...st.g8, raci: { ...(st.g8?.raci || {}), [r.id]: e.target.value } } })}
-                        style={{ minWidth: 220 }}
-                      >
-                        <option value="">Select owner…</option>
-                        {G8_RACI.map((x) => <option key={x.id} value={x.expected}>{x.expected}</option>)}
-                      </select>
+                        expected={r.expected}
+                        checked={st.g8?.checked}
+                        readOnly={readOnly}
+                        onSelect={(val) => tapChip({ g8: { ...st.g8, raci: { ...(st.g8?.raci || {}), [r.id]: val } } })}
+                      />
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(7)}>← Game 7</button>
+                <button type="button" className="btn light" onClick={() => goToStage(7)}>← Stage 7</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => patch({ g8: { ...st.g8, checked: true } })}>Check Game 8</button>}
-                  <button type="button" className="btn" onClick={() => completeAndNext(8)}>Save &amp; Advance to Game 9 →</button>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 8 Checked!', true); patch({ g8: { ...st.g8, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(8)}>Clear Stage 8 &amp; Advance →</button>
                 </div>
               </div>
             </div>
@@ -1070,12 +1196,15 @@ export default function SheffieldDecisionGame({
           {/* ==================== STAGE 9: CURRENCY SHOCK & ANALYTICS ==================== */}
           {st.stage === 9 && (
             <div style={{ display: 'grid', gap: 14 }}>
-              {/* Dynamic Currency Shock Simulator */}
               <div className="sub sb-shock-card" style={{ marginTop: 0 }}>
-                <span className="tag gold">⚡ Dynamic Market Event — Currency Shock</span>
-                <h4 style={{ margin: '6px 0 4px' }}>Ghanaian Cedi Depreciation Simulator (Per-Unit Economics)</h4>
+                <div className="sb-ticker-bar">
+                  <span className="sb-ticker-track">
+                    ⚡ BREAKING MARKET SHOCK: GHANAIAN CEDI DEPRECIATION INCREASES IMPORTED LANDED COSTS · RECALCULATE SELLING PRICE &amp; UNIT MARGINS IMMEDIATELY ⚡
+                  </span>
+                </div>
+                <h4 style={{ margin: '4px 0 4px' }}>Dynamic Currency Shock Simulator (Per-Unit Economics)</h4>
                 <p className="muted" style={{ margin: '0 0 12px', fontSize: 13 }}>
-                  Baseline: Local cost GH₵6.00 + FX cost GH₵4.00 = GH₵10.00 landed cost; Net selling price GH₵15.00 → GH₵5.00 contribution. Adjust the FX shock and selling price to evaluate your response.
+                  Baseline: Local cost GH₵6.00 + FX cost GH₵4.00 = GH₵10.00 landed cost; Net selling price GH₵15.00 → GH₵5.00 contribution.
                 </p>
 
                 <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', marginBottom: 12 }}>
@@ -1136,17 +1265,18 @@ export default function SheffieldDecisionGame({
                   </div>
                 </div>
 
-                <select
-                  disabled={readOnly}
+                <ChipRow
+                  options={[
+                    { value: 'Selective price adjustment + local contract brewing', label: 'Selective price adjustment + local contract brewing / sorghum sourcing' },
+                    { value: 'Absorb full loss indefinitely', label: 'Absorb full FX loss indefinitely' },
+                    { value: 'Exit Ghana immediately', label: 'Exit Ghana immediately' },
+                  ]}
                   value={st.g9?.shockDecision || ''}
-                  onChange={(e) => patch({ g9: { ...st.g9, shockDecision: e.target.value } })}
-                  style={{ width: '100%' }}
-                >
-                  <option value="">Select strategic response to currency shock…</option>
-                  <option value="Selective price adjustment + local contract brewing">Selective price adjustment + accelerate local contract brewing / sorghum sourcing</option>
-                  <option value="Absorb full loss indefinitely">Maintain price indefinitely and absorb full FX loss</option>
-                  <option value="Exit Ghana immediately">Exit Ghana immediately without renegotiating supply</option>
-                </select>
+                  expected="Selective price adjustment + local contract brewing"
+                  checked={st.g9?.checked}
+                  readOnly={readOnly}
+                  onSelect={(val) => tapChip({ g9: { ...st.g9, shockDecision: val } })}
+                />
               </div>
 
               {/* Q9b Marketing Analytics Challenge */}
@@ -1218,28 +1348,29 @@ export default function SheffieldDecisionGame({
                 <p className="muted" style={{ margin: '4px 0 8px', fontSize: 13 }}>
                   Reconsidering the selected market entry mode because original assumptions about distribution access were incorrect represents which type of learning?
                 </p>
-                <select
-                  disabled={readOnly}
+                <ChipRow
+                  options={[
+                    { value: 'Single-loop learning', label: 'Single-loop learning (Operational tweak)' },
+                    { value: 'Double-loop learning', label: 'Double-loop learning (Questioning underlying strategy)' },
+                  ]}
                   value={st.g9?.learningType || ''}
-                  onChange={(e) => patch({ g9: { ...st.g9, learningType: e.target.value } })}
-                  style={{ width: '100%' }}
-                >
-                  <option value="">Select learning concept…</option>
-                  <option value="Single-loop learning">Single-loop learning (Operational correction within existing strategy)</option>
-                  <option value="Double-loop learning">Double-loop learning (Questioning underlying strategic assumptions)</option>
-                </select>
+                  expected="Double-loop learning"
+                  checked={st.g9?.checked}
+                  readOnly={readOnly}
+                  onSelect={(val) => tapChip({ g9: { ...st.g9, learningType: val } })}
+                />
               </div>
 
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(8)}>← Game 8</button>
+                <button type="button" className="btn light" onClick={() => goToStage(8)}>← Stage 8</button>
                 <div className="row" style={{ gap: 8 }}>
                   {!readOnly && (
-                    <button type="button" className="btn light" onClick={() => patch({ g9: { ...st.g9, analyticsChecked: true, checked: true } })}>
-                      Verify Analytics
+                    <button type="button" className="btn light" onClick={() => { triggerReward('Analytics Verified!', true); patch({ g9: { ...st.g9, analyticsChecked: true, checked: true } }); }}>
+                      ✓ Verify Analytics
                     </button>
                   )}
-                  <button type="button" className="btn" onClick={() => completeAndNext(9)}>
-                    Finish &amp; View Baobab Report →
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(9)}>
+                    🏆 Finish &amp; View Boardroom Report →
                   </button>
                 </div>
               </div>
