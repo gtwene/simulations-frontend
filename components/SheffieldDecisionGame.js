@@ -503,7 +503,7 @@ export default function SheffieldDecisionGame({
 
               {/* Q1b: Decompose & Order */}
               <div className="sub">
-                <b>Q1b. Build the Chronological Sequence (Pick 6, Dodge 4 Distractors)</b>
+                <b>Q1b. Build the chronological sequence (pick 6, dodge 4 distractors)</b>
                 <p className="muted" style={{ margin: '4px 0 10px', fontSize: 13 }}>
                   Tap the <b>6 true stages</b> in chronological order. Selected order: <b>{(st.g1?.selectedOrder || []).length}/6</b>
                 </p>
@@ -537,13 +537,24 @@ export default function SheffieldDecisionGame({
 
               {/* Q1c: Tactile Managerial Question Matching */}
               <div className="sub">
-                <b>Q1c. Snap Each Managerial Question to Its Stage</b>
+                <b>Q1c. Snap each managerial question to its stage</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G1_QUESTIONS.map((item) => (
                     <div key={item.q} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{item.q}</div>
                       <ChipRow
-                        options={G1_ELEMENTS.filter((x) => x.isReal).map((x) => x.label)}
+                        options={[
+                          'Tactics',
+                          'Brand positioning',
+                          'Situation analysis',
+                          'Market segmentation',
+                          'Control',
+                          'Budget allocation',
+                          'Strategy',
+                          'Objectives',
+                          'Competitive advantage',
+                          'Action',
+                        ]}
                         value={st.g1?.matches?.[item.q] || ''}
                         expected={item.answer}
                         checked={st.g1?.checked}
@@ -557,7 +568,7 @@ export default function SheffieldDecisionGame({
 
               <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="sb-game-btn" onClick={() => completeAndNext(1)}>
-                  Clear Stage 1 &amp; Advance →
+                  Advance →
                 </button>
               </div>
             </div>
@@ -574,7 +585,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q2a. Pick the Analytical Domain</b>
+                <b>Q2a. Pick the analytical domain</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={['Macro-environmental analysis', 'Micro-environmental analysis', 'Product portfolio analysis', 'Internal organisational analysis', 'Industry structure analysis']}
@@ -597,7 +608,7 @@ export default function SheffieldDecisionGame({
               />
 
               <div className="sub">
-                <b>Q2d. Tag Each Ghana Market Indicator</b>
+                <b>Q2d. Tag each Ghana market indicator</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G2_INDICATORS.map((ind) => (
                     <div key={ind.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -616,7 +627,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q2f. Spot the Missing Case Information Gap</b>
+                <b>Q2f. Spot the missing case information gap</b>
                 <p className="muted" style={{ margin: '4px 0 8px', fontSize: 13 }}>
                   Which dimension lacks data (water, energy, packaging waste, recycling) and requires further field research?
                 </p>
@@ -633,7 +644,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(1)}>← Stage 1</button>
                 <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(2)}>Clear Stage 2 &amp; Advance →</button>
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(2)}>Advance →</button>
                 </div>
               </div>
             </div>
@@ -652,7 +663,7 @@ export default function SheffieldDecisionGame({
               />
 
               <div className="sub">
-                <b>Q3c. Pick the 5 Competitive Forces (from 9 mixed cards)</b>
+                <b>Q3c. Pick the 5 competitive forces (from 9 mixed cards)</b>
                 <div className="row" style={{ gap: 8, marginTop: 8 }}>
                   {G3_FORCES_BANK.map((f) => {
                     const on = (st.g3?.selectedForces || []).includes(f.id);
@@ -676,7 +687,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q3d. Classify Ghanaian Beer Industry Evidence</b>
+                <b>Q3d. Classify Ghanaian beer industry evidence</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G3_INDICATORS.map((ind) => (
                     <div key={ind.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -695,7 +706,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q3e. Competitive Intensity Radar Sliders (0 = Unrated · 1 = Very Low → 5 = Very High)</b>
+                <b>Q3e. Competitive intensity radar sliders (0 = unrated · 1 = very low → 5 = very high)</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G3_BENCHMARKS.map((b) => {
                     const val = st.g3?.ratings?.[b.key] ?? 0;
@@ -722,7 +733,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q3f. Final Board Recommendation</b>
+                <b>Q3f. Final board recommendation</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={[
@@ -743,7 +754,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(2)}>← Stage 2</button>
                 <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(3)}>Clear Stage 3 &amp; Advance →</button>
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(3)}>Advance →</button>
                 </div>
               </div>
             </div>
@@ -753,7 +764,7 @@ export default function SheffieldDecisionGame({
           {st.stage === 4 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q4a. Select Relevant Capability &amp; Synthesis Frameworks (Multi-Select)</b>
+                <b>Q4a. Select relevant capability &amp; synthesis frameworks (multi-select)</b>
                 <div className="row" style={{ gap: 8, marginTop: 8 }}>
                   {['SWOT', 'McKinsey 7S', 'VRIO', 'Resource-Based View', 'Porter’s Value Chain', 'BCG Matrix', 'Ansoff Matrix'].map((fw) => {
                     const on = (st.g4?.frameworks || []).includes(fw);
@@ -776,7 +787,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q4b. Sort Strategic Cards into SWOT Quadrants</b>
+                <b>Q4b. Sort strategic cards into SWOT quadrants</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G4_SWOT_CARDS.map((card) => (
                     <div key={card.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -795,7 +806,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q4d. TOWS Matrix — Match Strategic Combinations</b>
+                <b>Q4d. TOWS matrix — match strategic combinations</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G4_TOWS_OPTIONS.map((opt) => (
                     <div key={opt.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -816,7 +827,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(3)}>← Stage 3</button>
                 <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(4)}>Clear Stage 4 &amp; Advance →</button>
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(4)}>Advance →</button>
                 </div>
               </div>
             </div>
@@ -835,7 +846,7 @@ export default function SheffieldDecisionGame({
               />
 
               <div className="sub">
-                <b>Q5c. Select the Growth Direction for Entering Ghana with Existing UK Brands</b>
+                <b>Q5c. Select the growth direction for entering Ghana with existing UK brands</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={['Market penetration', 'Market development', 'Product development', 'Diversification']}
@@ -850,7 +861,7 @@ export default function SheffieldDecisionGame({
 
               {/* BCG Interactive Bubble Visual */}
               <div className="sub">
-                <b>Q5d. UK Portfolio Matrix (Growth &gt; 8% = High · Relative Share ≥ 1.0 = High)</b>
+                <b>Q5d. UK portfolio matrix (growth &gt; 8% = high · relative share ≥ 1.0 = high)</b>
                 <div className="sb-bcg-grid" style={{ marginTop: 10, marginBottom: 12 }}>
                   <div className="sb-bcg-cell"><small className="muted" style={{ fontWeight: 700 }}>★ STAR (High Growth · High Share)</small></div>
                   <div className="sb-bcg-cell"><small className="muted" style={{ fontWeight: 700 }}>❓ QUESTION MARK (High Growth · Low Share)</small></div>
@@ -893,7 +904,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q5e–Q5f. Objective-Setting Framework &amp; Measurable Targets</b>
+                <b>Q5e–Q5f. Objective-setting framework &amp; measurable targets</b>
                 <div style={{ marginTop: 8, marginBottom: 10 }}>
                   <ChipRow
                     options={['SMART', 'PESTEL', 'BCG']}
@@ -933,7 +944,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(4)}>← Stage 4</button>
                 <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(5)}>Clear Stage 5 &amp; Advance →</button>
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(5)}>Advance →</button>
                 </div>
               </div>
             </div>
@@ -943,7 +954,7 @@ export default function SheffieldDecisionGame({
           {st.stage === 6 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>6A. Choose Your International Market Entry Mode</b>
+                <b>6A. Choose your international market entry mode</b>
                 <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', marginTop: 10 }}>
                   {G6_ENTRY_MODES.map((m) => {
                     const on = st.g6?.entryMode === m.id;
@@ -972,7 +983,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>6B. Competitive Strategy (Porter’s Generic Strategies)</b>
+                <b>6B. Competitive strategy (Porter’s generic strategies)</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={[
@@ -991,7 +1002,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>6C. Customer Strategy (STP) — Tag Segmentation Variables</b>
+                <b>6C. Customer strategy (STP) — tag segmentation variables</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G6_SEGMENT_VARS.map((s) => (
                     <div key={s.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -1036,7 +1047,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(5)}>← Stage 5</button>
                 <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(6)}>Clear Stage 6 &amp; Advance →</button>
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(6)}>Advance →</button>
                 </div>
               </div>
             </div>
@@ -1046,7 +1057,7 @@ export default function SheffieldDecisionGame({
           {st.stage === 7 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q7b. Tag Tactical Marketing Mix Decisions (4Ps)</b>
+                <b>Q7b. Tag tactical marketing mix decisions (4Ps)</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G7_4PS_DECISIONS.map((d) => (
                     <div key={d.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -1065,7 +1076,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q7d. Relationship Marketing Shift (4Ps → Customer-Oriented 4Cs)</b>
+                <b>Q7d. Relationship marketing shift (4Ps → customer-oriented 4Cs)</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G7_4CS_PAIRS.map((pair) => (
                     <div key={pair.p} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -1086,7 +1097,7 @@ export default function SheffieldDecisionGame({
               {/* GH₵5M Budget Allocator */}
               <div className="sub">
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <b>Q7e. GH₵5,000,000 Marketing Budget Allocator (5% increments)</b>
+                  <b>Q7e. GH₵5,000,000 marketing budget allocator (5% increments)</b>
                   {!readOnly && (
                     <button type="button" className="btn light" onClick={() => tapChip({ g7: { ...st.g7, budget: { ...G7_DEFAULT_BUDGET } } })}>
                       ↻ Reset (25/10/35/20/10)
@@ -1142,7 +1153,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(6)}>← Stage 6</button>
                 <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(7)}>Clear Stage 7 &amp; Advance →</button>
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(7)}>Advance →</button>
                 </div>
               </div>
             </div>
@@ -1153,7 +1164,7 @@ export default function SheffieldDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                  <b>Q8b. 12-Month Implementation Programme (Interactive Gantt)</b>
+                  <b>Q8b. 12-month implementation programme (interactive Gantt)</b>
                   {!readOnly && (
                     <button
                       type="button"
@@ -1280,7 +1291,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q8c. Assign Primary Organisational Owners (RACI)</b>
+                <b>Q8c. Assign primary organisational owners (RACI)</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G8_RACI.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -1301,7 +1312,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(7)}>← Stage 7</button>
                 <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(8)}>Clear Stage 8 &amp; Advance →</button>
+                  <button type="button" className="sb-game-btn" onClick={() => completeAndNext(8)}>Advance →</button>
                 </div>
               </div>
             </div>
@@ -1396,7 +1407,7 @@ export default function SheffieldDecisionGame({
               {/* Q9b Marketing Analytics Challenge */}
               <div className="sub">
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <b>Q9b. Marketing Analytics Challenge (Q1 → Q2 Performance Dataset)</b>
+                  <b>Q9b. Marketing analytics challenge (Q1 → Q2 performance dataset)</b>
                   {onOpenCalculator && (
                     <button type="button" className="btn light" onClick={onOpenCalculator}>
                       🧮 Calculator
@@ -1458,7 +1469,7 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q9e. Organisational Learning</b>
+                <b>Q9e. Organisational learning</b>
                 <p className="muted" style={{ margin: '4px 0 8px', fontSize: 13 }}>
                   Reconsidering the selected market entry mode because original assumptions about distribution access were incorrect represents which type of learning?
                 </p>
