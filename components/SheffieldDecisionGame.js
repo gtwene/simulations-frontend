@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import SheffieldReportCharts from './SheffieldReportCharts';
 import {
   SHEFFIELD_STAGES,
   RECALL_CHALLENGES,
@@ -434,6 +435,8 @@ export default function SheffieldDecisionGame({
               <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${evalRes.level3Pct}%` }} /></div>
             </div>
           </div>
+
+          <SheffieldReportCharts st={st} evalRes={evalRes} />
 
           <h4>9-Game Mastery Breakdown</h4>
           <div style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
