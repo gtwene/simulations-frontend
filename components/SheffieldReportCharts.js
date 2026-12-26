@@ -155,7 +155,7 @@ export default function SheffieldReportCharts({ st, evalRes }) {
           {G3_BENCHMARKS.map((b, i) => {
             const slotW = innerW / G3_BENCHMARKS.length;
             const cx = padL + i * slotW + slotW / 2;
-            const userVal = Number(ratings[b.key] ?? 3);
+            const userVal = Number(ratings[b.key] ?? 0);
             const uH = (userVal / 5) * innerH;
             const bH = (b.benchmark / 5) * innerH;
             const shortName = ['Entrants', 'Suppliers', 'Buyers', 'Substitutes', 'Rivalry'][i];

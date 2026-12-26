@@ -691,10 +691,10 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q3e. Competitive Intensity Radar Sliders (1 = Very Low → 5 = Very High)</b>
+                <b>Q3e. Competitive Intensity Radar Sliders (0 = Unrated · 1 = Very Low → 5 = Very High)</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G3_BENCHMARKS.map((b) => {
-                    const val = st.g3?.ratings?.[b.key] ?? 3;
+                    const val = st.g3?.ratings?.[b.key] ?? 0;
                     return (
                       <div key={b.key}>
                         <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
@@ -703,7 +703,7 @@ export default function SheffieldDecisionGame({
                         </div>
                         <input
                           type="range"
-                          min={1}
+                          min={0}
                           max={5}
                           step={0.5}
                           disabled={readOnly}
@@ -971,7 +971,12 @@ export default function SheffieldDecisionGame({
                 <b>6B. Competitive Strategy (Porter’s Generic Strategies)</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
-                    options={['Cost leadership', 'Differentiation', 'Cost focus', 'Differentiation focus']}
+                    options={[
+                      { value: 'Cost leadership', label: 'Cost leadership' },
+                      { value: 'Differentiation', label: 'Differentiation' },
+                      { value: 'Cost focus', label: 'Cost focus niche' },
+                      { value: 'Differentiation focus', label: 'Differentiation focus niche' },
+                    ]}
                     value={st.g6?.compStrategy || ''}
                     expected={['Differentiation', 'Differentiation focus']}
                     checked={st.g6?.checked}
