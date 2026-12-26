@@ -4680,3 +4680,174 @@ html[data-theme="dark"] .wb-drawer textarea::placeholder {
 html[data-theme="dark"] .wb-drawer label {
   color: #57534e !important;
 }
+
+/* ============================================================================
+   Baobab / Sheffield Brew Animatic Decision Game Styles & Keyframes
+   ============================================================================ */
+@keyframes sbFadeSlideIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes sbPopIn {
+  0% { opacity: 0; transform: scale(0.92); }
+  70% { transform: scale(1.02); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes sbPulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.32); }
+  50% { box-shadow: 0 0 0 8px rgba(124, 58, 237, 0); }
+}
+@keyframes sbShockFlash {
+  0%, 100% { border-color: #f59e0b; box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+  50% { border-color: #ef4444; box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.14); }
+}
+@keyframes sbShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes sbBubbleFloat {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+  50% { transform: translate(-50%, -50%) translateY(-4px); }
+}
+
+.sb-stage-enter {
+  animation: sbFadeSlideIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sb-pop-in {
+  animation: sbPopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sb-shake {
+  animation: sbShake 0.35s ease-in-out both;
+}
+.sb-shock-card {
+  border: 2px solid #f59e0b !important;
+  animation: sbShockFlash 2.4s ease-in-out infinite;
+}
+
+.sb-mission-map {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 2px 10px;
+  scrollbar-width: thin;
+}
+.sb-node {
+  flex: 0 0 auto;
+  min-width: 108px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.sb-node:hover {
+  transform: translateY(-2px);
+  border-color: #7c3aed;
+}
+.sb-node.is-active {
+  border-color: #7c3aed;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.12), rgba(16, 185, 129, 0.08));
+  animation: sbPulseGlow 2.2s infinite;
+}
+.sb-node.is-done {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.sb-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.sb-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c3aed, #10b981);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sb-pill-btn {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.sb-pill-btn:hover {
+  transform: translateY(-1px);
+  border-color: #7c3aed;
+}
+.sb-pill-btn.is-selected {
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
+}
+
+.sb-bcg-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 130px 130px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--card);
+}
+.sb-bcg-cell {
+  position: relative;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+}
+.sb-bcg-bubble {
+  position: absolute;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 11px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+  animation: sbBubbleFloat 3.4s ease-in-out infinite;
+  transition: transform 0.25s ease;
+}
+.sb-bcg-bubble:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+  z-index: 5;
+}
+
+.sb-gantt-cell {
+  height: 22px;
+  border-radius: 6px;
+  background: var(--line);
+  transition: background 0.3s ease, transform 0.2s ease;
+}
+.sb-gantt-cell.is-on {
+  background: linear-gradient(90deg, #7c3aed, #2563eb);
+}
+
+.sb-stacked-bar {
+  display: flex;
+  height: 22px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.sb-stacked-seg {
+  height: 100%;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import DecisionGame from './DecisionGame';
 import AcplGame from './AcplGame';
+import SheffieldDecisionGame from './SheffieldDecisionGame';
 import { initialAcplState } from '../lib/acplEngine';
 
 const DEFAULT_TIERS = [
@@ -103,6 +104,8 @@ export default function DecisionGamingHub({
     setLevel(1);
   };
 
+  const isSheffield = customDecisionGame?.gameType === 'sheffield_baobab' || simTitle?.toLowerCase().includes('sheffield brew');
+
   return (
     <div>
       <div className="card" style={{ paddingBottom: 14 }}>
@@ -121,7 +124,9 @@ export default function DecisionGamingHub({
         <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
           {tier.levels.map((l) => {
             const on = activeLevel.n === l.n;
-            return (
+            const isSheffield = customDecisionGame?.gameType === 'sheffield_baobab' || simTitle?.toLowerCase().includes('sheffield brew');
+
+  return (
               <button
                 key={l.n}
                 type="button"
@@ -151,16 +156,27 @@ export default function DecisionGamingHub({
       </div>
 
       {customDecisionGame && tierKey === preferredTier && (
-        <DecisionGame
-          value={value}
-          onChange={handleLevel1Change}
-          readOnly={readOnly}
-          maxRounds={customDecisionGame.maxRounds || maxRounds}
-          simTitle={customDecisionGame.title || simTitle}
-          studentName={studentName}
-          studentId={studentId}
-          customConfig={customDecisionGame}
-        />
+        isSheffield ? (
+          <SheffieldDecisionGame
+            value={value?.sheffield}
+            onChange={(nextS) => onChange && onChange({ ...(value || {}), sheffield: nextS })}
+            readOnly={readOnly}
+            onOpenCalculator={onOpenCalculator}
+            studentName={studentName}
+            studentId={studentId}
+          />
+        ) : (
+          <DecisionGame
+            value={value}
+            onChange={handleLevel1Change}
+            readOnly={readOnly}
+            maxRounds={customDecisionGame.maxRounds || maxRounds}
+            simTitle={customDecisionGame.title || simTitle}
+            studentName={studentName}
+            studentId={studentId}
+            customConfig={customDecisionGame}
+          />
+        )
       )}
 
       {!customDecisionGame && tierKey === 'basic' && activeLevel.n === 1 && (
