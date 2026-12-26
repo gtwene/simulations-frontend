@@ -1003,12 +1003,27 @@ export default function SheffieldDecisionGame({
                     </div>
                   ))}
                 </div>
-                <label className="row" style={{ gap: 8, marginTop: 12, cursor: 'pointer', fontSize: 13.5 }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    marginTop: 12,
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    border: st.g6?.underageExcluded ? '1.5px solid #10b981' : '1.5px solid var(--line)',
+                    background: st.g6?.underageExcluded ? 'rgba(16, 185, 129, 0.08)' : 'var(--card)',
+                    cursor: readOnly ? 'default' : 'pointer',
+                    fontSize: 13.5,
+                    transition: 'border-color 0.2s ease, background 0.2s ease',
+                  }}
+                >
                   <input
                     type="checkbox"
                     disabled={readOnly}
                     checked={Boolean(st.g6?.underageExcluded)}
                     onChange={(e) => tapChip({ g6: { ...st.g6, underageExcluded: e.target.checked } })}
+                    style={{ width: 18, height: 18, flex: '0 0 auto', accentColor: '#7c3aed', margin: 0, cursor: readOnly ? 'default' : 'pointer' }}
                   />
                   <span><b>Responsible Alcohol Compliance:</b> Exclude underage consumers (&lt;18) and non-compliant segments.</span>
                 </label>
