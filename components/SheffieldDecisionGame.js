@@ -29,12 +29,16 @@ import {
 
 const CONFETTI_COLORS = ['#7c3aed', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#22d3ee'];
 
+let sharedAudioCtx = null;
+
 function playGameSfx(type, enabled) {
   if (!enabled || typeof window === 'undefined') return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+    const ctx = sharedAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const now = ctx.currentTime;
     const tone = (freq, start, dur, wave = 'sine', gainVal = 0.08) => {
       const osc = ctx.createOscillator();
