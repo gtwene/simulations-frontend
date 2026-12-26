@@ -552,11 +552,6 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
-                {!readOnly && (
-                  <button type="button" className="btn light" onClick={() => { triggerReward('Stage 1 Checked!', true); patch({ g1: { ...st.g1, checked: true } }); }}>
-                    ✓ Check Answers
-                  </button>
-                )}
                 <button type="button" className="sb-game-btn" onClick={() => completeAndNext(1)}>
                   Clear Stage 1 &amp; Advance →
                 </button>
@@ -634,7 +629,6 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(1)}>← Stage 1</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 2 Checked!', true); patch({ g2: { ...st.g2, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(2)}>Clear Stage 2 &amp; Advance →</button>
                 </div>
               </div>
@@ -745,7 +739,6 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(2)}>← Stage 2</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 3 Checked!', true); patch({ g3: { ...st.g3, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(3)}>Clear Stage 3 &amp; Advance →</button>
                 </div>
               </div>
@@ -819,7 +812,6 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(3)}>← Stage 3</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 4 Checked!', true); patch({ g4: { ...st.g4, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(4)}>Clear Stage 4 &amp; Advance →</button>
                 </div>
               </div>
@@ -937,7 +929,6 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(4)}>← Stage 4</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 5 Checked!', true); patch({ g5: { ...st.g5, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(5)}>Clear Stage 5 &amp; Advance →</button>
                 </div>
               </div>
@@ -1021,7 +1012,6 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(5)}>← Stage 5</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 6 Checked!', true); patch({ g6: { ...st.g6, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(6)}>Clear Stage 6 &amp; Advance →</button>
                 </div>
               </div>
@@ -1128,7 +1118,6 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(6)}>← Stage 6</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 7 Checked!', true); patch({ g7: { ...st.g7, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(7)}>Clear Stage 7 &amp; Advance →</button>
                 </div>
               </div>
@@ -1139,10 +1128,75 @@ export default function SheffieldDecisionGame({
           {st.stage === 8 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q8b. 12-Month Implementation Programme (Gantt Visual)</b>
-                <p className="muted" style={{ margin: '4px 0 10px', fontSize: 13 }}>
-                  Commercial pilot launch (Months 7–8) is conditional on FDA/GSA/GRA regulatory clearance (Months 2–5).
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                  <b>Q8b. 12-Month Implementation Programme (Interactive Gantt)</b>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="btn light"
+                      onClick={() => tapChip({ g8: { ...st.g8, gantt: {} } })}
+                    >
+                      ↻ Clear Grid
+                    </button>
+                  )}
+                </div>
+                <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
+                  Pick a colour below and click the month cells (M1–M12) to shade your 12-month schedule. Ensure commercial pilot launch begins after FDA/GSA/GRA regulatory approvals.
                 </p>
+
+                {/* Colour Palette Picker */}
+                {!readOnly && (
+                  <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700 }}>Shade Colour:</span>
+                    {[
+                      { name: 'Purple', hex: '#7c3aed' },
+                      { name: 'Blue', hex: '#2563eb' },
+                      { name: 'Emerald', hex: '#10b981' },
+                      { name: 'Amber', hex: '#f59e0b' },
+                      { name: 'Rose', hex: '#ec4899' },
+                      { name: 'Teal', hex: '#06b6d4' },
+                    ].map((c) => {
+                      const activeColor = st.g8?.ganttColor || '#7c3aed';
+                      const isSel = activeColor === c.hex;
+                      return (
+                        <button
+                          key={c.hex}
+                          type="button"
+                          title={c.name}
+                          onClick={() => tapChip({ g8: { ...st.g8, ganttColor: c.hex } })}
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 999,
+                            border: isSel ? '3px solid var(--ink)' : '2px solid rgba(255,255,255,0.6)',
+                            background: c.hex,
+                            cursor: 'pointer',
+                            transform: isSel ? 'scale(1.15)' : 'scale(1)',
+                            boxShadow: isSel ? `0 0 0 2px ${c.hex}55` : 'none',
+                            transition: 'transform 0.15s ease',
+                          }}
+                        />
+                      );
+                    })}
+                    <label className="row" style={{ gap: 5, fontSize: 12, cursor: 'pointer', marginLeft: 4 }}>
+                      <span>Custom:</span>
+                      <input
+                        type="color"
+                        value={st.g8?.ganttColor?.startsWith('#') ? st.g8.ganttColor : '#7c3aed'}
+                        onChange={(e) => patch({ g8: { ...st.g8, ganttColor: e.target.value } })}
+                        style={{ width: 28, height: 24, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className={`sb-chip ${(st.g8?.ganttColor || '#7c3aed') === 'ERASE' ? 'is-active' : ''}`}
+                      onClick={() => tapChip({ g8: { ...st.g8, ganttColor: 'ERASE' } })}
+                    >
+                      🧹 Eraser
+                    </button>
+                  </div>
+                )}
+
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
@@ -1152,16 +1206,50 @@ export default function SheffieldDecisionGame({
                       </tr>
                     </thead>
                     <tbody>
-                      {G8_GANTT_ACTIVITIES.map((act) => (
-                        <tr key={act.id}>
-                          <td style={{ padding: '6px 8px', fontWeight: 600 }}>{act.name}</td>
-                          {Array.from({ length: 12 }, (_, i) => (
-                            <td key={i} style={{ padding: 2 }}>
-                              <div className={`sb-gantt-cell ${act.months.includes(i + 1) ? 'is-on' : ''}`} />
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
+                      {G8_GANTT_ACTIVITIES.map((act) => {
+                        const row = st.g8?.gantt?.[act.id] || {};
+                        return (
+                          <tr key={act.id}>
+                            <td style={{ padding: '6px 8px', fontWeight: 600 }}>{act.name}</td>
+                            {Array.from({ length: 12 }, (_, i) => {
+                              const m = i + 1;
+                              const cellColor = row[m] || '';
+                              return (
+                                <td key={i} style={{ padding: 2 }}>
+                                  <button
+                                    type="button"
+                                    disabled={readOnly}
+                                    aria-label={`${act.name} Month ${m}`}
+                                    onClick={() => {
+                                      const brush = st.g8?.ganttColor || '#7c3aed';
+                                      const nextRow = { ...row };
+                                      if (brush === 'ERASE' || cellColor === brush) {
+                                        delete nextRow[m];
+                                      } else {
+                                        nextRow[m] = brush;
+                                      }
+                                      tapChip({
+                                        g8: {
+                                          ...st.g8,
+                                          gantt: { ...(st.g8?.gantt || {}), [act.id]: nextRow },
+                                        },
+                                      });
+                                    }}
+                                    className="sb-gantt-cell"
+                                    style={{
+                                      width: '100%',
+                                      border: 'none',
+                                      cursor: readOnly ? 'default' : 'pointer',
+                                      background: cellColor || undefined,
+                                      transform: cellColor ? 'scale(0.98)' : undefined,
+                                    }}
+                                  />
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1189,7 +1277,6 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(7)}>← Stage 7</button>
                 <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 8 Checked!', true); patch({ g8: { ...st.g8, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(8)}>Clear Stage 8 &amp; Advance →</button>
                 </div>
               </div>
@@ -1336,7 +1423,7 @@ export default function SheffieldDecisionGame({
                           type="text"
                           disabled={readOnly}
                           value={raw}
-                          placeholder={q.unit === 'GH₵' ? 'e.g. 1200.00' : 'e.g. 2.27'}
+                          placeholder={q.unit === 'GH₵' ? 'e.g. 0.00' : 'e.g. 0.00%'}
                           onChange={(e) => patch({ g9: { ...st.g9, analytics: { ...(st.g9?.analytics || {}), [q.id]: e.target.value }, analyticsChecked: false } })}
                           style={{ width: 150, textAlign: 'right' }}
                         />
