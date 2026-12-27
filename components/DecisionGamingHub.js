@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import DecisionGame from './DecisionGame';
 import AcplGame from './AcplGame';
 import SheffieldDecisionGame from './SheffieldDecisionGame';
+import AdvocacyDecisionGame from './AdvocacyDecisionGame';
 import { initialAcplState } from '../lib/acplEngine';
 
 const DEFAULT_TIERS = [
@@ -104,7 +105,8 @@ export default function DecisionGamingHub({
     setLevel(1);
   };
 
-  const isSheffield = customDecisionGame?.gameType === 'sheffield_baobab' || simTitle?.toLowerCase().includes('sheffield brew');
+  const isAdvocacy = customDecisionGame?.gameType === 'sheffield_advocacy';
+  const isSheffield = !isAdvocacy && (customDecisionGame?.gameType === 'sheffield_baobab' || simTitle?.toLowerCase().includes('sheffield brew'));
 
   return (
     <div>
@@ -124,7 +126,8 @@ export default function DecisionGamingHub({
         <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
           {tier.levels.map((l) => {
             const on = activeLevel.n === l.n;
-            const isSheffield = customDecisionGame?.gameType === 'sheffield_baobab' || simTitle?.toLowerCase().includes('sheffield brew');
+            const isAdvocacy = customDecisionGame?.gameType === 'sheffield_advocacy';
+  const isSheffield = !isAdvocacy && (customDecisionGame?.gameType === 'sheffield_baobab' || simTitle?.toLowerCase().includes('sheffield brew'));
 
   return (
               <button
@@ -156,7 +159,16 @@ export default function DecisionGamingHub({
       </div>
 
       {customDecisionGame && tierKey === preferredTier && (
-        isSheffield ? (
+        isAdvocacy ? (
+          <AdvocacyDecisionGame
+            value={value?.advocacy}
+            onChange={(nextA) => onChange && onChange({ ...(value || {}), advocacy: nextA })}
+            readOnly={readOnly}
+            onOpenCalculator={onOpenCalculator}
+            studentName={studentName}
+            studentId={studentId}
+          />
+        ) : isSheffield ? (
           <SheffieldDecisionGame
             value={value?.sheffield}
             onChange={(nextS) => onChange && onChange({ ...(value || {}), sheffield: nextS })}
