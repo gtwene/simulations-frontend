@@ -424,17 +424,17 @@ export default function SheffieldDecisionGame({
               <small style={{ fontWeight: 700 }}>{getRankTitle(evalRes.totalScore)}</small>
             </div>
             <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">LEVEL 1 — ANCHOR (15%)</small>
+              <small className="muted">LEVEL 1 — ANCHOR FRAMEWORKS (15%)</small>
               <div style={{ fontSize: 24, fontWeight: 800 }}>{evalRes.level1Pct}%</div>
               <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${evalRes.level1Pct}%` }} /></div>
             </div>
             <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">LEVEL 2 — DOMAINS (30%)</small>
+              <small className="muted">LEVEL 2 — ANALYTICAL DOMAINS (30%)</small>
               <div style={{ fontSize: 24, fontWeight: 800 }}>{evalRes.level2Pct}%</div>
               <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${evalRes.level2Pct}%` }} /></div>
             </div>
             <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">LEVEL 3 — DIAGNOSTICS (55%)</small>
+              <small className="muted">LEVEL 3 — DIAGNOSTIC AND EXECUTION TOOLS (55%)</small>
               <div style={{ fontSize: 24, fontWeight: 800 }}>{evalRes.level3Pct}%</div>
               <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${evalRes.level3Pct}%` }} /></div>
             </div>
