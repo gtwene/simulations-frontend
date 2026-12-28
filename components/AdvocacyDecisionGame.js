@@ -477,7 +477,12 @@ export default function AdvocacyDecisionGame({
                   {G1_RELATIONS.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.text}</div>
-                      <ChipRow options={['Nonmarket', 'Market', 'Both']} value={st.g1?.relations?.[r.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g1: { ...st.g1, relations: { ...(st.g1?.relations || {}), [r.id]: v } } })} />
+                      <ChipRow
+                        options={['Market', 'Internal operational only', 'Nonmarket', 'Philanthropic only', 'Both', 'Private personal']}
+                        value={st.g1?.relations?.[r.id] || ''}
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g1: { ...st.g1, relations: { ...(st.g1?.relations || {}), [r.id]: v } } })}
+                      />
                     </div>
                   ))}
                 </div>
