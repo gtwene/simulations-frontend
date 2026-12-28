@@ -59,6 +59,8 @@ export default function InteractiveBasket3D({
   readOnly = false,
 }) {
   const mountRef = useRef(null);
+  const itemLabelRefs = useRef({});
+  const basketLabelRefs = useRef({});
   const valueRef = useRef(value);
   const onAssignRef = useRef(onAssign);
   const [selectedItemId, setSelectedItemId] = useState(null);
@@ -77,14 +79,14 @@ export default function InteractiveBasket3D({
     if (!container) return undefined;
 
     const width = container.clientWidth || 720;
-    const height = container.clientHeight || 340;
+    const height = container.clientHeight || 440;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0b1024');
 
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 80);
-    camera.position.set(0, 6.8, 8.8);
-    camera.lookAt(0, 0.4, 0);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 80);
+    camera.position.set(0, 5.5, 7.1);
+    camera.lookAt(0, 0.35, 0.1);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
@@ -171,14 +173,14 @@ export default function InteractiveBasket3D({
 
     // Build 3D Pickable Item Crates in the front staging zone
     const tokenMeshes = [];
-    const cols = Math.min(5, Math.max(3, Math.ceil(items.length / 2)));
-    const spacingX = 2.15;
-    const spacingZ = 1.35;
+    const cols = Math.min(4, Math.max(3, Math.ceil(items.length / 3)));
+    const spacingX = 2.45;
+    const spacingZ = 1.45;
     items.forEach((item, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const homeX = (col - (cols - 1) / 2) * spacingX;
-      const homeZ = 1.15 + row * spacingZ;
+      const homeZ = 0.85 + row * spacingZ;
 
       const tex = makeLabelTexture(item.label, '#1e1b4b', '#f8fafc', '#a78bfa');
       const cubeMat = [
@@ -296,7 +298,7 @@ export default function InteractiveBasket3D({
     const resize = () => {
       if (!container) return;
       const w = container.clientWidth || 720;
-      const h = container.clientHeight || 340;
+      const h = container.clientHeight || 440;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -306,43 +308,73 @@ export default function InteractiveBasket3D({
 
     let rafId = 0;
     const clock = new THREE.Clock();
+    const projVec = new THREE.Vector3();
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
       const curVal = valueRef.current || {};
+      const cw = container.clientWidth || 720;
+      const ch = container.clientHeight || 440;
 
       // Position tokens either in their assigned 3D basket or in their home tray
       const countsInBasket = {};
       tokenMeshes.forEach((tok, idx) => {
-        if (dragging && dragging.id === tok.id) return;
         const assignedBasketId = curVal[tok.id];
         const bObj = assignedBasketId ? basketMeshes.find((b) => b.id === assignedBasketId) : null;
-        if (bObj) {
-          const stackIdx = countsInBasket[bObj.id] || 0;
-          countsInBasket[bObj.id] = stackIdx + 1;
-          tok.targetPos.set(
-            bObj.basePos.x + ((stackIdx % 2) - 0.5) * 0.25,
-            0.35 + stackIdx * 0.28,
-            bObj.basePos.z
-          );
-          tok.mesh.scale.lerp(new THREE.Vector3(0.55, 0.55, 0.55), 0.14);
-        } else {
-          tok.targetPos.copy(tok.homePos);
-          tok.targetPos.y += Math.sin(t * 2 + idx) * 0.04;
-          const isSel = activePickedId === tok.id;
-          tok.mesh.scale.lerp(isSel ? new THREE.Vector3(1.08, 1.08, 1.08) : new THREE.Vector3(1, 1, 1), 0.15);
-          if (isSel) tok.targetPos.y += 0.25;
+        if (!(dragging && dragging.id === tok.id)) {
+          if (bObj) {
+            const stackIdx = countsInBasket[bObj.id] || 0;
+            countsInBasket[bObj.id] = stackIdx + 1;
+            tok.targetPos.set(
+              bObj.basePos.x + ((stackIdx % 2) - 0.5) * 0.25,
+              0.35 + stackIdx * 0.28,
+              bObj.basePos.z
+            );
+            tok.mesh.scale.lerp(new THREE.Vector3(0.55, 0.55, 0.55), 0.14);
+          } else {
+            tok.targetPos.copy(tok.homePos);
+            tok.targetPos.y += Math.sin(t * 2 + idx) * 0.04;
+            const isSel = activePickedId === tok.id;
+            tok.mesh.scale.lerp(isSel ? new THREE.Vector3(1.08, 1.08, 1.08) : new THREE.Vector3(1, 1, 1), 0.15);
+            if (isSel) tok.targetPos.y += 0.25;
+          }
+          tok.mesh.position.lerp(tok.targetPos, 0.16);
         }
-        tok.mesh.position.lerp(tok.targetPos, 0.16);
+
+        // Update crisp 2D HTML label overlay position
+        const el = itemLabelRefs.current[tok.id];
+        if (el) {
+          if (bObj && !(dragging && dragging.id === tok.id)) {
+            el.style.opacity = '0';
+          } else {
+            projVec.copy(tok.mesh.position);
+            projVec.y += 0.36;
+            projVec.project(camera);
+            const sx = (projVec.x * 0.5 + 0.5) * cw;
+            const sy = (-projVec.y * 0.5 + 0.5) * ch;
+            el.style.opacity = '1';
+            el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -50%)`;
+          }
+        }
       });
 
-      // Pulse hovered baskets
+      // Pulse hovered baskets & update basket HTML signboards
       basketMeshes.forEach((b) => {
         const hasDrop = Object.values(curVal).includes(b.id);
         b.binMat.opacity = hasDrop ? 0.56 : 0.34;
         const sc = dragging && findBasketAtPointer() === b.id ? 1.12 : 1.0;
         b.group.scale.lerp(new THREE.Vector3(sc, sc, sc), 0.18);
+
+        const bel = basketLabelRefs.current[b.id];
+        if (bel) {
+          projVec.copy(b.basePos);
+          projVec.y += 1.68;
+          projVec.project(camera);
+          const sx = (projVec.x * 0.5 + 0.5) * cw;
+          const sy = (-projVec.y * 0.5 + 0.5) * ch;
+          bel.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -50%)`;
+        }
       });
 
       renderer.render(scene, camera);
@@ -374,7 +406,63 @@ export default function InteractiveBasket3D({
         <span className="tag good" style={{ marginRight: 0 }}>{assignedCount} / {items.length} Dropped</span>
       </div>
 
-      <div ref={mountRef} style={{ width: '100%', height: 340, touchAction: 'none' }} />
+      <div style={{ position: 'relative', width: '100%', height: 440, overflow: 'hidden' }}>
+        <div ref={mountRef} style={{ width: '100%', height: '100%', touchAction: 'none' }} />
+        {/* Crisp Retina HTML Labels Projected Onto 3D Baskets & Blocks */}
+        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+          {baskets.map((b, i) => {
+            const count = Object.values(value || {}).filter((v) => v === b.id).length;
+            const color = b.color || DEFAULT_BASKET_COLORS[i % DEFAULT_BASKET_COLORS.length];
+            return (
+              <div
+                key={b.id}
+                ref={(el) => { basketLabelRefs.current[b.id] = el; }}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  padding: '5px 11px',
+                  borderRadius: 10,
+                  background: 'rgba(15, 23, 42, 0.94)',
+                  border: `2px solid ${hoveredBasketId === b.id ? '#34d399' : color}`,
+                  color: '#fff',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
+                }}
+              >
+                {b.label} {count > 0 ? `(${count})` : ''}
+              </div>
+            );
+          })}
+          {items.map((it) => (
+            <div
+              key={it.id}
+              ref={(el) => { itemLabelRefs.current[it.id] = el; }}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                maxWidth: 185,
+                padding: '6px 10px',
+                borderRadius: 9,
+                background: selectedItemId === it.id ? 'rgba(124, 58, 237, 0.96)' : 'rgba(15, 23, 42, 0.92)',
+                border: `1.5px solid ${selectedItemId === it.id ? '#fbbf24' : '#a78bfa'}`,
+                color: '#f8fafc',
+                fontSize: 11.5,
+                fontWeight: 700,
+                lineHeight: 1.25,
+                textAlign: 'center',
+                boxShadow: '0 6px 16px rgba(0,0,0,0.4)',
+                transition: 'opacity 0.15s ease',
+              }}
+            >
+              {it.label}
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Compact Assignment Tray below 3D canvas */}
       <div style={{ padding: '10px 12px', background: '#0f172a', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
