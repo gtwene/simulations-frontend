@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import SheffieldReportCharts from './SheffieldReportCharts';
 import DecisionScene3D from './DecisionScene3D';
+import InteractiveBasket3D from './InteractiveBasket3D';
 import {
   SHEFFIELD_STAGES,
   RECALL_CHALLENGES,
@@ -645,21 +646,25 @@ export default function SheffieldDecisionGame({
               />
 
               <div className="sub">
-                <b>Q2d. Tag each Ghana market indicator</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G2_INDICATORS.map((ind) => (
-                    <div key={ind.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{ind.text}</div>
-                      <ChipRow
-                        options={['Political', 'Economic', 'Social', 'Technological', 'Environmental', 'Legal']}
-                        value={st.g2?.classifications?.[ind.id] || ''}
-                        expected={ind.expected}
-                        checked={st.g2?.checked}
-                        readOnly={readOnly}
-                        onSelect={(val) => tapChip({ g2: { ...st.g2, classifications: { ...(st.g2?.classifications || {}), [ind.id]: val } } })}
-                      />
-                    </div>
-                  ))}
+                <b>Q2d. Tag each Ghana market indicator (3D Pick &amp; Drop)</b>
+                <div style={{ marginTop: 10 }}>
+                  <InteractiveBasket3D
+                    title="Ghana Macro-Environment 3D Baskets"
+                    readOnly={readOnly}
+                    items={G2_INDICATORS.map((ind) => ({ id: ind.id, label: ind.text }))}
+                    baskets={[
+                      { id: 'Political', label: 'Political', color: '#7c3aed' },
+                      { id: 'Economic', label: 'Economic', color: '#2563eb' },
+                      { id: 'Social', label: 'Social', color: '#10b981' },
+                      { id: 'Technological', label: 'Technological', color: '#06b6d4' },
+                      { id: 'Environmental', label: 'Environmental', color: '#22c55e' },
+                      { id: 'Legal', label: 'Legal', color: '#f59e0b' },
+                    ]}
+                    value={st.g2?.classifications || {}}
+                    onAssign={(itemId, basketId) =>
+                      tapChip({ g2: { ...st.g2, classifications: { ...(st.g2?.classifications || {}), [itemId]: basketId } } })
+                    }
+                  />
                 </div>
               </div>
 
@@ -824,21 +829,23 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="sub">
-                <b>Q4b. Sort strategic cards into SWOT quadrants</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G4_SWOT_CARDS.map((card) => (
-                    <div key={card.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{card.text}</div>
-                      <ChipRow
-                        options={['Strengths', 'Weaknesses', 'Opportunities', 'Threats']}
-                        value={st.g4?.swot?.[card.id] || ''}
-                        expected={card.expected}
-                        checked={st.g4?.checked}
-                        readOnly={readOnly}
-                        onSelect={(val) => tapChip({ g4: { ...st.g4, swot: { ...(st.g4?.swot || {}), [card.id]: val } } })}
-                      />
-                    </div>
-                  ))}
+                <b>Q4b. Sort strategic cards into SWOT quadrants (3D Pick &amp; Drop)</b>
+                <div style={{ marginTop: 10 }}>
+                  <InteractiveBasket3D
+                    title="SWOT 3D Baskets"
+                    readOnly={readOnly}
+                    items={G4_SWOT_CARDS.map((card) => ({ id: card.id, label: card.text }))}
+                    baskets={[
+                      { id: 'Strengths', label: 'Strengths', color: '#10b981' },
+                      { id: 'Weaknesses', label: 'Weaknesses', color: '#f59e0b' },
+                      { id: 'Opportunities', label: 'Opportunities', color: '#2563eb' },
+                      { id: 'Threats', label: 'Threats', color: '#ef4444' },
+                    ]}
+                    value={st.g4?.swot || {}}
+                    onAssign={(itemId, basketId) =>
+                      tapChip({ g4: { ...st.g4, swot: { ...(st.g4?.swot || {}), [itemId]: basketId } } })
+                    }
+                  />
                 </div>
               </div>
 

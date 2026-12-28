@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import AdvocacyReportCharts from './AdvocacyReportCharts';
 import DecisionScene3D from './DecisionScene3D';
+import InteractiveBasket3D from './InteractiveBasket3D';
 import {
   ADVOCACY_UNITS,
   ADVOCACY_STAGES,
@@ -509,20 +510,24 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock id="g1_anchor" state={st.recalls?.g1_anchor} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g1_anchor: r } })} />
               <div className="sub">
-                <b>Q1b. Classify market vs. nonmarket relationships</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {g1Relations.map((r) => (
-                    <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.text}</div>
-                      <ChipRow
-                        seedKey={`${playerSeed}-${r.id}`}
-                        options={['Market', 'Internal operational only', 'Nonmarket', 'Philanthropic only', 'Both', 'Private personal']}
-                        value={st.g1?.relations?.[r.id] || ''}
-                        readOnly={readOnly}
-                        onSelect={(v) => tapChip({ g1: { ...st.g1, relations: { ...(st.g1?.relations || {}), [r.id]: v } } })}
-                      />
-                    </div>
-                  ))}
+                <b>Q1b. Classify market vs. nonmarket relationships (3D Pick &amp; Drop)</b>
+                <div style={{ marginTop: 10 }}>
+                  <InteractiveBasket3D
+                    title="Market vs. Nonmarket 3D Baskets"
+                    readOnly={readOnly}
+                    items={g1Relations.map((r) => ({ id: r.id, label: r.text }))}
+                    baskets={[
+                      { id: 'Market', label: 'Market', color: '#2563eb' },
+                      { id: 'Nonmarket', label: 'Nonmarket', color: '#7c3aed' },
+                      { id: 'Both', label: 'Both', color: '#10b981' },
+                      { id: 'Internal operational only', label: 'Internal only', color: '#64748b' },
+                      { id: 'Philanthropic only', label: 'Philanthropic only', color: '#f59e0b' },
+                    ]}
+                    value={st.g1?.relations || {}}
+                    onAssign={(itemId, basketId) =>
+                      tapChip({ g1: { ...st.g1, relations: { ...(st.g1?.relations || {}), [itemId]: basketId } } })
+                    }
+                  />
                 </div>
               </div>
               <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -631,14 +636,26 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock id="g4_salience" state={st.recalls?.g4_salience} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g4_salience: r } })} />
               <div className="sub">
-                <b>Q4b. Classify the 7 stakeholder claims by P, L, U flags</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {g4Claims.map((c) => (
-                    <div key={c.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{c.text}</div>
-                      <ChipRow seedKey={`${playerSeed}-${c.id}`} options={['Dormant', 'Discretionary', 'Demanding', 'Dominant', 'Dangerous', 'Dependent', 'Definitive', 'Symbolic']} value={st.g4?.claims?.[c.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, claims: { ...(st.g4?.claims || {}), [c.id]: v } } })} />
-                    </div>
-                  ))}
+                <b>Q4b. Classify the 7 stakeholder claims by P, L, U flags (3D Pick &amp; Drop)</b>
+                <div style={{ marginTop: 10 }}>
+                  <InteractiveBasket3D
+                    title="Stakeholder Salience 3D Baskets"
+                    readOnly={readOnly}
+                    items={g4Claims.map((c) => ({ id: c.id, label: c.text }))}
+                    baskets={[
+                      { id: 'Definitive', label: 'Definitive', color: '#10b981' },
+                      { id: 'Dependent', label: 'Dependent', color: '#2563eb' },
+                      { id: 'Dominant', label: 'Dominant', color: '#7c3aed' },
+                      { id: 'Dangerous', label: 'Dangerous', color: '#ef4444' },
+                      { id: 'Discretionary', label: 'Discretionary', color: '#f59e0b' },
+                      { id: 'Demanding', label: 'Demanding', color: '#ec4899' },
+                      { id: 'Dormant', label: 'Dormant', color: '#64748b' },
+                    ]}
+                    value={st.g4?.claims || {}}
+                    onAssign={(itemId, basketId) =>
+                      tapChip({ g4: { ...st.g4, claims: { ...(st.g4?.claims || {}), [itemId]: basketId } } })
+                    }
+                  />
                 </div>
               </div>
               <div className="sub">
