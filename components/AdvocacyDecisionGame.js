@@ -67,10 +67,29 @@ function getRankTitle(score) {
   return '🎯 Responsibility Analyst';
 }
 
-function ChipRow({ options, value, onSelect, readOnly }) {
+function seededShuffle(items, seedStr) {
+  const arr = [...items];
+  let h = 2166136261;
+  const s = String(seedStr || 'baobab');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    const j = Math.abs(h) % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function ChipRow({ options, value, onSelect, readOnly, seedKey = 'default' }) {
+  const shuffled = useMemo(() => seededShuffle(options, seedKey), [options, seedKey]);
   return (
     <div className="sb-chip-group">
-      {options.map((opt) => {
+      {shuffled.map((opt) => {
         const isActive = value === opt;
         return (
           <button
@@ -256,6 +275,11 @@ export default function AdvocacyDecisionGame({
   const activeUnit = ADVOCACY_UNITS.find((u) => u.id === activeStageMeta.unit) || ADVOCACY_UNITS[0];
   const progressPct = Math.round(((st.completedStages?.length || 0) / 21) * 100);
   const violatedGates = evalRes.gates.filter((g) => g.violated);
+  const playerSeed = `${studentId || studentName || 'baobab'}-a${st.attempts || 1}`;
+  const g1Relations = useMemo(() => seededShuffle(G1_RELATIONS, `${playerSeed}-g1r`), [playerSeed]);
+  const g2Statements = useMemo(() => seededShuffle(G2_STATEMENTS, `${playerSeed}-g2s`), [playerSeed]);
+  const g4Claims = useMemo(() => seededShuffle(G4_CLAIMS, `${playerSeed}-g4c`), [playerSeed]);
+  const g12Regulators = useMemo(() => seededShuffle(G12_REGULATORS, `${playerSeed}-g12r`), [playerSeed]);
 
   return (
     <div>
@@ -474,10 +498,11 @@ export default function AdvocacyDecisionGame({
               <div className="sub">
                 <b>Q1b. Classify market vs. nonmarket relationships</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G1_RELATIONS.map((r) => (
+                  {g1Relations.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.text}</div>
                       <ChipRow
+                        seedKey={`${playerSeed}-${r.id}`}
                         options={['Market', 'Internal operational only', 'Nonmarket', 'Philanthropic only', 'Both', 'Private personal']}
                         value={st.g1?.relations?.[r.id] || ''}
                         readOnly={readOnly}
@@ -500,11 +525,12 @@ export default function AdvocacyDecisionGame({
               <div className="sub">
                 <b>Q2a–Q2b. Interpret simulated stakeholder meeting statements</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G2_STATEMENTS.map((s) => (
+                  {g2Statements.map((s) => (
                     <div key={s.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{s.text}</div>
                       <ChipRow
-                        options={['Moral legitimacy', 'Pluralism', 'Pragmatic legitimacy', 'Conflates legal permit with legitimacy', 'Cognitive legitimacy gap']}
+                        seedKey={`${playerSeed}-${s.id}`}
+                        options={['Moral legitimacy', 'Pluralism', 'Shareholder primacy', 'Pragmatic legitimacy', 'Regulatory capture', 'Conflates legal permit with legitimacy', 'Cognitive legitimacy gap']}
                         value={st.g2?.statements?.[s.id] || ''}
                         readOnly={readOnly}
                         onSelect={(v) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [s.id]: v } } })}
@@ -577,7 +603,7 @@ export default function AdvocacyDecisionGame({
               <div className="sub">
                 <b>Q3b. Which response orientation anticipates and prevents harm before legal enforcement?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdap || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdap: v } })} />
+                  <ChipRow seedKey={`${playerSeed}-g3rdap`} options={['Reactive', 'Defensive', 'Transactional', 'Accommodative', 'Discretionary', 'Proactive']} value={st.g3?.rdap || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdap: v } })} />
                 </div>
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -594,10 +620,10 @@ export default function AdvocacyDecisionGame({
               <div className="sub">
                 <b>Q4b. Classify the 7 stakeholder claims by P, L, U flags</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G4_CLAIMS.map((c) => (
+                  {g4Claims.map((c) => (
                     <div key={c.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{c.text}</div>
-                      <ChipRow options={['Dormant', 'Discretionary', 'Demanding', 'Dominant', 'Dangerous', 'Dependent', 'Definitive']} value={st.g4?.claims?.[c.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, claims: { ...(st.g4?.claims || {}), [c.id]: v } } })} />
+                      <ChipRow seedKey={`${playerSeed}-${c.id}`} options={['Dormant', 'Discretionary', 'Demanding', 'Dominant', 'Dangerous', 'Dependent', 'Definitive', 'Symbolic']} value={st.g4?.claims?.[c.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, claims: { ...(st.g4?.claims || {}), [c.id]: v } } })} />
                     </div>
                   ))}
                 </div>
@@ -631,7 +657,7 @@ export default function AdvocacyDecisionGame({
                   {G5_RACI_ROWS.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.decision}</div>
-                      <ChipRow options={G5_RACI_ROWS.map((x) => x.expected)} value={st.g5?.raci?.[r.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [r.id]: v } } })} />
+                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G5_RACI_ROWS.map((x) => x.expected), 'Sales director (A) / Quality lead (R)', 'External auditor (R) / HR manager (A)']} value={st.g5?.raci?.[r.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [r.id]: v } } })} />
                     </div>
                   ))}
                 </div>
@@ -805,10 +831,10 @@ export default function AdvocacyDecisionGame({
               <div className="sub" style={{ marginTop: 0 }}>
                 <b>Q12b. Match each regulatory issue to the Ghanaian institution</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G12_REGULATORS.map((r) => (
+                  {g12Regulators.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.issue}</div>
-                      <ChipRow options={G12_REGULATORS.map((x) => x.expected)} value={st.g12?.regulators?.[r.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
+                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G12_REGULATORS.map((x) => x.expected), 'Water Resources Commission (WRC)', 'National Labour Commission (NLC)']} value={st.g12?.regulators?.[r.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
                     </div>
                   ))}
                 </div>

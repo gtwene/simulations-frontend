@@ -79,10 +79,29 @@ function getRankTitle(score) {
   return '🎯 Junior Analyst';
 }
 
-function ChipRow({ options, value, onSelect, checked, expected, readOnly }) {
+function seededShuffle(items, seedStr) {
+  const arr = [...items];
+  let h = 2166136261;
+  const s = String(seedStr || 'baobab');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    const j = Math.abs(h) % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function ChipRow({ options, value, onSelect, checked, expected, readOnly, seedKey = 'default' }) {
+  const shuffled = useMemo(() => seededShuffle(options, seedKey), [options, seedKey]);
   return (
     <div className="sb-chip-group">
-      {options.map((opt) => {
+      {shuffled.map((opt) => {
         const optVal = typeof opt === 'string' ? opt : opt.value;
         const optLabel = typeof opt === 'string' ? opt : opt.label;
         const isActive = value === optVal;
@@ -284,6 +303,10 @@ export default function SheffieldDecisionGame({
   const shock = calcCurrencyShock(st.g9?.fxIncreasePct ?? 15, st.g9?.sellingPrice ?? 15);
   const budget = st.g7?.budget || G7_DEFAULT_BUDGET;
   const budgetTotal = Object.values(budget).reduce((acc, v) => acc + Number(v || 0), 0);
+  const playerSeed = `${studentId || studentName || 'sb'}-a${st.attempts || 1}`;
+  const g1Elements = useMemo(() => seededShuffle(G1_ELEMENTS, `${playerSeed}-g1e`), [playerSeed]);
+  const g1Questions = useMemo(() => seededShuffle(G1_QUESTIONS, `${playerSeed}-g1q`), [playerSeed]);
+  const g3Forces = useMemo(() => seededShuffle(G3_FORCES_BANK, `${playerSeed}-g3f`), [playerSeed]);
 
   return (
     <div>
@@ -508,7 +531,7 @@ export default function SheffieldDecisionGame({
                   Tap the <b>6 true stages</b> in chronological order. Selected order: <b>{(st.g1?.selectedOrder || []).length}/6</b>
                 </p>
                 <div className="row" style={{ gap: 8, marginBottom: 8 }}>
-                  {G1_ELEMENTS.map((el) => {
+                  {g1Elements.map((el) => {
                     const idx = (st.g1?.selectedOrder || []).indexOf(el.id);
                     const picked = idx !== -1;
                     return (
@@ -539,10 +562,11 @@ export default function SheffieldDecisionGame({
               <div className="sub">
                 <b>Q1c. Snap each managerial question to its stage</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G1_QUESTIONS.map((item) => (
+                  {g1Questions.map((item) => (
                     <div key={item.q} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{item.q}</div>
                       <ChipRow
+                        seedKey={`${playerSeed}-${item.q}`}
                         options={[
                           'Tactics',
                           'Brand positioning',
@@ -665,7 +689,7 @@ export default function SheffieldDecisionGame({
               <div className="sub">
                 <b>Q3c. Pick the 5 competitive forces (from 9 mixed cards)</b>
                 <div className="row" style={{ gap: 8, marginTop: 8 }}>
-                  {G3_FORCES_BANK.map((f) => {
+                  {g3Forces.map((f) => {
                     const on = (st.g3?.selectedForces || []).includes(f.id);
                     return (
                       <button
@@ -812,7 +836,8 @@ export default function SheffieldDecisionGame({
                     <div key={opt.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{opt.pair}</div>
                       <ChipRow
-                        options={G4_TOWS_OPTIONS.map((o) => o.expected)}
+                        seedKey={`${playerSeed}-${opt.id}`}
+                        options={[...G4_TOWS_OPTIONS.map((o) => o.expected), 'Cut promotional spend & exit Ghana before pilot launch', 'Match Guinness Ghana price discounts across all rural outlets']}
                         value={st.g4?.tows?.[opt.id] || ''}
                         expected={opt.expected}
                         checked={st.g4?.checked}
@@ -1082,7 +1107,8 @@ export default function SheffieldDecisionGame({
                     <div key={pair.p} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>{pair.p} →</div>
                       <ChipRow
-                        options={G7_4CS_PAIRS.map((x) => x.expected)}
+                        seedKey={`${playerSeed}-${pair.p}`}
+                        options={[...G7_4CS_PAIRS.map((x) => x.expected), 'Competitor benchmarking', 'Channel conflict margin']}
                         value={st.g7?.fourCs?.[pair.p] || ''}
                         expected={pair.expected}
                         checked={st.g7?.checked}
@@ -1297,7 +1323,8 @@ export default function SheffieldDecisionGame({
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.activity}</div>
                       <ChipRow
-                        options={G8_RACI.map((x) => x.expected)}
+                        seedKey={`${playerSeed}-${r.id}`}
+                        options={[...G8_RACI.map((x) => x.expected), 'External PR agency', 'Warehouse security contractor']}
                         value={st.g8?.raci?.[r.id] || ''}
                         expected={r.expected}
                         checked={st.g8?.checked}
