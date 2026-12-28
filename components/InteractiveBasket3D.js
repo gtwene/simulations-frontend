@@ -78,15 +78,16 @@ export default function InteractiveBasket3D({
     const container = mountRef.current;
     if (!container) return undefined;
 
+    const stageH = items.length > 9 ? 580 : 540;
     const width = container.clientWidth || 720;
-    const height = container.clientHeight || 440;
+    const height = container.clientHeight || stageH;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0b1024');
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 80);
-    camera.position.set(0, 5.5, 7.1);
-    camera.lookAt(0, 0.35, 0.1);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80);
+    camera.position.set(0, 6.3, 8.7);
+    camera.lookAt(0, 0.2, 0.75);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
@@ -182,16 +183,16 @@ export default function InteractiveBasket3D({
       const homeX = (col - (cols - 1) / 2) * spacingX;
       const homeZ = 0.85 + row * spacingZ;
 
-      const tex = makeLabelTexture(item.label, '#1e1b4b', '#f8fafc', '#a78bfa');
-      const cubeMat = [
-        new THREE.MeshStandardMaterial({ color: '#4c1d95', roughness: 0.35 }),
-        new THREE.MeshStandardMaterial({ color: '#4c1d95', roughness: 0.35 }),
-        new THREE.MeshBasicMaterial({ map: tex }), // top face with readable label!
-        new THREE.MeshStandardMaterial({ color: '#312e81', roughness: 0.4 }),
-        new THREE.MeshBasicMaterial({ map: tex }), // front face readable too!
-        new THREE.MeshStandardMaterial({ color: '#4c1d95', roughness: 0.35 }),
-      ];
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.56, 0.86), cubeMat);
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.78, 0.56, 0.86),
+        new THREE.MeshStandardMaterial({
+          color: '#4c1d95',
+          emissive: '#3b0764',
+          emissiveIntensity: 0.45,
+          metalness: 0.4,
+          roughness: 0.3,
+        })
+      );
       mesh.position.set(homeX, 0.35, homeZ);
       mesh.userData = { itemId: item.id };
       scene.add(mesh);
@@ -298,7 +299,7 @@ export default function InteractiveBasket3D({
     const resize = () => {
       if (!container) return;
       const w = container.clientWidth || 720;
-      const h = container.clientHeight || 440;
+      const h = container.clientHeight || stageH;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -315,7 +316,7 @@ export default function InteractiveBasket3D({
       const t = clock.getElapsedTime();
       const curVal = valueRef.current || {};
       const cw = container.clientWidth || 720;
-      const ch = container.clientHeight || 440;
+      const ch = container.clientHeight || stageH;
 
       // Position tokens either in their assigned 3D basket or in their home tray
       const countsInBasket = {};
@@ -406,7 +407,7 @@ export default function InteractiveBasket3D({
         <span className="tag good" style={{ marginRight: 0 }}>{assignedCount} / {items.length} Dropped</span>
       </div>
 
-      <div style={{ position: 'relative', width: '100%', height: 440, overflow: 'hidden' }}>
+      <div style={{ position: 'relative', width: '100%', height: items.length > 9 ? 580 : 540, overflow: 'hidden' }}>
         <div ref={mountRef} style={{ width: '100%', height: '100%', touchAction: 'none' }} />
         {/* Crisp Retina HTML Labels Projected Onto 3D Baskets & Blocks */}
         <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
