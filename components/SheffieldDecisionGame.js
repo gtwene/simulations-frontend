@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import SheffieldReportCharts from './SheffieldReportCharts';
+import DecisionScene3D from './DecisionScene3D';
 import {
   SHEFFIELD_STAGES,
   RECALL_CHALLENGES,
@@ -430,6 +431,18 @@ export default function SheffieldDecisionGame({
           })}
         </div>
       </div>
+
+      <DecisionScene3D
+        title="Sheffield Brew 3D Ghana Boardroom"
+        stageLabel={activeStageMeta.short}
+        score={evalRes.totalScore}
+        progressPct={progressPct}
+        level1Pct={evalRes.level1Pct}
+        level2Pct={evalRes.level2Pct}
+        level3Pct={evalRes.level3Pct}
+        isAlert={st.stage === 9}
+        celebrateKey={confettiBurst}
+      />
 
       {/* PERFORMANCE DASHBOARD VIEW */}
       {st.showDashboard ? (

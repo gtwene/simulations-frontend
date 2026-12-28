@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import AdvocacyReportCharts from './AdvocacyReportCharts';
+import DecisionScene3D from './DecisionScene3D';
 import {
   ADVOCACY_UNITS,
   ADVOCACY_STAGES,
@@ -416,6 +417,18 @@ export default function AdvocacyDecisionGame({
           })}
         </div>
       </div>
+
+      <DecisionScene3D
+        title="Sheffield Brew 3D Corporate Citizenship Stage"
+        stageLabel={activeStageMeta.short}
+        score={evalRes.totalScore}
+        progressPct={progressPct}
+        level1Pct={evalRes.level1Pct}
+        level2Pct={evalRes.level2Pct}
+        level3Pct={evalRes.level3Pct}
+        isAlert={violatedGates.length > 0 || st.stage === 15}
+        celebrateKey={confettiBurst}
+      />
 
       {/* Hard Safety / Legal / Rights Gate Warning */}
       {violatedGates.length > 0 && (
