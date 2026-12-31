@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import { buildAiDecisionSummary } from '../lib/aiSummary';
 import AcplMultiplayerResults from './AcplMultiplayerResults';
+import TextToSpeech from './TextToSpeech';
 import {
   ACPL_MAX_QUARTERS,
   ACPL_BASELINE,
@@ -728,14 +729,21 @@ export default function AcplGame({
             <span className="tag">Business Case</span>
             <h2 style={{ margin: '6px 0 0' }}>Akwaaba Consumer Products Ltd. (ACPL)</h2>
           </div>
-          <button
-            type="button"
-            className="btn light"
-            style={{ padding: '4px 12px', fontSize: 12 }}
-            onClick={() => setShowCaseBrief((v) => !v)}
-          >
-            {showCaseBrief ? 'Hide Case Brief' : 'Show Case Brief'}
-          </button>
+          <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+            <TextToSpeech
+              text="Akwaaba Consumer Products Ltd. (ACPL). ACPL is a hypothetical Ghanaian FMCG company producing fruit-based beverages distributed through supermarkets, retail outlets, convenience stores and online channels. It faces price competition, changing preferences, rising acquisition costs and declining loyalty. The new marketing team must transition from transactional to relationship marketing without compromising sales, share or profitability. Baseline indicators: Market sales volume 500,000 units, value GHS 5,000,000. Company sales volume 80,000 units, value GHS 800,000. Market share 16%."
+              label="Listen to Case"
+              compact
+            />
+            <button
+              type="button"
+              className="btn light"
+              style={{ padding: '4px 12px', fontSize: 12 }}
+              onClick={() => setShowCaseBrief((v) => !v)}
+            >
+              {showCaseBrief ? 'Hide Case Brief' : 'Show Case Brief'}
+            </button>
+          </div>
         </div>
 
         {showCaseBrief && (

@@ -10,6 +10,7 @@ import Calculator from '@/components/Calculator';
 import RecipientPicker from '@/components/RecipientPicker';
 import AuditBrief from '@/components/AuditBrief';
 import DecisionGamingHub from '@/components/DecisionGamingHub';
+import TextToSpeech from '@/components/TextToSpeech';
 import { initialGameState } from '@/lib/gameEngine';
 import { shuffleWithSeed } from '@/lib/aiSummary';
 import { openSolutionsPdf, openGradedTestPdf, openRunPdf } from '@/lib/solutionsPdf';
@@ -53,9 +54,22 @@ function Timeline({ data }) {
 }
 
 function QuestionCard({ q, qi, answers, verified, workings, submitted, unlocked, userSeed = 'guest', onAnswer, onVerify, onOpenWorkbench }) {
+  const questionSpeechText = [
+    `${q.questionNumber ? `Question ${q.questionNumber}: ` : qi !== undefined ? `Question ${qi + 1}: ` : ''}${q.title || ''}`,
+    q.scenario || '',
+    ...(q.subQuestions || []).map((s) => `Part ${s.label}. ${s.prompt || ''}`),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
   return (
     <div className="card" key={q.id}>
-      <h3>{q.questionNumber ? `Question ${q.questionNumber}: ` : qi !== undefined ? `${qi + 1}. ` : ''}{q.title}</h3>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+        <h3 style={{ margin: 0, flex: '1 1 260px' }}>
+          {q.questionNumber ? `Question ${q.questionNumber}: ` : qi !== undefined ? `${qi + 1}. ` : ''}{q.title}
+        </h3>
+        <TextToSpeech text={questionSpeechText} label="Listen" compact />
+      </div>
       {q.scenario && <p style={{ whiteSpace: 'pre-line' }}>{q.scenario}</p>}
       {q.figureTitle && <small className="muted"><b>{q.figureTitle}</b></small>}
       <Table data={q.tableData} />
@@ -657,6 +671,14 @@ function Play() {
       {/* Intro & Attached Documents */}
       {(sim.description || c.intro || sim.documents.length > 0 || run?.feedback) && (
         <div className="card" style={{ marginBottom: 0 }}>
+          {(sim.description || c.intro) && (
+            <div style={{ marginBottom: 12 }}>
+              <TextToSpeech
+                text={[sim.title, sim.description, c.intro].filter(Boolean).join('\n\n')}
+                label="Listen to Case Study"
+              />
+            </div>
+          )}
           {sim.description && <p className="muted" style={{ marginTop: 0 }}>{sim.description}</p>}
           {c.intro && (
             <div style={{ marginBottom: sim.documents.length ? 10 : 0 }}>
