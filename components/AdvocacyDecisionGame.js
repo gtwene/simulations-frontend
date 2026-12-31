@@ -597,15 +597,12 @@ export default function AdvocacyDecisionGame({
           {st.stage === 3 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Board has allocated GH₵600,000 to a separate Ghana Governance and Responsibility Programme. Three foundational controls must be funded before discretionary work, while one director proposes donating GH₵120,000 to a high-profile community event despite unresolved compliance obligations.
-                </p>
                 <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                  <b>Q3a. Allocate the GH₵600,000 responsibility programme</b>
+                  <b>Q3a. Allocation of GH₵600,000 responsibility programme budget</b>
                   <b>Selected: GH₵{evalRes.stewardshipTotal.toLocaleString()} / GH₵600,000</b>
                 </div>
-                <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
-                  Three required baseline controls (GH₵240,000) must be funded before discretionary preventive work.
+                <p style={{ margin: '0 0 10px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  The Board has released GH₵600,000 in a separate responsibility programme. They note that three foundational regulatory controls must be funded before any discretionary allocations. A director proposes donating to a prominent community event to gain goodwill although there are unresolved compliance activities to complete. How would you allocate the budget and what will be your rationale behind the decisions?
                 </p>
                 <div style={{ display: 'grid', gap: 8 }}>
                   {G3_BUDGET_ITEMS.map((item) => {
@@ -643,9 +640,22 @@ export default function AdvocacyDecisionGame({
                     );
                   })}
                 </div>
+                <div style={{ marginTop: 10 }}>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
+                    Rationale behind your budget allocation decisions:
+                  </label>
+                  <textarea
+                    rows={2}
+                    disabled={readOnly}
+                    value={st.g3?.budgetRationale || ''}
+                    onChange={(e) => patch({ g3: { ...st.g3, budgetRationale: e.target.value } })}
+                    placeholder="Explain how your allocation prioritises mandatory compliance before discretionary spend..."
+                    style={{ width: '100%' }}
+                  />
+                </div>
               </div>
               <div className="sub">
-                <b>Q3b. Which response orientation anticipates and prevents harm before legal enforcement?</b>
+                <b>Q3b. What would you describe as Sheffield Brew management’s orientation in allocating the GH₵600,000 for regulatory responsibilities in anticipating and preventing crisis before legal enforcement?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow seedKey={`${playerSeed}-g3rdap`} options={['Reactive', 'Defensive', 'Transactional', 'Accommodative', 'Discretionary', 'Proactive']} value={st.g3?.rdap || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdap: v } })} />
                 </div>
@@ -662,7 +672,10 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock id="g4_salience" customOverride={recallOv.g4_salience} state={st.recalls?.g4_salience} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g4_salience: r } })} />
               <div className="sub">
-                <b>Q4b. Classify the 7 stakeholder claims by P, L, U flags (3D Pick &amp; Drop)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s management must assess seven competing stakeholder claims to determine which require priority attention.
+                </p>
+                <b>Q4b. Using the 3D Pick &amp; Drop exercise, classify each stakeholder claim according to the presence or absence of three attributes: Power (P), Legitimacy (L) and Urgency (U).</b>
                 <div style={{ marginTop: 10 }}>
                   <InteractiveBasket3D
                     title="Stakeholder Salience 3D Baskets"
@@ -685,7 +698,10 @@ export default function AdvocacyDecisionGame({
                 </div>
               </div>
               <div className="sub">
-                <b>Q4c. Dynamic salience: when workers gain collective bargaining leverage (P changes from 0 → 1), what do they become?</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s workers, whose claims already possess legitimacy and urgency, gain collective bargaining leverage through unionisation, changing their Power (P) attribute from 0 to 1.
+                </p>
+                <b>Q4c. Under the stakeholder salience model, how does this development change the workers’ stakeholder classification and management priority?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Dependent', 'Dominant', 'Definitive', 'Dangerous']} value={st.g4?.workerShifted || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, workerShifted: v } })} />
                 </div>
