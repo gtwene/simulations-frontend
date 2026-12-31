@@ -421,9 +421,9 @@ export default function SheffieldDecisionGame({
                 type="button"
                 className={`sb-node ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
                 style={{
-                  background: isActive ? 'rgba(124, 58, 237, 0.35)' : isDone ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 23, 42, 0.45)',
+                  background: isActive ? 'rgba(105, 158, 52, 0.38)' : isDone ? 'rgba(27, 77, 46, 0.45)' : 'rgba(13, 43, 69, 0.5)',
                   color: '#fff',
-                  borderColor: isActive ? '#a78bfa' : isDone ? '#34d399' : 'rgba(255,255,255,0.16)',
+                  borderColor: isActive ? '#84cc16' : isDone ? '#699e34' : 'rgba(255,255,255,0.18)',
                 }}
                 onClick={() => goToStage(s.id)}
               >

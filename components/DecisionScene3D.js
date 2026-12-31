@@ -448,14 +448,14 @@ export default function DecisionScene3D({
   }, [collapsed]);
 
   return (
-    <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 14, border: isAlert ? '1.5px solid #ef4444' : '1.5px solid rgba(124,58,237,0.35)' }}>
+    <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 14, border: isAlert ? '1.5px solid #ef4444' : '1.5px solid rgba(27,77,46,0.35)' }}>
       <div
         className="row"
         style={{
           justifyContent: 'space-between',
           alignItems: 'center',
           padding: '10px 14px',
-          background: 'linear-gradient(90deg, #0f172a, #1e1b4b)',
+          background: 'linear-gradient(90deg, #0d2b45, #1b4d2e)',
           color: '#f8fafc',
           gap: 8,
         }}
@@ -480,7 +480,7 @@ export default function DecisionScene3D({
                   style={{
                     padding: '4px 9px',
                     fontSize: 11.5,
-                    background: camPreset === preset ? 'rgba(124,58,237,0.55)' : 'rgba(255,255,255,0.1)',
+                    background: camPreset === preset ? 'rgba(105,158,52,0.55)' : 'rgba(255,255,255,0.1)',
                     textTransform: 'capitalize',
                   }}
                 >
