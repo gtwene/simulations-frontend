@@ -719,7 +719,7 @@ export default function AdvocacyDecisionGame({
               <RecallBlock id="g5_agency" customOverride={recallOv.g5_agency} state={st.recalls?.g5_agency} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g5_agency: r } })} />
               <div className="sub">
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Ghana subsidiary has six directors: three executive directors, one UK parent representative, one local investor representative, and one independent non-executive director.
+                  Sheffield Brew’s Ghana subsidiary has seven directors: three executive directors, one UK parent representative, one local investor representative, and two independent non-executive directors.
                 </p>
                 <b>Q5a. Calculate the explicitly independent director proportion on the Ghana Board.</b>
                 <div style={{ marginTop: 8 }}>

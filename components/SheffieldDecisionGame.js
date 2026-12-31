@@ -611,6 +611,11 @@ export default function SheffieldDecisionGame({
               </div>
 
               <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+                {!readOnly && (
+                  <button type="button" className="btn light" onClick={() => { triggerReward('Stage 1 Checked!', true); patch({ g1: { ...st.g1, checked: true } }); }}>
+                    ✓ Check Answers
+                  </button>
+                )}
                 <button type="button" className="sb-game-btn" onClick={() => completeAndNext(1)}>
                   Advance →
                 </button>
@@ -693,6 +698,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(1)}>← Stage 1</button>
                 <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 2 Checked!', true); patch({ g2: { ...st.g2, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(2)}>Advance →</button>
                 </div>
               </div>
@@ -804,6 +810,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(2)}>← Stage 2</button>
                 <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 3 Checked!', true); patch({ g3: { ...st.g3, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(3)}>Advance →</button>
                 </div>
               </div>
@@ -880,6 +887,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(3)}>← Stage 3</button>
                 <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 4 Checked!', true); patch({ g4: { ...st.g4, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(4)}>Advance →</button>
                 </div>
               </div>
@@ -998,6 +1006,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(4)}>← Stage 4</button>
                 <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 5 Checked!', true); patch({ g5: { ...st.g5, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(5)}>Advance →</button>
                 </div>
               </div>
@@ -1101,6 +1110,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(5)}>← Stage 5</button>
                 <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 6 Checked!', true); patch({ g6: { ...st.g6, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(6)}>Advance →</button>
                 </div>
               </div>
@@ -1208,6 +1218,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(6)}>← Stage 6</button>
                 <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 7 Checked!', true); patch({ g7: { ...st.g7, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(7)}>Advance →</button>
                 </div>
               </div>
@@ -1368,6 +1379,7 @@ export default function SheffieldDecisionGame({
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(7)}>← Stage 7</button>
                 <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Stage 8 Checked!', true); patch({ g8: { ...st.g8, checked: true } }); }}>✓ Check Answers</button>}
                   <button type="button" className="sb-game-btn" onClick={() => completeAndNext(8)}>Advance →</button>
                 </div>
               </div>
