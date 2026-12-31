@@ -87,20 +87,28 @@ function seededShuffle(items, seedStr) {
   return arr;
 }
 
-function ChipRow({ options, value, onSelect, readOnly, seedKey = 'default' }) {
+function ChipRow({ options, value, onSelect, checked, expected, readOnly, seedKey = 'default' }) {
   const shuffled = useMemo(() => seededShuffle(options, seedKey), [options, seedKey]);
   return (
     <div className="sb-chip-group">
       {shuffled.map((opt) => {
         const isActive = value === opt;
+        const isRight = Array.isArray(expected) ? expected.includes(opt) : expected === opt;
+        let cls = 'sb-chip';
+        if (checked && isActive && expected !== undefined) {
+          cls += isRight ? ' is-correct' : ' is-wrong';
+        } else if (isActive) {
+          cls += ' is-active';
+        }
         return (
           <button
             key={opt}
             type="button"
             disabled={readOnly}
-            className={`sb-chip ${isActive ? 'is-active' : ''}`}
+            className={cls}
             onClick={() => onSelect(opt)}
           >
+            {checked && isActive && expected !== undefined ? (isRight ? '✓ ' : '✗ ') : ''}
             {opt}
           </button>
         );
@@ -109,18 +117,33 @@ function ChipRow({ options, value, onSelect, readOnly, seedKey = 'default' }) {
   );
 }
 
-function NumField({ label, value, onChange, placeholder = '0.00', readOnly }) {
+function NumField({ label, value, onChange, placeholder = '0.00', readOnly, checked, expected, tol = 0.25 }) {
+  const parsed = parseFloat(String(value ?? '').replace(/,/g, '').replace(/%/g, ''));
+  const hasVal = String(value ?? '').trim() !== '';
+  const isRight = checked && expected !== undefined && Number.isFinite(parsed) && Math.abs(parsed - expected) <= tol;
+  const isWrong = checked && expected !== undefined && (!hasVal || !Number.isFinite(parsed) || Math.abs(parsed - expected) > tol);
+
   return (
     <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
       <span style={{ fontSize: 13.5, flex: 1 }}>{label}</span>
-      <input
-        type="text"
-        disabled={readOnly}
-        value={value ?? ''}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        style={{ width: 150, textAlign: 'right' }}
-      />
+      <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+        <input
+          type="text"
+          disabled={readOnly}
+          value={value ?? ''}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          style={{
+            width: 150,
+            textAlign: 'right',
+            fontWeight: 600,
+            borderColor: isRight ? '#10b981' : isWrong ? '#ef4444' : undefined,
+            background: isRight ? 'rgba(16,185,129,0.1)' : isWrong ? 'rgba(239,68,68,0.08)' : undefined,
+          }}
+        />
+        {isRight && <span style={{ color: '#10b981', fontWeight: 800, fontSize: 13 }}>✓</span>}
+        {isWrong && <span style={{ color: '#ef4444', fontWeight: 800, fontSize: 13 }}>✗</span>}
+      </div>
     </div>
   );
 }
@@ -554,6 +577,15 @@ export default function AdvocacyDecisionGame({
                       tapChip({ g1: { ...st.g1, relations: { ...(st.g1?.relations || {}), [itemId]: basketId } } })
                     }
                   />
+                  {st.g1?.checked && (() => {
+                    const hits = g1Relations.filter((r) => st.g1?.relations?.[r.id] === r.expected).length;
+                    const allOk = hits === g1Relations.length;
+                    return (
+                      <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1px solid ${allOk ? '#10b981' : '#ef4444'}`, background: allOk ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)', color: allOk ? '#065f46' : '#991b1b' }}>
+                        {allOk ? `✓ All ${hits}/${g1Relations.length} classifications are correct!` : `✗ ${hits}/${g1Relations.length} classifications correct — review the mismatched items.`}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
@@ -580,6 +612,8 @@ export default function AdvocacyDecisionGame({
                         seedKey={`${playerSeed}-${s.id}`}
                         options={['Moral legitimacy', 'Pluralism', 'Shareholder primacy', 'Pragmatic legitimacy', 'Regulatory capture', 'Conflates legal permit with legitimacy', 'Cognitive legitimacy gap']}
                         value={st.g2?.statements?.[s.id] || ''}
+                        checked={st.g2?.checked}
+                        expected={s.expected}
                         readOnly={readOnly}
                         onSelect={(v) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [s.id]: v } } })}
                       />
@@ -661,7 +695,7 @@ export default function AdvocacyDecisionGame({
               <div className="sub">
                 <b>Q3b. What would you describe as Sheffield Brew management’s orientation in allocating the GH₵600,000 for regulatory responsibilities in anticipating and preventing crisis before legal enforcement?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow seedKey={`${playerSeed}-g3rdap`} options={['Reactive', 'Defensive', 'Transactional', 'Accommodative', 'Discretionary', 'Proactive']} value={st.g3?.rdap || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdap: v } })} />
+                  <ChipRow seedKey={`${playerSeed}-g3rdap`} options={['Reactive', 'Defensive', 'Transactional', 'Accommodative', 'Discretionary', 'Proactive']} value={st.g3?.rdap || ''} checked={st.g3?.checked} expected="Proactive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdap: v } })} />
                 </div>
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -702,6 +736,15 @@ export default function AdvocacyDecisionGame({
                       tapChip({ g4: { ...st.g4, claims: { ...(st.g4?.claims || {}), [itemId]: basketId } } })
                     }
                   />
+                  {st.g4?.checked && (() => {
+                    const hits = g4Claims.filter((c) => st.g4?.claims?.[c.id] === c.expected).length;
+                    const allOk = hits === g4Claims.length;
+                    return (
+                      <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1px solid ${allOk ? '#10b981' : '#ef4444'}`, background: allOk ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)', color: allOk ? '#065f46' : '#991b1b' }}>
+                        {allOk ? `✓ All ${hits}/${g4Claims.length} stakeholder classifications are correct!` : `✗ ${hits}/${g4Claims.length} stakeholder classifications correct — review the mismatched items.`}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="sub">
@@ -710,7 +753,7 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q4c. Under the stakeholder salience model, how does this development change the workers’ stakeholder classification and management priority?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Dependent', 'Dominant', 'Definitive', 'Dangerous']} value={st.g4?.workerShifted || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, workerShifted: v } })} />
+                  <ChipRow options={['Dependent', 'Dominant', 'Definitive', 'Dangerous']} value={st.g4?.workerShifted || ''} checked={st.g4?.checked} expected="Definitive" readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, workerShifted: v } })} />
                 </div>
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -733,7 +776,7 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q5a. Calculate the explicitly independent director proportion on the Ghana Board.</b>
                 <div style={{ marginTop: 8 }}>
-                  <NumField label="Independent director percentage (%)" value={st.g5?.indPct} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g5: { ...st.g5, indPct: v } })} />
+                  <NumField label="Independent director percentage (%)" value={st.g5?.indPct} placeholder="0.00%" checked={st.g5?.checked} expected={28.57} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g5: { ...st.g5, indPct: v } })} />
                 </div>
               </div>
               <div className="sub">
@@ -745,7 +788,7 @@ export default function AdvocacyDecisionGame({
                   {G5_RACI_ROWS.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.decision}</div>
-                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G5_RACI_ROWS.map((x) => x.expected), 'Sales director (A) / Quality lead (R)', 'External auditor (R) / HR manager (A)']} value={st.g5?.raci?.[r.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [r.id]: v } } })} />
+                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G5_RACI_ROWS.map((x) => x.expected), 'Sales director (A) / Quality lead (R)', 'External auditor (R) / HR manager (A)']} value={st.g5?.raci?.[r.id] || ''} checked={st.g5?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [r.id]: v } } })} />
                     </div>
                   ))}
                 </div>
@@ -773,6 +816,8 @@ export default function AdvocacyDecisionGame({
                   <ChipRow
                     options={['4Is (Issues, Interests, Institutions, Information)', '4Ps (Product, Price, Place, Promotion)', 'BCG Matrix', 'PDCA Cycle']}
                     value={st.g6?.fourIs || ''}
+                    checked={st.g6?.checked}
+                    expected="4Is (Issues, Interests, Institutions, Information)"
                     readOnly={readOnly}
                     onSelect={(v) => tapChip({ g6: { ...st.g6, fourIs: v } })}
                   />
@@ -787,6 +832,8 @@ export default function AdvocacyDecisionGame({
                   <ChipRow
                     options={['Number of officials persuaded', 'Favourable tax exemptions won', 'Evidence & transparent process']}
                     value={st.g6?.objectiveType || ''}
+                    checked={st.g6?.checked}
+                    expected="Evidence & transparent process"
                     readOnly={readOnly}
                     onSelect={(v) => tapChip({ g6: { ...st.g6, objectiveType: v } })}
                   />
@@ -823,7 +870,7 @@ export default function AdvocacyDecisionGame({
                     </tbody>
                   </table>
                 </div>
-                <NumField label="Expected-loss reduction (GH₵)" value={st.g7?.waterReduction} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, waterReduction: v } })} />
+                <NumField label="Expected-loss reduction (GH₵)" value={st.g7?.waterReduction} placeholder="0.00" checked={st.g7?.checked} expected={60000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, waterReduction: v } })} />
               </div>
               <div className="sub">
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
@@ -831,8 +878,8 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q7b. Identify the highest qualitative (L × I) risk and how management must treat safety/integrity gates.</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
-                  <ChipRow options={['Water / waste dispute (16)', 'Product safety defect (15)', 'Privacy incident (12)']} value={st.g7?.topQualitative || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, topQualitative: v } })} />
-                  <ChipRow options={['Reject & escalate regardless of score', 'Rank purely by financial exposure']} value={st.g7?.integrityGate || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, integrityGate: v } })} />
+                  <ChipRow options={['Water / waste dispute (16)', 'Product safety defect (15)', 'Privacy incident (12)']} value={st.g7?.topQualitative || ''} checked={st.g7?.checked} expected="Water / waste dispute (16)" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, topQualitative: v } })} />
+                  <ChipRow options={['Reject & escalate regardless of score', 'Rank purely by financial exposure']} value={st.g7?.integrityGate || ''} checked={st.g7?.checked} expected="Reject & escalate regardless of score" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, integrityGate: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g7?.rationale || ''} onChange={(e) => patch({ g7: { ...st.g7, rationale: e.target.value } })} placeholder="Explain why one-period expected savings alone cannot settle preventive controls..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -855,14 +902,14 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q8a. Compute the expected financial contribution (GH₵) for Option A and Option B.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Option A expected financial contribution (GH₵)" value={st.g8?.expA} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expA: v } })} />
-                  <NumField label="Option B expected financial contribution (GH₵)" value={st.g8?.expB} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expB: v } })} />
+                  <NumField label="Option A expected financial contribution (GH₵)" value={st.g8?.expA} placeholder="0.00" checked={st.g8?.checked} expected={155000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expA: v } })} />
+                  <NumField label="Option B expected financial contribution (GH₵)" value={st.g8?.expB} placeholder="0.00" checked={st.g8?.checked} expected={140000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expB: v } })} />
                 </div>
               </div>
               <div className="sub">
                 <b>Q8b. Applying deontological, justice, and rights filters, which option is ethically defensible for Sheffield Brew?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Option A', 'Option B']} value={st.g8?.chosenOption || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, chosenOption: v } })} />
+                  <ChipRow options={['Option A', 'Option B']} value={st.g8?.chosenOption || ''} checked={st.g8?.checked} expected="Option B" readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, chosenOption: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g8?.rationale || ''} onChange={(e) => patch({ g8: { ...st.g8, rationale: e.target.value } })} placeholder="Explain your ethical rationale (rights, duties, and why financial margin cannot override safety)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -885,13 +932,13 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q9a. How should Sheffield Brew respond to the intermediary’s unofficial payment proposal?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reject & escalate', 'Pay unofficial fee', 'Disguise as consulting fee']} value={st.g9?.paymentDecision || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, paymentDecision: v } })} />
+                  <ChipRow options={['Reject & escalate', 'Pay unofficial fee', 'Disguise as consulting fee']} value={st.g9?.paymentDecision || ''} checked={st.g9?.checked} expected="Reject & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, paymentDecision: v } })} />
                 </div>
               </div>
               <div className="sub">
                 <b>Q9b. Which type of moral management should Sheffield Brew’s leadership model to eliminate ethical fading?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Immoral management', 'Amoral management', 'Moral management']} value={st.g9?.moralType || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, moralType: v } })} />
+                  <ChipRow options={['Immoral management', 'Amoral management', 'Moral management']} value={st.g9?.moralType || ''} checked={st.g9?.checked} expected="Moral management" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, moralType: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g9?.rationale || ''} onChange={(e) => patch({ g9: { ...st.g9, rationale: e.target.value } })} placeholder="Explain your integrity rationale and whistleblowing protections..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -914,9 +961,9 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q10a. Calculate the proportions of documented, missing-evidence, and withdrawn contact permissions.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Documented permission (%)" value={st.g10?.pctDoc} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctDoc: v } })} />
-                  <NumField label="Missing evidence (%)" value={st.g10?.pctMissing} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctMissing: v } })} />
-                  <NumField label="Withdrawn permission (%)" value={st.g10?.pctWithdrawn} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctWithdrawn: v } })} />
+                  <NumField label="Documented permission (%)" value={st.g10?.pctDoc} placeholder="0.00%" checked={st.g10?.checked} expected={80} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctDoc: v } })} />
+                  <NumField label="Missing evidence (%)" value={st.g10?.pctMissing} placeholder="0.00%" checked={st.g10?.checked} expected={12.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctMissing: v } })} />
+                  <NumField label="Withdrawn permission (%)" value={st.g10?.pctWithdrawn} placeholder="0.00%" checked={st.g10?.checked} expected={7.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctWithdrawn: v } })} />
                 </div>
               </div>
               <div className="sub">
@@ -925,7 +972,7 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q10b. What decision should management take regarding continuous off-duty employee tracking?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g10?.offDutyTrack || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, offDutyTrack: v } })} />
+                  <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g10?.offDutyTrack || ''} checked={st.g10?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, offDutyTrack: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g10?.rationale || ''} onChange={(e) => patch({ g10: { ...st.g10, rationale: e.target.value } })} placeholder="Explain your data-protection rationale (purpose limitation, necessity, Act 843)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -948,13 +995,13 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q11a. Which international framework distinguishes the state duty to protect, corporate responsibility to respect, and access to remedy?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['UN Guiding Principles (UNGPs)', 'Ansoff Matrix', 'Porter’s Diamond']} value={st.g11?.framework || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, framework: v } })} />
+                  <ChipRow options={['UN Guiding Principles (UNGPs)', 'Ansoff Matrix', 'Porter’s Diamond']} value={st.g11?.framework || ''} checked={st.g11?.checked} expected="UN Guiding Principles (UNGPs)" readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, framework: v } })} />
                 </div>
               </div>
               <div className="sub">
                 <b>Q11b. How should Sheffield Brew respond to the partner’s incomplete labour and waste evidence?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Investigate, require remedy & withhold clearance', 'Proceed because local audit exists']} value={st.g11?.partnerAction || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, partnerAction: v } })} />
+                  <ChipRow options={['Investigate, require remedy & withhold clearance', 'Proceed because local audit exists']} value={st.g11?.partnerAction || ''} checked={st.g11?.checked} expected="Investigate, require remedy & withhold clearance" readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, partnerAction: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g11?.rationale || ''} onChange={(e) => patch({ g11: { ...st.g11, rationale: e.target.value } })} placeholder="Explain your human-rights due diligence rationale..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -980,7 +1027,7 @@ export default function AdvocacyDecisionGame({
                   {g12Regulators.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.issue}</div>
-                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G12_REGULATORS.map((x) => x.expected), 'Water Resources Commission (WRC)', 'National Labour Commission (NLC)']} value={st.g12?.regulators?.[r.id] || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
+                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G12_REGULATORS.map((x) => x.expected), 'Water Resources Commission (WRC)', 'National Labour Commission (NLC)']} value={st.g12?.regulators?.[r.id] || ''} checked={st.g12?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
                     </div>
                   ))}
                 </div>
@@ -988,7 +1035,7 @@ export default function AdvocacyDecisionGame({
               <div className="sub">
                 <b>Q12b. Can local packing proceed while environmental and technical approvals remain pending?</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['No — halt until all permits verified', 'Yes — one registration certificate covers all']} value={st.g12?.canPackNow || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, canPackNow: v } })} />
+                  <ChipRow options={['No — halt until all permits verified', 'Yes — one registration certificate covers all']} value={st.g12?.canPackNow || ''} checked={st.g12?.checked} expected="No — halt until all permits verified" readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, canPackNow: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g12?.rationale || ''} onChange={(e) => patch({ g12: { ...st.g12, rationale: e.target.value } })} placeholder="Explain why registration does not substitute for sector permits..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1011,10 +1058,10 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q13a. Identify the current policy-cycle stage, compute Option A &amp; Option B recovery rates, and recommend a transparent policy position.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <ChipRow options={['Agenda setting', 'Formulation & consultation', 'Final enforcement']} value={st.g13?.cycleStage || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, cycleStage: v } })} />
-                  <NumField label="Option A recovery rate (%)" value={st.g13?.rateA} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateA: v } })} />
-                  <NumField label="Option B recovery rate (%)" value={st.g13?.rateB} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateB: v } })} />
-                  <ChipRow options={['Option B (with independent audit & worker safeguards)', 'Lobby privately for exemption']} value={st.g13?.preferredPolicy || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, preferredPolicy: v } })} />
+                  <ChipRow options={['Agenda setting', 'Formulation & consultation', 'Final enforcement']} value={st.g13?.cycleStage || ''} checked={st.g13?.checked} expected="Formulation & consultation" readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, cycleStage: v } })} />
+                  <NumField label="Option A recovery rate (%)" value={st.g13?.rateA} placeholder="0.00%" checked={st.g13?.checked} expected={65} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateA: v } })} />
+                  <NumField label="Option B recovery rate (%)" value={st.g13?.rateB} placeholder="0.00%" checked={st.g13?.checked} expected={70} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateB: v } })} />
+                  <ChipRow options={['Option B (with independent audit & worker safeguards)', 'Lobby privately for exemption']} value={st.g13?.preferredPolicy || ''} checked={st.g13?.checked} expected="Option B (with independent audit & worker safeguards)" readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, preferredPolicy: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g13?.rationale || ''} onChange={(e) => patch({ g13: { ...st.g13, rationale: e.target.value } })} placeholder="Explain your evidence-based consultation rationale (waste workers, verification, equal standards)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1037,9 +1084,9 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q14a. Calculate the verified and misleading proportions, and decide how management must respond to the 15 misleading items.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Verified items (%)" value={st.g14?.pctVerified} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
-                  <NumField label="Misleading items (%)" value={st.g14?.pctMisleading} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
-                  <ChipRow options={['Withdraw & correct immediately', 'Leave live because 75% are verified']} value={st.g14?.action15 || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, action15: v } })} />
+                  <NumField label="Verified items (%)" value={st.g14?.pctVerified} placeholder="0.00%" checked={st.g14?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
+                  <NumField label="Misleading items (%)" value={st.g14?.pctMisleading} placeholder="0.00%" checked={st.g14?.checked} expected={7.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
+                  <ChipRow options={['Withdraw & correct immediately', 'Leave live because 75% are verified']} value={st.g14?.action15 || ''} checked={st.g14?.checked} expected="Withdraw & correct immediately" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, action15: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g14?.rationale || ''} onChange={(e) => patch({ g14: { ...st.g14, rationale: e.target.value } })} placeholder="Explain why 75% verification cannot justify keeping misleading claims live..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1067,12 +1114,12 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q15a. Reconcile the batch recovery, calculate the emergency provision and remaining reserve, and decide Sheffield Brew’s immediate action.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                  <NumField label="Shipped units physically recovered (%)" value={st.g15?.pctRecovered} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
-                  <NumField label="Full 12,000 batch accounted for incl. warehouse (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
-                  <NumField label="Unaccounted units remaining" value={st.g15?.unaccounted} placeholder="0" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, unaccounted: v } })} />
-                  <NumField label="Total emergency provision (GH₵)" value={st.g15?.emergencyCost} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, emergencyCost: v } })} />
-                  <NumField label="Remaining unallocated emergency reserve (GH₵)" value={st.g15?.remainingReserve} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
-                  <ChipRow options={['Immediate protective hold & trace 1,100 units', 'Continue selling until injury proven']} value={st.g15?.batchAction || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g15: { ...st.g15, batchAction: v } })} />
+                  <NumField label="Shipped units physically recovered (%)" value={st.g15?.pctRecovered} placeholder="0.00%" checked={st.g15?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
+                  <NumField label="Full 12,000 batch accounted for incl. warehouse (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={90.83} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
+                  <NumField label="Unaccounted units remaining" value={st.g15?.unaccounted} placeholder="0" checked={st.g15?.checked} expected={1100} tol={10} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, unaccounted: v } })} />
+                  <NumField label="Total emergency provision (GH₵)" value={st.g15?.emergencyCost} placeholder="0.00" checked={st.g15?.checked} expected={227800} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, emergencyCost: v } })} />
+                  <NumField label="Remaining unallocated emergency reserve (GH₵)" value={st.g15?.remainingReserve} placeholder="0.00" checked={st.g15?.checked} expected={72200} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
+                  <ChipRow options={['Immediate protective hold & trace 1,100 units', 'Continue selling until injury proven']} value={st.g15?.batchAction || ''} checked={st.g15?.checked} expected="Immediate protective hold & trace 1,100 units" readOnly={readOnly} onSelect={(v) => tapChip({ g15: { ...st.g15, batchAction: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g15?.rationale || ''} onChange={(e) => patch({ g15: { ...st.g15, rationale: e.target.value } })} placeholder="Explain why 'accounted for' does not mean closed, and justify your safety-first response..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1095,10 +1142,10 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q16a. Calculate water intensity and container recovery, and determine whether Sheffield Brew can claim “green operations”.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Baseline water intensity (L used / L output)" value={st.g16?.waterBase} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterBase: v } })} />
-                  <NumField label="Later water intensity (L used / L output)" value={st.g16?.waterLater} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterLater: v } })} />
-                  <NumField label="Later verified container recovery rate (%)" value={st.g16?.recoveryLater} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, recoveryLater: v } })} />
-                  <ChipRow options={['No — below 60% floor & facility-wide only', 'Yes — claim green operations']} value={st.g16?.greenClaimOk || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g16: { ...st.g16, greenClaimOk: v } })} />
+                  <NumField label="Baseline water intensity (L used / L output)" value={st.g16?.waterBase} placeholder="0.00" checked={st.g16?.checked} expected={5} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterBase: v } })} />
+                  <NumField label="Later water intensity (L used / L output)" value={st.g16?.waterLater} placeholder="0.00" checked={st.g16?.checked} expected={4} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterLater: v } })} />
+                  <NumField label="Later verified container recovery rate (%)" value={st.g16?.recoveryLater} placeholder="0.00%" checked={st.g16?.checked} expected={55} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, recoveryLater: v } })} />
+                  <ChipRow options={['No — below 60% floor & facility-wide only', 'Yes — claim green operations']} value={st.g16?.greenClaimOk || ''} checked={st.g16?.checked} expected="No — below 60% floor & facility-wide only" readOnly={readOnly} onSelect={(v) => tapChip({ g16: { ...st.g16, greenClaimOk: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g16?.rationale || ''} onChange={(e) => patch({ g16: { ...st.g16, rationale: e.target.value } })} placeholder="Explain why intensity improvements cannot substitute for absolute impact verification or the 60% floor..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1121,10 +1168,10 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q17a. Calculate the grievance backlog, closure rate, and verified remedy rate, and choose the right community engagement approach.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Closing unresolved backlog" value={st.g17?.backlog} placeholder="0" readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
-                  <NumField label="Administrative closure rate (%)" value={st.g17?.closureRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
-                  <NumField label="Verified remedy rate among closed cases (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
-                  <ChipRow options={['Unconditional dialogue & remedy', 'Donation conditioned on plant endorsement']} value={st.g17?.donationChoice || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g17: { ...st.g17, donationChoice: v } })} />
+                  <NumField label="Closing unresolved backlog" value={st.g17?.backlog} placeholder="0" checked={st.g17?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
+                  <NumField label="Administrative closure rate (%)" value={st.g17?.closureRate} placeholder="0.00%" checked={st.g17?.checked} expected={60} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
+                  <NumField label="Verified remedy rate among closed cases (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" checked={st.g17?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
+                  <ChipRow options={['Unconditional dialogue & remedy', 'Donation conditioned on plant endorsement']} value={st.g17?.donationChoice || ''} checked={st.g17?.checked} expected="Unconditional dialogue & remedy" readOnly={readOnly} onSelect={(v) => tapChip({ g17: { ...st.g17, donationChoice: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g17?.rationale || ''} onChange={(e) => patch({ g17: { ...st.g17, rationale: e.target.value } })} placeholder="Explain why charitable donations cannot purchase social licence or replace verified grievance remedy..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1147,8 +1194,8 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q18a. Calculate the simple average direct headcount and the quarter employee turnover rate (%).</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Simple average direct headcount" value={st.g18?.avgHeadcount} placeholder="0" readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, avgHeadcount: v } })} />
-                  <NumField label="Quarter turnover rate (%)" value={st.g18?.turnoverRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, turnoverRate: v } })} />
+                  <NumField label="Simple average direct headcount" value={st.g18?.avgHeadcount} placeholder="0" checked={st.g18?.checked} expected={82} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, avgHeadcount: v } })} />
+                  <NumField label="Quarter turnover rate (%)" value={st.g18?.turnoverRate} placeholder="0.00%" checked={st.g18?.checked} expected={9.76} tol={0.25} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, turnoverRate: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g18?.rationale || ''} onChange={(e) => patch({ g18: { ...st.g18, rationale: e.target.value } })} placeholder="Explain how management should address worker voice and third-party labour due diligence..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1171,9 +1218,9 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q19a. Calculate the recordable incident rate (per 200,000 hours) and training completion rate (%), and decide on the off-duty monitoring proposal.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Recordable incident rate per 200,000 hours" value={st.g19?.incidentRate} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
-                  <NumField label="Training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
-                  <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g19?.monitoringDecision || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g19: { ...st.g19, monitoringDecision: v } })} />
+                  <NumField label="Recordable incident rate per 200,000 hours" value={st.g19?.incidentRate} placeholder="0.00" checked={st.g19?.checked} expected={3.75} tol={0.15} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
+                  <NumField label="Training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" checked={st.g19?.checked} expected={85.71} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
+                  <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g19?.monitoringDecision || ''} checked={st.g19?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g19: { ...st.g19, monitoringDecision: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g19?.rationale || ''} onChange={(e) => patch({ g19: { ...st.g19, rationale: e.target.value } })} placeholder="Explain your workplace safety and privacy-proportionality rationale..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1196,9 +1243,9 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q20a. Calculate the women and men selection rates (%) and the lower-to-higher selection ratio (%).</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Women selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
-                  <NumField label="Men selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
-                  <NumField label="Lower-to-higher selection ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
+                  <NumField label="Women selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" checked={st.g20?.checked} expected={5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
+                  <NumField label="Men selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" checked={st.g20?.checked} expected={22.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
+                  <NumField label="Lower-to-higher selection ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" checked={st.g20?.checked} expected={22.22} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g20?.rationale || ''} onChange={(e) => patch({ g20: { ...st.g20, rationale: e.target.value } })} placeholder="Explain why this ratio is a screening diagnostic requiring investigation rather than automatic proof of liability..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1221,8 +1268,8 @@ export default function AdvocacyDecisionGame({
                 </p>
                 <b>Q21a. Calculate the Q3 pooled confidence rate (%) and the Q3 highest–lowest panel gap (percentage points).</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Q3 pooled confidence rate (%)" value={st.g21?.q3Pooled} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
-                  <NumField label="Q3 highest–lowest panel gap (percentage points)" value={st.g21?.gapChange} placeholder="0" readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
+                  <NumField label="Q3 pooled confidence rate (%)" value={st.g21?.q3Pooled} placeholder="0.00%" checked={st.g21?.checked} expected={67} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
+                  <NumField label="Q3 highest–lowest panel gap (percentage points)" value={st.g21?.gapChange} placeholder="0" checked={st.g21?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
                 </div>
               </div>
               <div className="sub">
@@ -1238,6 +1285,8 @@ export default function AdvocacyDecisionGame({
                       'Exit Ghana immediately',
                     ]}
                     value={st.g21?.boardDecision || ''}
+                    checked={st.g21?.checked}
+                    expected="Continue safe pilot only; gate local packing on permits & safeguards"
                     readOnly={readOnly}
                     onSelect={(v) =>
                       tapChip({
@@ -1261,7 +1310,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(20)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(21)}>🏆 Finish &amp; View Report →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 21 Checked!', true); patch({ g21: { ...st.g21, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(21)}>🏆 Finish &amp; View Report →</button>
+                </div>
               </div>
             </div>
           )}
