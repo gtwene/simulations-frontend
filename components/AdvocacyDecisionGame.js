@@ -125,8 +125,9 @@ function NumField({ label, value, onChange, placeholder = '0.00', readOnly }) {
   );
 }
 
-function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn }) {
-  const cfg = ADVOCACY_RECALLS[id];
+function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn, customOverride }) {
+  const baseCfg = ADVOCACY_RECALLS[id];
+  const cfg = customOverride ? { ...baseCfg, ...customOverride } : baseCfg;
   const rec = state || { input: '', hintsUsed: 0, submitted: false, score: 0 };
   const [shake, setShake] = useState(false);
 
@@ -242,6 +243,7 @@ export default function AdvocacyDecisionGame({
   onOpenCalculator,
   studentName = '',
   studentId = '',
+  customConfig = null,
 }) {
   const st = useMemo(() => ({ ...initialAdvocacyState(), ...(value || {}) }), [value]);
   const [stageAnim, setStageAnim] = useState(0);
@@ -291,7 +293,10 @@ export default function AdvocacyDecisionGame({
   };
 
   const evalRes = useMemo(() => evaluateAdvocacyGame(st), [st]);
-  const activeStageMeta = ADVOCACY_STAGES.find((s) => s.id === st.stage) || ADVOCACY_STAGES[0];
+  const baseStageMeta = ADVOCACY_STAGES.find((s) => s.id === st.stage) || ADVOCACY_STAGES[0];
+  const stageOv = customConfig?.stageOverrides?.[baseStageMeta.id];
+  const activeStageMeta = stageOv?.title ? { ...baseStageMeta, title: stageOv.title } : baseStageMeta;
+  const recallOv = customConfig?.recallOverrides || {};
   const activeUnit = ADVOCACY_UNITS.find((u) => u.id === activeStageMeta.unit) || ADVOCACY_UNITS[0];
   const progressPct = Math.round(((st.completedStages?.length || 0) / 21) * 100);
   const violatedGates = evalRes.gates.filter((g) => g.violated);
@@ -526,7 +531,7 @@ export default function AdvocacyDecisionGame({
           {/* GAME 1 */}
           {st.stage === 1 && (
             <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g1_anchor" state={st.recalls?.g1_anchor} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g1_anchor: r } })} />
+              <RecallBlock id="g1_anchor" customOverride={recallOv.g1_anchor} state={st.recalls?.g1_anchor} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g1_anchor: r } })} />
               <div className="sub">
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
                   Sheffield Brew’s entry into Ghana requires engagement with diverse institutions on various activities involving customers, suppliers, distributors, government regulators, local communities, and civil society organisations.
@@ -560,7 +565,7 @@ export default function AdvocacyDecisionGame({
           {/* GAME 2 */}
           {st.stage === 2 && (
             <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g2_legitimacy" state={st.recalls?.g2_legitimacy} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_legitimacy: r } })} />
+              <RecallBlock id="g2_legitimacy" customOverride={recallOv.g2_legitimacy} state={st.recalls?.g2_legitimacy} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_legitimacy: r } })} />
               <div className="sub">
                 <b>Q2a–Q2b. Interpret simulated stakeholder meeting statements</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
@@ -655,7 +660,7 @@ export default function AdvocacyDecisionGame({
           {/* GAME 4 */}
           {st.stage === 4 && (
             <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g4_salience" state={st.recalls?.g4_salience} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g4_salience: r } })} />
+              <RecallBlock id="g4_salience" customOverride={recallOv.g4_salience} state={st.recalls?.g4_salience} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g4_salience: r } })} />
               <div className="sub">
                 <b>Q4b. Classify the 7 stakeholder claims by P, L, U flags (3D Pick &amp; Drop)</b>
                 <div style={{ marginTop: 10 }}>
@@ -695,7 +700,7 @@ export default function AdvocacyDecisionGame({
           {/* GAME 5 */}
           {st.stage === 5 && (
             <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g5_agency" state={st.recalls?.g5_agency} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g5_agency: r } })} />
+              <RecallBlock id="g5_agency" customOverride={recallOv.g5_agency} state={st.recalls?.g5_agency} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g5_agency: r } })} />
               <div className="sub">
                 <b>Q5b. Calculate the explicitly independent director proportion (1 of 6 directors)</b>
                 <div style={{ marginTop: 8 }}>

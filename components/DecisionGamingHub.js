@@ -167,6 +167,7 @@ export default function DecisionGamingHub({
             onOpenCalculator={onOpenCalculator}
             studentName={studentName}
             studentId={studentId}
+            customConfig={customDecisionGame}
           />
         ) : isSheffield ? (
           <SheffieldDecisionGame
@@ -176,6 +177,7 @@ export default function DecisionGamingHub({
             onOpenCalculator={onOpenCalculator}
             studentName={studentName}
             studentId={studentId}
+            customConfig={customDecisionGame}
           />
         ) : (
           <DecisionGame

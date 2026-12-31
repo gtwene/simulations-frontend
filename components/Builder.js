@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { ADVOCACY_RECALLS, ADVOCACY_STAGES } from '../lib/advocacyGameData';
+import { RECALL_CHALLENGES, SHEFFIELD_STAGES } from '../lib/sheffieldGameData';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const newTarget = () => ({ id: uid(), label: '', expectedValue: '', unit: '' });
@@ -244,6 +246,119 @@ export default function Builder({ simId }) {
         </div>
       ))}
       <button className="btn light" onClick={() => setQuestions((qs) => [...qs, newQuestion()])}>+ Add question</button>
+
+      {/* Admin / Creator Decision Game Prompt & Stage Editor */}
+      {extraContent?.decisionGame && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <span className="tag">Decision Game Editor (Admin / Creator)</span>
+          <h3 style={{ margin: '6px 0 4px' }}>Edit Decision Game Prompts, Preambles &amp; Stages</h3>
+          <p className="muted" style={{ margin: '0 0 12px', fontSize: 13 }}>
+            Customise the Decision Game title, recall question preambles/prompts, accepted answers, or stage titles. Leave blank to keep defaults.
+          </p>
+
+          <label>Decision Game Title</label>
+          <input
+            value={extraContent.decisionGame.title || ''}
+            onChange={(e) =>
+              setExtraContent((p) => ({
+                ...p,
+                decisionGame: { ...p.decisionGame, title: e.target.value },
+              }))
+            }
+          />
+          <label>Decision Game Tagline</label>
+          <input
+            value={extraContent.decisionGame.tagline || ''}
+            onChange={(e) =>
+              setExtraContent((p) => ({
+                ...p,
+                decisionGame: { ...p.decisionGame, tagline: e.target.value },
+              }))
+            }
+          />
+
+          {(() => {
+            const gType = extraContent.decisionGame.gameType;
+            const recallMap = gType === 'sheffield_advocacy' ? ADVOCACY_RECALLS : gType === 'sheffield_baobab' ? RECALL_CHALLENGES : null;
+            const stageList = gType === 'sheffield_advocacy' ? ADVOCACY_STAGES : gType === 'sheffield_baobab' ? SHEFFIELD_STAGES : null;
+            const rOv = extraContent.decisionGame.recallOverrides || {};
+            const sOv = extraContent.decisionGame.stageOverrides || {};
+            const setRecallOv = (key, patchObj) =>
+              setExtraContent((p) => ({
+                ...p,
+                decisionGame: {
+                  ...p.decisionGame,
+                  recallOverrides: {
+                    ...(p.decisionGame.recallOverrides || {}),
+                    [key]: { ...((p.decisionGame.recallOverrides || {})[key] || {}), ...patchObj },
+                  },
+                },
+              }));
+            const setStageOv = (id, titleVal) =>
+              setExtraContent((p) => ({
+                ...p,
+                decisionGame: {
+                  ...p.decisionGame,
+                  stageOverrides: {
+                    ...(p.decisionGame.stageOverrides || {}),
+                    [id]: { ...((p.decisionGame.stageOverrides || {})[id] || {}), title: titleVal },
+                  },
+                },
+              }));
+
+            if (!recallMap) return null;
+            return (
+              <>
+                <h4 style={{ marginTop: 14, marginBottom: 8 }}>Simulation Recall Questions</h4>
+                {Object.entries(recallMap).map(([key, def]) => {
+                  const ov = rOv[key] || {};
+                  return (
+                    <div className="sub" key={key}>
+                      <b>{key}</b>
+                      <label>Scenario preamble</label>
+                      <textarea
+                        rows={2}
+                        value={ov.preamble ?? def.preamble ?? ''}
+                        onChange={(e) => setRecallOv(key, { preamble: e.target.value })}
+                      />
+                      <label>Question prompt</label>
+                      <textarea
+                        rows={2}
+                        value={ov.prompt ?? def.prompt ?? ''}
+                        onChange={(e) => setRecallOv(key, { prompt: e.target.value })}
+                      />
+                      <label>Accepted answers (comma-separated)</label>
+                      <input
+                        value={Array.isArray(ov.accepted) ? ov.accepted.join(', ') : (ov.acceptedText ?? (def.accepted || []).join(', '))}
+                        onChange={(e) =>
+                          setRecallOv(key, {
+                            acceptedText: e.target.value,
+                            accepted: e.target.value.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+                          })
+                        }
+                      />
+                    </div>
+                  );
+                })}
+
+                <h4 style={{ marginTop: 14, marginBottom: 8 }}>Stage / Game Titles</h4>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {(stageList || []).map((stItem) => (
+                    <div className="row" key={stItem.id} style={{ gap: 8, alignItems: 'center' }}>
+                      <span style={{ minWidth: 95, fontSize: 12.5, fontWeight: 700 }}>{stItem.short}</span>
+                      <input
+                        className="grow"
+                        value={sOv[stItem.id]?.title ?? stItem.title}
+                        onChange={(e) => setStageOv(stItem.id, e.target.value)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
 
       <div className="card" style={{ marginTop: 16, position: 'sticky', bottom: 8 }}>
         <div className="row">

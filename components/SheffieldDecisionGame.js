@@ -131,8 +131,9 @@ function ChipRow({ options, value, onSelect, checked, expected, readOnly, seedKe
   );
 }
 
-function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn }) {
-  const cfg = RECALL_CHALLENGES[id];
+function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn, customOverride }) {
+  const baseCfg = RECALL_CHALLENGES[id];
+  const cfg = customOverride ? { ...baseCfg, ...customOverride } : baseCfg;
   const rec = state || { input: '', hintsUsed: 0, submitted: false, score: 0 };
   const [shake, setShake] = useState(false);
 
@@ -247,6 +248,7 @@ export default function SheffieldDecisionGame({
   onOpenCalculator,
   studentName = '',
   studentId = '',
+  customConfig = null,
 }) {
   const st = useMemo(() => ({ ...initialSheffieldState(), ...(value || {}) }), [value]);
   const [stageKeyAnim, setStageKeyAnim] = useState(0);
@@ -299,7 +301,10 @@ export default function SheffieldDecisionGame({
   };
 
   const evalRes = useMemo(() => evaluateSheffieldGame(st), [st]);
-  const activeStageMeta = SHEFFIELD_STAGES.find((s) => s.id === st.stage) || SHEFFIELD_STAGES[0];
+  const baseStageMeta = SHEFFIELD_STAGES.find((s) => s.id === st.stage) || SHEFFIELD_STAGES[0];
+  const stageOv = customConfig?.stageOverrides?.[baseStageMeta.id];
+  const activeStageMeta = stageOv?.title ? { ...baseStageMeta, title: stageOv.title } : baseStageMeta;
+  const recallOv = customConfig?.recallOverrides || {};
   const progressPct = Math.round(((st.completedStages?.length || 0) / 9) * 100);
 
   const shock = calcCurrencyShock(st.g9?.fxIncreasePct ?? 15, st.g9?.sellingPrice ?? 15);
@@ -531,6 +536,7 @@ export default function SheffieldDecisionGame({
 
               <RecallBlock
                 id="g1_anchor"
+                customOverride={recallOv.g1_anchor}
                 state={st.recalls?.g1_anchor}
                 readOnly={readOnly}
                 soundOn={soundOn}
@@ -638,6 +644,7 @@ export default function SheffieldDecisionGame({
 
               <RecallBlock
                 id="g2_framework"
+                customOverride={recallOv.g2_framework}
                 state={st.recalls?.g2_framework}
                 readOnly={readOnly}
                 soundOn={soundOn}
@@ -697,6 +704,7 @@ export default function SheffieldDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock
                 id="g3_framework"
+                customOverride={recallOv.g3_framework}
                 state={st.recalls?.g3_framework}
                 readOnly={readOnly}
                 soundOn={soundOn}
@@ -883,6 +891,7 @@ export default function SheffieldDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock
                 id="g5_ansoff"
+                customOverride={recallOv.g5_ansoff}
                 state={st.recalls?.g5_ansoff}
                 readOnly={readOnly}
                 soundOn={soundOn}
