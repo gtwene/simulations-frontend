@@ -718,13 +718,19 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock id="g5_agency" customOverride={recallOv.g5_agency} state={st.recalls?.g5_agency} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g5_agency: r } })} />
               <div className="sub">
-                <b>Q5b. Calculate the explicitly independent director proportion (1 of 6 directors)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s Ghana subsidiary has six directors: three executive directors, one UK parent representative, one local investor representative, and one independent non-executive director.
+                </p>
+                <b>Q5a. Calculate the explicitly independent director proportion on the Ghana Board.</b>
                 <div style={{ marginTop: 8 }}>
                   <NumField label="Independent director percentage (%)" value={st.g5?.indPct} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g5: { ...st.g5, indPct: v } })} />
                 </div>
               </div>
               <div className="sub">
-                <b>Q5d. Assign RACI governance accountability</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Because the local investor director owns part of a proposed packaging supplier and the quality manager reports to the sales director, the Board must clarify oversight without replacing operational accountability.
+                </p>
+                <b>Q5b. Assign RACI governance accountability for each critical decision below.</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G5_RACI_ROWS.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -733,6 +739,7 @@ export default function AdvocacyDecisionGame({
                     </div>
                   ))}
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g5?.rationale || ''} onChange={(e) => patch({ g5: { ...st.g5, rationale: e.target.value } })} placeholder="Explain your governance rationale (conflicts, recusal, and independent escalation)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(4)}>← Back</button>
@@ -745,7 +752,10 @@ export default function AdvocacyDecisionGame({
           {st.stage === 6 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q6a. Select the four-part nonmarket diagnosis lens</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s country manager proposes creating a public affairs unit to engage Ghanaian policymakers on a proposed packaging-recovery consultation, rather than merely seeking privileged access to officials.
+                </p>
+                <b>Q6a. Which four-part analytical lens should the public affairs unit apply to diagnose the nonmarket environment?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={['4Is (Issues, Interests, Institutions, Information)', '4Ps (Product, Price, Place, Promotion)', 'BCG Matrix', 'PDCA Cycle']}
@@ -756,7 +766,10 @@ export default function AdvocacyDecisionGame({
                 </div>
               </div>
               <div className="sub">
-                <b>Q6c. Select the ethical public-affairs performance measure</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Management must set SMART public affairs objectives for the consultation without rewarding improper lobbying or quid pro quo influence.
+                </p>
+                <b>Q6b. Which performance measure should Sheffield Brew adopt for ethical public affairs?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={['Number of officials persuaded', 'Favourable tax exemptions won', 'Evidence & transparent process']}
@@ -765,6 +778,7 @@ export default function AdvocacyDecisionGame({
                     onSelect={(v) => tapChip({ g6: { ...st.g6, objectiveType: v } })}
                   />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g6?.rationale || ''} onChange={(e) => patch({ g6: { ...st.g6, rationale: e.target.value } })} placeholder="Explain your rationale for transparent nonmarket engagement..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(5)}>← Back</button>
@@ -777,7 +791,10 @@ export default function AdvocacyDecisionGame({
           {st.stage === 7 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q7b–Q7c. Risk matrix &amp; expected financial exposure</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Early warning signals emerge in Ghana: a packaging collection proposal, resident anxiety over co-packer water use, incomplete account data controls, a warehouse near-miss, and an intermediary’s questionable offer.
+                </p>
+                <b>Q7a. Using the risk register below, calculate the expected-loss reduction (GH₵) if water/waste monitoring reduces probability from 0.30 to 0.10 on a GH₵300,000 loss.</b>
                 <div style={{ overflowX: 'auto', margin: '8px 0 12px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                     <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Risk scenario</th><th>L</th><th>I</th><th>Prob</th><th style={{ textAlign: 'right', padding: 6 }}>Loss (GH₵)</th></tr></thead>
@@ -790,14 +807,18 @@ export default function AdvocacyDecisionGame({
                     </tbody>
                   </table>
                 </div>
-                <NumField label="Water/waste monitoring reduces probability from 0.30 → 0.10 on GH₵300,000 loss. Expected-loss reduction (GH₵):" value={st.g7?.waterReduction} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, waterReduction: v } })} />
+                <NumField label="Expected-loss reduction (GH₵)" value={st.g7?.waterReduction} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, waterReduction: v } })} />
               </div>
               <div className="sub">
-                <b>Q7b. Highest qualitative (L × I) risk &amp; integrity gate rule</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Even though third-party integrity and warehouse safety score 10 on L × I, both carry severe human-rights, safety, and legal consequences.
+                </p>
+                <b>Q7b. Identify the highest qualitative (L × I) risk and how management must treat safety/integrity gates.</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
                   <ChipRow options={['Water / waste dispute (16)', 'Product safety defect (15)', 'Privacy incident (12)']} value={st.g7?.topQualitative || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, topQualitative: v } })} />
                   <ChipRow options={['Reject & escalate regardless of score', 'Rank purely by financial exposure']} value={st.g7?.integrityGate || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, integrityGate: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g7?.rationale || ''} onChange={(e) => patch({ g7: { ...st.g7, rationale: e.target.value } })} placeholder="Explain why one-period expected savings alone cannot settle preventive controls..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(6)}>← Back</button>
@@ -810,17 +831,21 @@ export default function AdvocacyDecisionGame({
           {st.stage === 8 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q8b. Warehouse options expected contribution (Option A: 180k, 25% of 100k; Option B: 145k, 5% of 100k)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s Board is evaluating two warehouse options. Option A yields GH₵180,000 before risk with a 25% chance of GH₵100,000 disruption, but skips pre-deployment worker consultation and safety/privacy verification. Option B yields GH₵145,000 before risk with a 5% chance of GH₵100,000 disruption after full due diligence.
+                </p>
+                <b>Q8a. Compute the expected financial contribution (GH₵) for Option A and Option B.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Option A expected financial contribution (GH₵)" value={st.g8?.expA} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expA: v } })} />
                   <NumField label="Option B expected financial contribution (GH₵)" value={st.g8?.expB} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expB: v } })} />
                 </div>
               </div>
               <div className="sub">
-                <b>Q8c. Which option passes the hard safety, labour &amp; privacy filter?</b>
+                <b>Q8b. Applying deontological, justice, and rights filters, which option is ethically defensible for Sheffield Brew?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Option A', 'Option B']} value={st.g8?.chosenOption || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, chosenOption: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g8?.rationale || ''} onChange={(e) => patch({ g8: { ...st.g8, rationale: e.target.value } })} placeholder="Explain your ethical rationale (rights, duties, and why financial margin cannot override safety)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(7)}>← Back</button>
@@ -833,16 +858,20 @@ export default function AdvocacyDecisionGame({
           {st.stage === 9 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q9c. Intermediary proposes an unofficial payment to speed up approval</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  A third-party intermediary claims an unofficial payment will accelerate Sheffield Brew’s Ghana approval. One manager calls it normal practice, while junior staff fear reporting because launch bonuses are tied to speed.
+                </p>
+                <b>Q9a. How should Sheffield Brew respond to the intermediary’s unofficial payment proposal?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Reject & escalate', 'Pay unofficial fee', 'Disguise as consulting fee']} value={st.g9?.paymentDecision || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, paymentDecision: v } })} />
                 </div>
               </div>
               <div className="sub">
-                <b>Q9a. Which management type proactively incorporates ethical principles?</b>
+                <b>Q9b. Which type of moral management should Sheffield Brew’s leadership model to eliminate ethical fading?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Immoral management', 'Amoral management', 'Moral management']} value={st.g9?.moralType || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, moralType: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g9?.rationale || ''} onChange={(e) => patch({ g9: { ...st.g9, rationale: e.target.value } })} placeholder="Explain your integrity rationale and whistleblowing protections..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(8)}>← Back</button>
@@ -855,7 +884,10 @@ export default function AdvocacyDecisionGame({
           {st.stage === 10 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q10b. Digital contact dataset (12,000 total: 9,600 documented, 1,500 missing evidence, 900 withdrawn)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s digital team holds 12,000 adult/trade contact records: 9,600 have documented permission for account-service messages, 1,500 lack evidence, and 900 have withdrawn permission.
+                </p>
+                <b>Q10a. Calculate the proportions of documented, missing-evidence, and withdrawn contact permissions.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Documented permission (%)" value={st.g10?.pctDoc} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctDoc: v } })} />
                   <NumField label="Missing evidence (%)" value={st.g10?.pctMissing} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctMissing: v } })} />
@@ -863,10 +895,14 @@ export default function AdvocacyDecisionGame({
                 </div>
               </div>
               <div className="sub">
-                <b>Q10c. Decision on continuous off-duty employee location tracking</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  The team also proposes continuous off-duty GPS location tracking of employees and automated audience selection that cannot verify age or vulnerability.
+                </p>
+                <b>Q10b. What decision should management take regarding continuous off-duty employee tracking?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g10?.offDutyTrack || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, offDutyTrack: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g10?.rationale || ''} onChange={(e) => patch({ g10: { ...st.g10, rationale: e.target.value } })} placeholder="Explain your data-protection rationale (purpose limitation, necessity, Act 843)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(9)}>← Back</button>
@@ -879,16 +915,20 @@ export default function AdvocacyDecisionGame({
           {st.stage === 11 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q11b. International framework distinguishing state duty to protect, corporate responsibility to respect &amp; access to remedy</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  A lower-cost Ghanaian supply-chain partner has incomplete evidence on subcontractor working conditions and packaging waste handling, while headquarters insists core human rights apply across borders.
+                </p>
+                <b>Q11a. Which international framework distinguishes the state duty to protect, corporate responsibility to respect, and access to remedy?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['UN Guiding Principles (UNGPs)', 'Ansoff Matrix', 'Porter’s Diamond']} value={st.g11?.framework || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, framework: v } })} />
                 </div>
               </div>
               <div className="sub">
-                <b>Q11c. Low-cost Ghana partner has incomplete labour &amp; waste evidence</b>
+                <b>Q11b. How should Sheffield Brew respond to the partner’s incomplete labour and waste evidence?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Investigate, require remedy & withhold clearance', 'Proceed because local audit exists']} value={st.g11?.partnerAction || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, partnerAction: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g11?.rationale || ''} onChange={(e) => patch({ g11: { ...st.g11, rationale: e.target.value } })} placeholder="Explain your human-rights due diligence rationale..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(10)}>← Back</button>
@@ -901,7 +941,10 @@ export default function AdvocacyDecisionGame({
           {st.stage === 12 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q12b. Match each regulatory issue to the Ghanaian institution</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew is evaluating contracted local packing in Ghana. The country manager argues that a single business registration certificate is enough for every operational activity.
+                </p>
+                <b>Q12a. Match each regulatory obligation to the responsible Ghanaian institution.</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {g12Regulators.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -912,10 +955,11 @@ export default function AdvocacyDecisionGame({
                 </div>
               </div>
               <div className="sub">
-                <b>Q12d. Can local packing proceed while environmental &amp; technical approvals are pending?</b>
+                <b>Q12b. Can local packing proceed while environmental and technical approvals remain pending?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['No — halt until all permits verified', 'Yes — one registration certificate covers all']} value={st.g12?.canPackNow || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, canPackNow: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g12?.rationale || ''} onChange={(e) => patch({ g12: { ...st.g12, rationale: e.target.value } })} placeholder="Explain why registration does not substitute for sector permits..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(11)}>← Back</button>
@@ -928,13 +972,17 @@ export default function AdvocacyDecisionGame({
           {st.stage === 13 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q13a–Q13b. Container recovery consultation (100,000 scope · 60% target · Option A: 65,000 · Option B: 70,000)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew is invited to a public consultation on a hypothetical 100,000-container recovery pilot with a 60% target. Status quo recovers 30,000 (GH₵70,000); Option A (individual scheme) recovers 65,000 (GH₵210,000); Option B (shared monitored infrastructure) recovers 70,000 (GH₵180,000).
+                </p>
+                <b>Q13a. Identify the current policy-cycle stage, compute Option A &amp; Option B recovery rates, and recommend a transparent policy position.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <ChipRow options={['Agenda setting', 'Formulation & consultation', 'Final enforcement']} value={st.g13?.cycleStage || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, cycleStage: v } })} />
                   <NumField label="Option A recovery rate (%)" value={st.g13?.rateA} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateA: v } })} />
                   <NumField label="Option B recovery rate (%)" value={st.g13?.rateB} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateB: v } })} />
                   <ChipRow options={['Option B (with independent audit & worker safeguards)', 'Lobby privately for exemption']} value={st.g13?.preferredPolicy || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, preferredPolicy: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g13?.rationale || ''} onChange={(e) => patch({ g13: { ...st.g13, rationale: e.target.value } })} placeholder="Explain your evidence-based consultation rationale (waste workers, verification, equal standards)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(12)}>← Back</button>
@@ -947,12 +995,16 @@ export default function AdvocacyDecisionGame({
           {st.stage === 14 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q14b. Product information audit (200 items: 150 verified, 35 incomplete, 15 misleading)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  A distributor’s digital listing falsely describes a Sheffield Brew product as having a health benefit, while another omits mandatory warnings. An internal audit of 200 product-information items finds 150 verified, 35 with incomplete evidence, and 15 containing unsupported or misleading claims.
+                </p>
+                <b>Q14a. Calculate the verified and misleading proportions, and decide how management must respond to the 15 misleading items.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Verified items (%)" value={st.g14?.pctVerified} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
                   <NumField label="Misleading items (%)" value={st.g14?.pctMisleading} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
                   <ChipRow options={['Withdraw & correct immediately', 'Leave live because 75% are verified']} value={st.g14?.action15 || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, action15: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g14?.rationale || ''} onChange={(e) => patch({ g14: { ...st.g14, rationale: e.target.value } })} placeholder="Explain why 75% verification cannot justify keeping misleading claims live..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(13)}>← Back</button>
@@ -970,7 +1022,10 @@ export default function AdvocacyDecisionGame({
                     🚨 PRODUCT SAFETY ALERT: 12,000 BATCH UNITS · 3,200 WAREHOUSE · 8,800 SHIPPED (6,600 RECOVERED + 1,100 QUARANTINED) · GH₵300,000 EMERGENCY RESERVE 🚨
                   </span>
                 </div>
-                <b>Q15b–Q15c. Batch recall reconciliation &amp; emergency reserve (GH₵140k + GH₵6×8,800 + GH₵35k)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  A quality alert flags a potentially unsafe batch of 12,000 units: 3,200 are quarantined in the warehouse and 8,800 were shipped (6,600 physically recovered, 1,100 quarantined at trade accounts). Emergency costs total GH₵140,000 mobilisation + GH₵6 × 8,800 shipped units + GH₵35,000 support from the separate GH₵300,000 reserve. A commercial director wants to keep selling until injury is proven.
+                </p>
+                <b>Q15a. Reconcile the batch recovery, calculate the emergency provision and remaining reserve, and decide Sheffield Brew’s immediate action.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
                   <NumField label="Shipped units physically recovered (%)" value={st.g15?.pctRecovered} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
                   <NumField label="Full 12,000 batch accounted for incl. warehouse (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
@@ -979,6 +1034,7 @@ export default function AdvocacyDecisionGame({
                   <NumField label="Remaining unallocated emergency reserve (GH₵)" value={st.g15?.remainingReserve} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
                   <ChipRow options={['Immediate protective hold & trace 1,100 units', 'Continue selling until injury proven']} value={st.g15?.batchAction || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g15: { ...st.g15, batchAction: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g15?.rationale || ''} onChange={(e) => patch({ g15: { ...st.g15, rationale: e.target.value } })} placeholder="Explain why 'accounted for' does not mean closed, and justify your safety-first response..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(14)}>← Back</button>
@@ -991,13 +1047,17 @@ export default function AdvocacyDecisionGame({
           {st.stage === 16 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q16b. Co-packer water intensity &amp; container recovery (500k/100k → 440k/110k L; 55,000/100,000 containers)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  The potential local co-packing partner reports whole-facility water use dropping from 500,000 L (on 100,000 L output) to 440,000 L (on 110,000 L output), and verified container recovery rising from 30,000 to 55,000 out of 100,000. A manager wants to advertise “green operations”.
+                </p>
+                <b>Q16a. Calculate water intensity and container recovery, and determine whether Sheffield Brew can claim “green operations”.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Baseline water intensity (L used / L output)" value={st.g16?.waterBase} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterBase: v } })} />
                   <NumField label="Later water intensity (L used / L output)" value={st.g16?.waterLater} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterLater: v } })} />
                   <NumField label="Later verified container recovery rate (%)" value={st.g16?.recoveryLater} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, recoveryLater: v } })} />
                   <ChipRow options={['No — below 60% floor & facility-wide only', 'Yes — claim green operations']} value={st.g16?.greenClaimOk || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g16: { ...st.g16, greenClaimOk: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g16?.rationale || ''} onChange={(e) => patch({ g16: { ...st.g16, rationale: e.target.value } })} placeholder="Explain why intensity improvements cannot substitute for absolute impact verification or the 60% floor..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(15)}>← Back</button>
@@ -1010,13 +1070,17 @@ export default function AdvocacyDecisionGame({
           {st.stage === 17 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q17b. Community grievance register (10 opening + 30 new; 24 closed; 18 verified remedy)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Residents near the proposed packing site raise water, traffic, and job-access concerns. Sheffield Brew’s grievance register shows 10 opening unresolved cases, 30 new cases received, 24 administratively closed, and 18 with independently verified remedy. Local leaders request a donation conditioned on endorsing the plant.
+                </p>
+                <b>Q17a. Calculate the grievance backlog, closure rate, and verified remedy rate, and choose the right community engagement approach.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Closing unresolved backlog" value={st.g17?.backlog} placeholder="0" readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
                   <NumField label="Administrative closure rate (%)" value={st.g17?.closureRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
                   <NumField label="Verified remedy rate among closed cases (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
                   <ChipRow options={['Unconditional dialogue & remedy', 'Donation conditioned on plant endorsement']} value={st.g17?.donationChoice || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g17: { ...st.g17, donationChoice: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g17?.rationale || ''} onChange={(e) => patch({ g17: { ...st.g17, rationale: e.target.value } })} placeholder="Explain why charitable donations cannot purchase social licence or replace verified grievance remedy..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(16)}>← Back</button>
@@ -1029,11 +1093,15 @@ export default function AdvocacyDecisionGame({
           {st.stage === 18 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q18b. Direct employee turnover (80 opening, +12 hires, −8 departures → 84 closing)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s Ghana unit starts the quarter with 80 direct employees, hires 12, and records 8 departures (ending at 84), while third-party logistics personnel work separately. Workers raise concerns about unpredictable scheduling, inconsistent training, and weak voice channels.
+                </p>
+                <b>Q18a. Calculate the simple average direct headcount and the quarter employee turnover rate (%).</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Simple average direct headcount" value={st.g18?.avgHeadcount} placeholder="0" readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, avgHeadcount: v } })} />
                   <NumField label="Quarter turnover rate (%)" value={st.g18?.turnoverRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, turnoverRate: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g18?.rationale || ''} onChange={(e) => patch({ g18: { ...st.g18, rationale: e.target.value } })} placeholder="Explain how management should address worker voice and third-party labour due diligence..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(17)}>← Back</button>
@@ -1046,12 +1114,16 @@ export default function AdvocacyDecisionGame({
           {st.stage === 19 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q19b–Q19d. Safety &amp; privacy (3 incidents / 160,000 hrs × 200,000; 72 of 84 trained)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  A warehouse reports 3 recordable incidents over 160,000 hours worked, near-miss reports rising from 12 to 22 after reporting protections were introduced, and 72 of 84 direct employees completing required safety training. HR proposes continuous off-duty location tracking and unrestricted access to medical records.
+                </p>
+                <b>Q19a. Calculate the recordable incident rate (per 200,000 hours) and training completion rate (%), and decide on the off-duty monitoring proposal.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Recordable incident rate per 200,000 hours" value={st.g19?.incidentRate} placeholder="0.00" readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
                   <NumField label="Training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
                   <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g19?.monitoringDecision || ''} readOnly={readOnly} onSelect={(v) => tapChip({ g19: { ...st.g19, monitoringDecision: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g19?.rationale || ''} onChange={(e) => patch({ g19: { ...st.g19, rationale: e.target.value } })} placeholder="Explain your workplace safety and privacy-proportionality rationale..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(18)}>← Back</button>
@@ -1064,12 +1136,16 @@ export default function AdvocacyDecisionGame({
           {st.stage === 20 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q20b. Recruitment equity diagnostic (Women: 3 hired of 60; Men: 9 hired of 40)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  In the same quarter, Sheffield Brew selected 12 direct hires from 100 eligible applicants: 3 women hired out of 60 women applicants, and 9 men hired out of 40 men applicants. Complaints allege recruitment criteria may be applied inconsistently.
+                </p>
+                <b>Q20a. Calculate the women and men selection rates (%) and the lower-to-higher selection ratio (%).</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Women selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
                   <NumField label="Men selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
                   <NumField label="Lower-to-higher selection ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
                 </div>
+                <textarea rows={2} disabled={readOnly} value={st.g20?.rationale || ''} onChange={(e) => patch({ g20: { ...st.g20, rationale: e.target.value } })} placeholder="Explain why this ratio is a screening diagnostic requiring investigation rather than automatic proof of liability..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(19)}>← Back</button>
@@ -1082,14 +1158,20 @@ export default function AdvocacyDecisionGame({
           {st.stage === 21 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <b>Q21a. Q3 confidence pulse (Workers 35, Residents 30, Retailers 38, Public 31 — 50 each)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  The Board reconvenes after the Q3 pulse survey across four panels of 50 respondents each: Workers 35 favourable, Residents 30, Retailers 38, and Public-interest participants 31.
+                </p>
+                <b>Q21a. Calculate the Q3 pooled confidence rate (%) and the Q3 highest–lowest panel gap (percentage points).</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Q3 pooled confidence rate (%)" value={st.g21?.q3Pooled} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
                   <NumField label="Q3 highest–lowest panel gap (percentage points)" value={st.g21?.gapChange} placeholder="0" readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
                 </div>
               </div>
               <div className="sub">
-                <b>Q21e. Capstone Board decision (record original choice &amp; any revision)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Given the unresolved 1,100 batch units, pending local-packing permits, and non-negotiable safety, legal, and human-rights gates, the Board must issue a formal resolution.
+                </p>
+                <b>Q21b. Recommend the Capstone Board decision and explain the rationale behind your resolution.</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={[
@@ -1111,11 +1193,11 @@ export default function AdvocacyDecisionGame({
                   />
                 </div>
                 <textarea
-                  rows={2}
+                  rows={3}
                   disabled={readOnly}
                   value={st.g21?.revisionNote || ''}
                   onChange={(e) => patch({ g21: { ...st.g21, revisionNote: e.target.value } })}
-                  placeholder="Optional: note one assumption you revised after reviewing safety, legitimacy, or equity evidence..."
+                  placeholder="Explain the rationale behind your Board resolution and note any assumption revised after reviewing safety, legitimacy, or equity evidence..."
                   style={{ width: '100%', marginTop: 10 }}
                 />
               </div>
