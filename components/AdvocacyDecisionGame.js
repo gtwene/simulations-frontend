@@ -556,7 +556,8 @@ export default function AdvocacyDecisionGame({
                   />
                 </div>
               </div>
-              <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+                {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 1 Checked!', true); patch({ g1: { ...st.g1, checked: true } }); }}>✓ Check Answers</button>}
                 <button type="button" className="sb-game-btn" onClick={() => advance(1)}>Advance →</button>
               </div>
             </div>
@@ -588,7 +589,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(1)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(2)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 2 Checked!', true); patch({ g2: { ...st.g2, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(2)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -662,7 +666,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(2)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(3)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 3 Checked!', true); patch({ g3: { ...st.g3, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(3)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -708,7 +715,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(3)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(4)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 4 Checked!', true); patch({ g4: { ...st.g4, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(4)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -743,7 +753,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(4)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(5)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 5 Checked!', true); patch({ g5: { ...st.g5, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(5)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -782,7 +795,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(5)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(6)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 6 Checked!', true); patch({ g6: { ...st.g6, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(6)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -822,7 +838,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(6)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(7)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 7 Checked!', true); patch({ g7: { ...st.g7, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(7)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -849,7 +868,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(7)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(8)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 8 Checked!', true); patch({ g8: { ...st.g8, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(8)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -875,7 +897,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(8)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(9)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 9 Checked!', true); patch({ g9: { ...st.g9, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(9)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -906,7 +931,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(9)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(10)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 10 Checked!', true); patch({ g10: { ...st.g10, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(10)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -932,7 +960,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(10)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(11)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 11 Checked!', true); patch({ g11: { ...st.g11, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(11)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -963,7 +994,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(11)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(12)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 12 Checked!', true); patch({ g12: { ...st.g12, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(12)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -986,7 +1020,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(12)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(13)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 13 Checked!', true); patch({ g13: { ...st.g13, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(13)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -1008,7 +1045,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(13)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(14)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 14 Checked!', true); patch({ g14: { ...st.g14, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(14)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -1038,7 +1078,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(14)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(15)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 15 Checked!', true); patch({ g15: { ...st.g15, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(15)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -1061,7 +1104,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(15)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(16)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 16 Checked!', true); patch({ g16: { ...st.g16, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(16)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -1084,7 +1130,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(16)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(17)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 17 Checked!', true); patch({ g17: { ...st.g17, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(17)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -1105,7 +1154,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(17)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(18)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 18 Checked!', true); patch({ g18: { ...st.g18, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(18)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -1127,7 +1179,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(18)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(19)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 19 Checked!', true); patch({ g19: { ...st.g19, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(19)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
@@ -1149,7 +1204,10 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(19)}>← Back</button>
-                <button type="button" className="sb-game-btn" onClick={() => advance(20)}>Advance →</button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 20 Checked!', true); patch({ g20: { ...st.g20, checked: true } }); }}>✓ Check Answers</button>}
+                  <button type="button" className="sb-game-btn" onClick={() => advance(20)}>Advance →</button>
+                </div>
               </div>
             </div>
           )}
