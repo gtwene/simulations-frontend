@@ -170,7 +170,12 @@ function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn }) {
           {rec.submitted && rec.isCorrect ? `★ Earned ${rec.score}/10 XP` : `Reward: ${Math.max(4, 10 - 2 * (rec.hintsUsed || 0))}/10 XP`}
         </span>
       </div>
-      <p style={{ margin: '0 0 10px', fontWeight: 600 }}>{cfg.prompt}</p>
+      {cfg.preamble && (
+        <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink)' }}>
+          {cfg.preamble}
+        </p>
+      )}
+      <p style={{ margin: '0 0 10px', fontWeight: 700 }}>{cfg.prompt}</p>
       <div className="row" style={{ gap: 8, alignItems: 'center' }}>
         <input
           type="text"
@@ -178,17 +183,30 @@ function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn }) {
           value={rec.input || ''}
           onChange={(e) => onUpdate({ ...rec, input: e.target.value, submitted: false })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !readOnly) checkAnswer(); }}
-          placeholder="Type the framework or theory name from memory first..."
+          placeholder="Answer..."
           style={{ flex: 1, minWidth: 220 }}
         />
         {!readOnly && (
           <>
-            <button type="button" className="sb-game-btn" onClick={() => checkAnswer()}>⚡ Verify recall</button>
+            <button type="button" className="sb-game-btn" onClick={() => checkAnswer()}>⚡ Verify answer</button>
             {rec.hintsUsed < 3 && (
               <button type="button" className="btn light" onClick={revealHint}>💡 Hint {rec.hintsUsed + 1}/3 (−2 XP)</button>
             )}
           </>
         )}
+      </div>
+      <div style={{ marginTop: 10 }}>
+        <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
+          Explain the rationale behind your answer (from the Sheffield Brew case):
+        </label>
+        <textarea
+          rows={2}
+          disabled={readOnly}
+          value={rec.rationale || ''}
+          onChange={(e) => onUpdate({ ...rec, rationale: e.target.value })}
+          placeholder="Explain why this framework fits Sheffield Brew’s Ghana case..."
+          style={{ width: '100%' }}
+        />
       </div>
       {rec.hintsUsed > 0 && (
         <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
@@ -313,7 +331,7 @@ export default function AdvocacyDecisionGame({
           <div>
             <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
               <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(16,185,129,0.22)', border: '1px solid rgba(16,185,129,0.45)', fontSize: 11, fontWeight: 800 }}>
-                EXPERT · BUSINESS ADVOCACY &amp; GBS
+                EXPERT · BUSINESS ADVOCACY: BUSINESS, SOCIETY AND GOVERNMENT RELATIONSHIPS
               </span>
               <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(245,158,11,0.22)', border: '1px solid rgba(245,158,11,0.45)', fontSize: 11, fontWeight: 800 }}>
                 {getRankTitle(evalRes.totalScore)}
@@ -510,18 +528,21 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock id="g1_anchor" state={st.recalls?.g1_anchor} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g1_anchor: r } })} />
               <div className="sub">
-                <b>Q1b. Classify market vs. nonmarket relationships (3D Pick &amp; Drop)</b>
+                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s entry into Ghana requires engagement with diverse institutions on various activities involving customers, suppliers, distributors, government regulators, local communities, and civil society organisations.
+                </p>
+                <b>Q1b. Classify these activities into commercial (market), legislative (nonmarket), social responsibility (nonmarket), and corporate governance activities (3D Pick &amp; Drop)</b>
                 <div style={{ marginTop: 10 }}>
                   <InteractiveBasket3D
-                    title="Market vs. Nonmarket 3D Baskets"
+                    title="Business, Society & Government 3D Baskets"
                     readOnly={readOnly}
                     items={g1Relations.map((r) => ({ id: r.id, label: r.text }))}
                     baskets={[
-                      { id: 'Market', label: 'Market', color: '#2563eb' },
-                      { id: 'Nonmarket', label: 'Nonmarket', color: '#7c3aed' },
-                      { id: 'Both', label: 'Both', color: '#10b981' },
-                      { id: 'Internal operational only', label: 'Internal only', color: '#64748b' },
-                      { id: 'Philanthropic only', label: 'Philanthropic only', color: '#f59e0b' },
+                      { id: 'Commercial (market)', label: 'Commercial (market)', color: '#2563eb' },
+                      { id: 'Legislative (nonmarket)', label: 'Legislative (nonmarket)', color: '#7c3aed' },
+                      { id: 'Social responsibility (nonmarket)', label: 'Social responsibility', color: '#10b981' },
+                      { id: 'Corporate governance', label: 'Corporate governance', color: '#f59e0b' },
+                      { id: 'Private personal only', label: 'Private personal only', color: '#64748b' },
                     ]}
                     value={st.g1?.relations || {}}
                     onAssign={(itemId, basketId) =>
