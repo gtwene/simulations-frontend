@@ -567,8 +567,11 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <RecallBlock id="g2_legitimacy" customOverride={recallOv.g2_legitimacy} state={st.recalls?.g2_legitimacy} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_legitimacy: r } })} />
               <div className="sub">
-                <b>Q2a–Q2b. Interpret simulated stakeholder meeting statements</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                <b>Q2a. Interpret the following simulated stakeholder meeting statements</b>
+                <p style={{ margin: '6px 0 10px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  During a stakeholder engagement meeting, community representatives raise the following concerns. You are to match each statement with its relevant theory.
+                </p>
+                <div style={{ display: 'grid', gap: 10 }}>
                   {g2Statements.map((s) => (
                     <div key={s.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{s.text}</div>
@@ -583,12 +586,6 @@ export default function AdvocacyDecisionGame({
                   ))}
                 </div>
               </div>
-              <div className="sub">
-                <b>Q2d. Q2 confidence survey (50 per panel: Workers 32, Residents 21, Retailers 37, Public-interest 24)</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Pooled Q2 favourable confidence rate (%)" value={st.g2?.q2Pooled} placeholder="0.00%" readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, q2Pooled: v } })} />
-                </div>
-              </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(1)}>← Back</button>
                 <button type="button" className="sb-game-btn" onClick={() => advance(2)}>Advance →</button>
@@ -600,8 +597,11 @@ export default function AdvocacyDecisionGame({
           {st.stage === 3 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s Board has allocated GH₵600,000 to a separate Ghana Governance and Responsibility Programme. Three foundational controls must be funded before discretionary work, while one director proposes donating GH₵120,000 to a high-profile community event despite unresolved compliance obligations.
+                </p>
                 <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                  <b>Q3c. Allocate the GH₵600,000 responsibility programme</b>
+                  <b>Q3a. Allocate the GH₵600,000 responsibility programme</b>
                   <b>Selected: GH₵{evalRes.stewardshipTotal.toLocaleString()} / GH₵600,000</b>
                 </div>
                 <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
