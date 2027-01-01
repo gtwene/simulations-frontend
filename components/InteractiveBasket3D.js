@@ -78,27 +78,29 @@ export default function InteractiveBasket3D({
     const container = mountRef.current;
     if (!container) return undefined;
 
-    const stageH = items.length > 9 ? 580 : 540;
+    const stageH = items.length >= 7 ? 590 : 540;
     const width = container.clientWidth || 720;
     const height = container.clientHeight || stageH;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0b1024');
 
-    const basketSpread = Math.min(11.5, Math.max(6.5, baskets.length * 2.1));
+    const basketSpread = Math.max(7.5, baskets.length * 2.75);
     const cols = Math.min(4, Math.max(3, Math.ceil(items.length / 3)));
     const rows = Math.ceil(items.length / cols);
-    const traySpreadX = (cols - 1) * 2.45 + 2.2;
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80);
+    const spacingX = 3.55;
+    const spacingZ = 1.95;
+    const traySpreadX = (cols - 1) * spacingX + 2.4;
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     const fitCamera = (w, h) => {
       const aspect = Math.max(0.7, w / Math.max(1, h));
-      const halfW = Math.max(basketSpread / 2 + 1.55, traySpreadX / 2 + 1.25);
+      const halfW = Math.max(basketSpread / 2 + 1.8, traySpreadX / 2 + 1.8);
       const tanHalfV = Math.tan((42 * Math.PI) / 360);
-      const minZDist = rows >= 3 ? 12.6 : 11.2;
+      const minZDist = rows >= 3 ? 15.6 : 12.8;
       const dist = Math.max(minZDist, halfW / (tanHalfV * aspect));
       camera.aspect = w / h;
-      camera.position.set(0, 6.2 + Math.max(0, dist - 11.2) * 0.45, dist - 2.2);
-      camera.lookAt(0, 0.15, rows >= 3 ? 1.05 : 0.75);
+      camera.position.set(0, 7.2 + Math.max(0, dist - 12.8) * 0.45, dist - 2.2);
+      camera.lookAt(0, 0.15, rows >= 3 ? 1.1 : 0.7);
       camera.updateProjectionMatrix();
     };
     fitCamera(width, height);
@@ -187,13 +189,11 @@ export default function InteractiveBasket3D({
 
     // Build 3D Pickable Item Crates in the front staging zone
     const tokenMeshes = [];
-    const spacingX = 2.45;
-    const spacingZ = 1.32;
     items.forEach((item, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const homeX = (col - (cols - 1) / 2) * spacingX;
-      const homeZ = 0.55 + row * spacingZ;
+      const homeZ = 0.8 + row * spacingZ;
 
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(1.78, 0.56, 0.86),
@@ -433,12 +433,12 @@ export default function InteractiveBasket3D({
                   position: 'absolute',
                   top: 0,
                   left: 0,
-                  padding: '5px 11px',
-                  borderRadius: 10,
+                  padding: '4px 8px',
+                  borderRadius: 9,
                   background: 'rgba(15, 23, 42, 0.94)',
-                  border: `2px solid ${hoveredBasketId === b.id ? '#34d399' : color}`,
+                  border: `2px solid ${hoveredBasketId === b.id ? '#84cc16' : color}`,
                   color: '#fff',
-                  fontSize: 12.5,
+                  fontSize: 11,
                   fontWeight: 800,
                   whiteSpace: 'nowrap',
                   boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
@@ -456,15 +456,15 @@ export default function InteractiveBasket3D({
                 position: 'absolute',
                 top: 0,
                 left: 0,
-                maxWidth: 185,
-                padding: '6px 10px',
-                borderRadius: 9,
-                background: selectedItemId === it.id ? 'rgba(124, 58, 237, 0.96)' : 'rgba(15, 23, 42, 0.92)',
-                border: `1.5px solid ${selectedItemId === it.id ? '#fbbf24' : '#a78bfa'}`,
+                maxWidth: 148,
+                padding: '4px 7px',
+                borderRadius: 8,
+                background: selectedItemId === it.id ? 'rgba(27, 77, 46, 0.96)' : 'rgba(13, 43, 69, 0.92)',
+                border: `1.5px solid ${selectedItemId === it.id ? '#84cc16' : 'rgba(132, 204, 22, 0.55)'}`,
                 color: '#f8fafc',
-                fontSize: 11.5,
+                fontSize: 10.5,
                 fontWeight: 700,
-                lineHeight: 1.25,
+                lineHeight: 1.22,
                 textAlign: 'center',
                 boxShadow: '0 6px 16px rgba(0,0,0,0.4)',
                 transition: 'opacity 0.15s ease',

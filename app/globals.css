@@ -5055,9 +5055,21 @@ html[data-theme="dark"] .wb-drawer label {
 /* Advocacy two-column layout with right-hand Topics sidebar */
 .sb-adv-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 295px;
+  grid-template-columns: minmax(0, 1fr) 280px;
   gap: 18px;
   align-items: start;
+}
+.sb-adv-layout > *,
+.sb-adv-layout .card,
+.sb-adv-layout .sub,
+.sb-shock-card,
+.sb-ticker-bar {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.sb-adv-layout .card {
+  overflow-x: hidden;
 }
 .sb-topics-sidebar {
   position: sticky;
