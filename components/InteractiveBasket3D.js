@@ -85,9 +85,23 @@ export default function InteractiveBasket3D({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0b1024');
 
+    const basketSpread = Math.min(11.5, Math.max(6.5, baskets.length * 2.1));
+    const cols = Math.min(4, Math.max(3, Math.ceil(items.length / 3)));
+    const rows = Math.ceil(items.length / cols);
+    const traySpreadX = (cols - 1) * 2.45 + 2.2;
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80);
-    camera.position.set(0, 6.3, 8.7);
-    camera.lookAt(0, 0.2, 0.75);
+    const fitCamera = (w, h) => {
+      const aspect = Math.max(0.7, w / Math.max(1, h));
+      const halfW = Math.max(basketSpread / 2 + 1.55, traySpreadX / 2 + 1.25);
+      const tanHalfV = Math.tan((42 * Math.PI) / 360);
+      const minZDist = rows >= 3 ? 12.6 : 11.2;
+      const dist = Math.max(minZDist, halfW / (tanHalfV * aspect));
+      camera.aspect = w / h;
+      camera.position.set(0, 6.2 + Math.max(0, dist - 11.2) * 0.45, dist - 2.2);
+      camera.lookAt(0, 0.15, rows >= 3 ? 1.05 : 0.75);
+      camera.updateProjectionMatrix();
+    };
+    fitCamera(width, height);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
@@ -110,7 +124,6 @@ export default function InteractiveBasket3D({
 
     // Build 3D Baskets in the back arc
     const basketMeshes = [];
-    const basketSpread = Math.min(11.5, Math.max(6.5, baskets.length * 2.1));
     baskets.forEach((b, i) => {
       const x = baskets.length === 1 ? 0 : -basketSpread / 2 + (i / (baskets.length - 1)) * basketSpread;
       const z = -2.2;
@@ -174,14 +187,13 @@ export default function InteractiveBasket3D({
 
     // Build 3D Pickable Item Crates in the front staging zone
     const tokenMeshes = [];
-    const cols = Math.min(4, Math.max(3, Math.ceil(items.length / 3)));
     const spacingX = 2.45;
-    const spacingZ = 1.45;
+    const spacingZ = 1.32;
     items.forEach((item, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const homeX = (col - (cols - 1) / 2) * spacingX;
-      const homeZ = 0.85 + row * spacingZ;
+      const homeZ = 0.55 + row * spacingZ;
 
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(1.78, 0.56, 0.86),
@@ -300,8 +312,7 @@ export default function InteractiveBasket3D({
       if (!container) return;
       const w = container.clientWidth || 720;
       const h = container.clientHeight || stageH;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      fitCamera(w, h);
       renderer.setSize(w, h);
     };
     const ro = new ResizeObserver(resize);

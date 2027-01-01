@@ -22,9 +22,10 @@ const OPENAI_VOICES = [
 
 /**
  * Split long case text into sentence-aware chunks.
- * OpenAI TTS supports up to 4096 chars; browser speechSynthesis prefers ~220 chars.
+ * When fastFirstChunk is true (OpenAI), the first chunk is kept short (~320 chars)
+ * so playback starts in ~1s while remaining chunks prefetch in the background.
  */
-function splitIntoChunks(rawText, maxLen) {
+function splitIntoChunks(rawText, maxLen, fastFirstChunk = false) {
   const clean = String(rawText || '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -33,21 +34,24 @@ function splitIntoChunks(rawText, maxLen) {
   const sentences = clean.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) || [clean];
   const chunks = [];
   let current = '';
+  const limitFor = () => (fastFirstChunk && chunks.length === 0 ? Math.min(maxLen, 320) : maxLen);
 
   for (const s of sentences) {
     const piece = s.trim();
     if (!piece) continue;
-    if ((current + ' ' + piece).trim().length <= maxLen) {
+    const limit = limitFor();
+    if ((current + ' ' + piece).trim().length <= limit) {
       current = (current + ' ' + piece).trim();
     } else {
       if (current) chunks.push(current);
-      if (piece.length <= maxLen) {
+      const nextLimit = limitFor();
+      if (piece.length <= nextLimit) {
         current = piece;
       } else {
         const words = piece.split(' ');
         let buf = '';
         for (const w of words) {
-          if ((buf + ' ' + w).trim().length <= maxLen) {
+          if ((buf + ' ' + w).trim().length <= nextLimit) {
             buf = (buf + ' ' + w).trim();
           } else {
             if (buf) chunks.push(buf);
@@ -195,6 +199,21 @@ export default function TextToSpeech({
     speakBrowserChunk(0);
   }
 
+  async function fetchAndCacheOpenAiChunk(chunkText, selectedVoice) {
+    const cacheKey = `${selectedVoice}::${chunkText}`;
+    if (audioUrlCache.has(cacheKey)) return audioUrlCache.get(cacheKey);
+    const blob = await fetchTtsAudio({ text: chunkText, voice: selectedVoice, speed: 1 });
+    const url = URL.createObjectURL(blob);
+    if (audioUrlCache.size >= 60) {
+      const oldestKey = audioUrlCache.keys().next().value;
+      const oldestUrl = audioUrlCache.get(oldestKey);
+      if (oldestUrl) URL.revokeObjectURL(oldestUrl);
+      audioUrlCache.delete(oldestKey);
+    }
+    audioUrlCache.set(cacheKey, url);
+    return url;
+  }
+
   async function playOpenAiChunk(idx, selectedVoice = voiceRef.current) {
     if (cancelledRef.current) return;
     const chunks = chunksRef.current;
@@ -214,22 +233,18 @@ export default function TextToSpeech({
     if (!url) {
       setStatus('loading');
       try {
-        const blob = await fetchTtsAudio({ text: chunkText, voice: selectedVoice, speed: 1 });
+        url = await fetchAndCacheOpenAiChunk(chunkText, selectedVoice);
         if (cancelledRef.current) return;
-        url = URL.createObjectURL(blob);
-        if (audioUrlCache.size >= 40) {
-          const oldestKey = audioUrlCache.keys().next().value;
-          const oldestUrl = audioUrlCache.get(oldestKey);
-          if (oldestUrl) URL.revokeObjectURL(oldestUrl);
-          audioUrlCache.delete(oldestKey);
-        }
-        audioUrlCache.set(cacheKey, url);
       } catch {
         if (cancelledRef.current) return;
-        // Seamless fallback to browser speechSynthesis
         startBrowserFallback();
         return;
       }
+    }
+
+    // Prefetch the next chunk in the background so playback is seamless
+    if (idx + 1 < chunks.length) {
+      fetchAndCacheOpenAiChunk(chunks[idx + 1], selectedVoice).catch(() => {});
     }
 
     if (cancelledRef.current) return;
@@ -265,7 +280,7 @@ export default function TextToSpeech({
 
     const chosenVoice = overrideVoice || voiceRef.current;
     setEngine('openai');
-    const chunks = splitIntoChunks(text, 3500);
+    const chunks = splitIntoChunks(text, 1000, true);
     if (!chunks.length) return;
 
     chunksRef.current = chunks;
