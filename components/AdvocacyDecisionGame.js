@@ -781,9 +781,9 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="sub">
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Because the local investor director owns part of a proposed packaging supplier and the quality manager reports to the sales director, the Board must clarify oversight without replacing operational accountability.
+                  Sheffield Brew’s local investor director holds an ownership interest in a proposed packaging supplier, while the quality manager reports directly to the sales director.
                 </p>
-                <b>Q5b. Assign RACI governance accountability for each critical decision below.</b>
+                <b>Q5b. Using the RACI framework, assign responsibility (R), accountability (A), consultation (C) and information (I) for each critical decision presented below.</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {G5_RACI_ROWS.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -809,9 +809,9 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s country manager proposes creating a public affairs unit to engage Ghanaian policymakers on a proposed packaging-recovery consultation, rather than merely seeking privileged access to officials.
+                  Sheffield Brew’s country manager proposes establishing a public affairs unit to engage Ghanaian policymakers on a proposed packaging-recovery policy. Management must understand the nonmarket environment, establish public affairs objectives and ensure effective policy engagement free from improper influence.
                 </p>
-                <b>Q6a. Which four-part analytical lens should the public affairs unit apply to diagnose the nonmarket environment?</b>
+                <b>Q6a. Which four-part analytical framework should the public affairs unit apply to diagnose the nonmarket environment?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={['4Is (Issues, Interests, Institutions, Information)', '4Ps (Product, Price, Place, Promotion)', 'BCG Matrix', 'PDCA Cycle']}
@@ -827,7 +827,7 @@ export default function AdvocacyDecisionGame({
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
                   Management must set SMART public affairs objectives for the consultation without rewarding improper lobbying or quid pro quo influence.
                 </p>
-                <b>Q6b. Which performance measure should Sheffield Brew adopt for ethical public affairs?</b>
+                <b>Q6b. Which performance measure should Sheffield Brew adopt to evaluate ethical public affairs engagement?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={['Number of officials persuaded', 'Favourable tax exemptions won', 'Evidence & transparent process']}
@@ -854,10 +854,10 @@ export default function AdvocacyDecisionGame({
           {st.stage === 7 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Early warning signals emerge in Ghana: a packaging collection proposal, resident anxiety over co-packer water use, incomplete account data controls, a warehouse near-miss, and an intermediary’s questionable offer.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s management identifies several emerging risks in Ghana, including proposed packaging-recovery regulations, community concerns over water consumption, inadequate data protection controls, a warehouse safety near-miss and a questionable offer from an intermediary. Management must assess each risk using: <b>Likelihood (L)</b> (1–5), <b>Impact (I)</b> (1–5), <b>Probability (Prob)</b> (0–1), <b>Risk Score</b> = L × I, and <b>Expected Financial Loss</b> = Prob × Estimated Financial Loss.
                 </p>
-                <b>Q7a. Using the risk register below, calculate the expected-loss reduction (GH₵) if water/waste monitoring reduces probability from 0.30 to 0.10 on a GH₵300,000 loss.</b>
+                <b>Q7a. Using the Enterprise Risk Matrix and the risk register below, calculate the reduction in expected financial loss (GH₵) if water and waste monitoring reduces the probability of a GH₵300,000 loss from 0.30 to 0.10.</b>
                 <div style={{ overflowX: 'auto', margin: '8px 0 12px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                     <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Risk scenario</th><th>L</th><th>I</th><th>Prob</th><th style={{ textAlign: 'right', padding: 6 }}>Loss (GH₵)</th></tr></thead>
@@ -874,14 +874,19 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="sub">
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Even though third-party integrity and warehouse safety score 10 on L × I, both carry severe human-rights, safety, and legal consequences.
+                  Although third-party integrity and warehouse safety each recorded a risk score of 10 (L × I), both carry potentially severe human-rights, safety, ethical and legal consequences. Management must therefore consider critical risk thresholds beyond numerical risk rankings.
                 </p>
-                <b>Q7b. Identify the highest qualitative (L × I) risk and how management must treat safety/integrity gates.</b>
+                <b>Q7b. Using the Enterprise Risk Matrix, identify the highest-ranked risk based on Likelihood × Impact (L × I).</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
-                  <ChipRow options={['Water / waste dispute (16)', 'Product safety defect (15)', 'Privacy incident (12)']} value={st.g7?.topQualitative || ''} checked={st.g7?.checked} expected="Water / waste dispute (16)" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, topQualitative: v } })} />
+                  <ChipRow options={['Water / waste dispute', 'Product safety defect', 'Privacy incident']} value={st.g7?.topQualitative || ''} checked={st.g7?.checked} expected="Water / waste dispute" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, topQualitative: v } })} />
+                </div>
+              </div>
+              <div className="sub">
+                <b>Q7c. Explain how management should treat warehouse safety exposure and third-party integrity risks, irrespective of their numerical scores.</b>
+                <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Reject & escalate regardless of score', 'Rank purely by financial exposure']} value={st.g7?.integrityGate || ''} checked={st.g7?.checked} expected="Reject & escalate regardless of score" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, integrityGate: v } })} />
                 </div>
-                <textarea rows={2} disabled={readOnly} value={st.g7?.rationale || ''} onChange={(e) => patch({ g7: { ...st.g7, rationale: e.target.value } })} placeholder="Explain why one-period expected savings alone cannot settle preventive controls..." style={{ width: '100%', marginTop: 10 }} />
+                <textarea rows={2} disabled={readOnly} value={st.g7?.rationale || ''} onChange={(e) => patch({ g7: { ...st.g7, rationale: e.target.value } })} placeholder="Explain how management should treat warehouse safety exposure and third-party integrity risks regardless of numerical scores..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(6)}>← Back</button>
@@ -898,16 +903,20 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Board is evaluating two warehouse options. Option A yields GH₵180,000 before risk with a 25% chance of GH₵100,000 disruption, but skips pre-deployment worker consultation and safety/privacy verification. Option B yields GH₵145,000 before risk with a 5% chance of GH₵100,000 disruption after full due diligence.
+                  Sheffield Brew’s Board is evaluating two warehouse options with different financial returns, operational risks and ethical implications. <b>Option A</b> generates GH₵180,000 before risk, with a 25% probability of a GH₵100,000 disruption loss, but excludes worker consultation and safety and privacy verification. <b>Option B</b> generates GH₵145,000 before risk, with a 5% probability of a GH₵100,000 disruption loss, following comprehensive due diligence, worker consultation and safety and privacy verification.
                 </p>
-                <b>Q8a. Compute the expected financial contribution (GH₵) for Option A and Option B.</b>
+                <b>Q8a. Calculate the expected financial contribution of each warehouse option after accounting for its expected disruption loss. Which option is financially more attractive?</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Option A expected financial contribution (GH₵)" value={st.g8?.expA} placeholder="0.00" checked={st.g8?.checked} expected={155000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expA: v } })} />
                   <NumField label="Option B expected financial contribution (GH₵)" value={st.g8?.expB} placeholder="0.00" checked={st.g8?.checked} expected={140000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expB: v } })} />
+                  <div>
+                    <small className="muted" style={{ display: 'block', marginBottom: 4 }}>Financially more attractive option:</small>
+                    <ChipRow options={['Option A', 'Option B']} value={st.g8?.financiallyAttractive || ''} checked={st.g8?.checked} expected="Option A" readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, financiallyAttractive: v } })} />
+                  </div>
                 </div>
               </div>
               <div className="sub">
-                <b>Q8b. Applying deontological, justice, and rights filters, which option is ethically defensible for Sheffield Brew?</b>
+                <b>Q8b. Applying deontological ethics, justice theory and rights-based ethics, determine which warehouse option is ethically defensible and justify your decision.</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Option A', 'Option B']} value={st.g8?.chosenOption || ''} checked={st.g8?.checked} expected="Option B" readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, chosenOption: v } })} />
                 </div>
@@ -928,15 +937,15 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  A third-party intermediary claims an unofficial payment will accelerate Sheffield Brew’s Ghana approval. One manager calls it normal practice, while junior staff fear reporting because launch bonuses are tied to speed.
+                  A third-party intermediary proposes an unofficial payment to accelerate Sheffield Brew’s regulatory approval in Ghana. While one manager considers this normal business practice, junior employees are reluctant to report the incident because performance bonuses are linked to the speed of market entry.
                 </p>
-                <b>Q9a. How should Sheffield Brew respond to the intermediary’s unofficial payment proposal?</b>
+                <b>Q9a. How should Sheffield Brew respond to the intermediary’s unofficial payment proposal while safeguarding its ethical integrity and regulatory compliance?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Reject & escalate', 'Pay unofficial fee', 'Disguise as consulting fee']} value={st.g9?.paymentDecision || ''} checked={st.g9?.checked} expected="Reject & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, paymentDecision: v } })} />
                 </div>
               </div>
               <div className="sub">
-                <b>Q9b. Which type of moral management should Sheffield Brew’s leadership model to eliminate ethical fading?</b>
+                <b>Q9b. Considering the different orientations of managerial morality, which type of moral management should Sheffield Brew’s leadership adopt to prevent ethical fading and promote an ethical organisational culture?</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Immoral management', 'Amoral management', 'Moral management']} value={st.g9?.moralType || ''} checked={st.g9?.checked} expected="Moral management" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, moralType: v } })} />
                 </div>
@@ -957,9 +966,9 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s digital team holds 12,000 adult/trade contact records: 9,600 have documented permission for account-service messages, 1,500 lack evidence, and 900 have withdrawn permission.
+                  Sheffield Brew’s digital team maintains 12,000 adult and trade contact records, of which 9,600 have documented permission for account-service communications, 1,500 lack evidence of permission and 900 have withdrawn their permission.
                 </p>
-                <b>Q10a. Calculate the proportions of documented, missing-evidence, and withdrawn contact permissions.</b>
+                <b>Q10a. Calculate the percentage of contact records falling into each of the three permission categories: documented permission, missing evidence of permission and withdrawn permission.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <NumField label="Documented permission (%)" value={st.g10?.pctDoc} placeholder="0.00%" checked={st.g10?.checked} expected={80} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctDoc: v } })} />
                   <NumField label="Missing evidence (%)" value={st.g10?.pctMissing} placeholder="0.00%" checked={st.g10?.checked} expected={12.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctMissing: v } })} />
@@ -968,11 +977,11 @@ export default function AdvocacyDecisionGame({
               </div>
               <div className="sub">
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  The team also proposes continuous off-duty GPS location tracking of employees and automated audience selection that cannot verify age or vulnerability.
+                  The team also proposes continuous off-duty GPS tracking of employees and automated audience selection without adequate age and vulnerability verification.
                 </p>
-                <b>Q10b. What decision should management take regarding continuous off-duty employee tracking?</b>
+                <b>Q10b. Applying the principles of privacy, proportionality and employee rights, determine whether management should approve, modify or reject continuous off-duty GPS tracking of employees. Justify your decision.</b>
                 <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g10?.offDutyTrack || ''} checked={st.g10?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, offDutyTrack: v } })} />
+                  <ChipRow options={['Reject off-duty tracking', 'Modify with strict limits', 'Approve continuous tracking']} value={st.g10?.offDutyTrack || ''} checked={st.g10?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, offDutyTrack: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g10?.rationale || ''} onChange={(e) => patch({ g10: { ...st.g10, rationale: e.target.value } })} placeholder="Explain your data-protection rationale (purpose limitation, necessity, Act 843)..." style={{ width: '100%', marginTop: 10 }} />
               </div>
@@ -1020,9 +1029,9 @@ export default function AdvocacyDecisionGame({
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
                 <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew is evaluating contracted local packing in Ghana. The country manager argues that a single business registration certificate is enough for every operational activity.
+                  Following its assessment of prospective supply-chain partners, Sheffield Brew is considering contracted local packaging operations in Ghana. The country manager argues that a single business registration certificate is sufficient to commence all operational activities. However, the Board recognises that different government and regulatory institutions oversee specific aspects of business operations, product safety, environmental protection, taxation, data privacy and corporate governance.
                 </p>
-                <b>Q12a. Match each regulatory obligation to the responsible Ghanaian institution.</b>
+                <b>Q12a. Match each of the following regulatory obligations to its corresponding Ghanaian regulatory institution:</b>
                 <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
                   {g12Regulators.map((r) => (
                     <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
@@ -1033,7 +1042,7 @@ export default function AdvocacyDecisionGame({
                 </div>
               </div>
               <div className="sub">
-                <b>Q12b. Can local packing proceed while environmental and technical approvals remain pending?</b>
+                <b>Q12b. Considering Sheffield Brew’s regulatory obligations, should management authorise local packaging operations while the required environmental and technical approvals remain pending? Justify your decision.</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow options={['No — halt until all permits verified', 'Yes — one registration certificate covers all']} value={st.g12?.canPackNow || ''} checked={st.g12?.checked} expected="No — halt until all permits verified" readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, canPackNow: v } })} />
                 </div>
@@ -1053,10 +1062,20 @@ export default function AdvocacyDecisionGame({
           {st.stage === 13 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew is invited to a public consultation on a hypothetical 100,000-container recovery pilot with a 60% target. Status quo recovers 30,000 (GH₵70,000); Option A (individual scheme) recovers 65,000 (GH₵210,000); Option B (shared monitored infrastructure) recovers 70,000 (GH₵180,000).
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew has been invited to participate in a government-led public consultation on a proposed packaging-recovery pilot involving 100,000 beverage containers, with a recovery target of 60%.
                 </p>
-                <b>Q13a. Identify the current policy-cycle stage, compute Option A &amp; Option B recovery rates, and recommend a transparent policy position.</b>
+                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Policy alternative</th><th style={{ textAlign: 'right', padding: 6 }}>Containers recovered</th><th style={{ textAlign: 'right', padding: 6 }}>Estimated cost</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Status quo – Existing recovery arrangements</td><td style={{ textAlign: 'right', padding: 6 }}>30,000</td><td style={{ textAlign: 'right', padding: 6 }}>GH₵70,000</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Option A – Individual company recovery scheme</td><td style={{ textAlign: 'right', padding: 6 }}>65,000</td><td style={{ textAlign: 'right', padding: 6 }}>GH₵210,000</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Option B – Shared and monitored recovery infrastructure</td><td style={{ textAlign: 'right', padding: 6 }}>70,000</td><td style={{ textAlign: 'right', padding: 6 }}>GH₵180,000</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <b>Q13a. Identify the current stage of the Public Policy Cycle, calculate the container recovery rates for Options A and B, and recommend which policy alternative Sheffield Brew should advocate for, considering recovery effectiveness, cost efficiency and the proposed 60% recovery target. Justify your recommendation.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                   <ChipRow options={['Agenda setting', 'Formulation & consultation', 'Final enforcement']} value={st.g13?.cycleStage || ''} checked={st.g13?.checked} expected="Formulation & consultation" readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, cycleStage: v } })} />
                   <NumField label="Option A recovery rate (%)" value={st.g13?.rateA} placeholder="0.00%" checked={st.g13?.checked} expected={65} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateA: v } })} />
@@ -1079,13 +1098,25 @@ export default function AdvocacyDecisionGame({
           {st.stage === 14 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  A distributor’s digital listing falsely describes a Sheffield Brew product as having a health benefit, while another omits mandatory warnings. An internal audit of 200 product-information items finds 150 verified, 35 with incomplete evidence, and 15 containing unsupported or misleading claims.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew discovers that one distributor’s digital product listing falsely attributes health benefits to its beverage, while another omits mandatory health warnings. An internal audit of 200 product-information items reveals the following:
                 </p>
-                <b>Q14a. Calculate the verified and misleading proportions, and decide how management must respond to the 15 misleading items.</b>
+                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Information category</th><th style={{ textAlign: 'right', padding: 6 }}>Number of items</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Verified and accurate information</td><td style={{ textAlign: 'right', padding: 6 }}>150</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Information with incomplete supporting evidence</td><td style={{ textAlign: 'right', padding: 6 }}>35</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Unsupported or misleading claims</td><td style={{ textAlign: 'right', padding: 6 }}>15</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 6 }}>Total</td><td style={{ textAlign: 'right', padding: 6 }}>200</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <b>Q14a. Calculate the percentage of product-information items in each category and determine what corrective actions Sheffield Brew should take regarding the 15 unsupported or misleading claims. Justify your decision.</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Verified items (%)" value={st.g14?.pctVerified} placeholder="0.00%" checked={st.g14?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
-                  <NumField label="Misleading items (%)" value={st.g14?.pctMisleading} placeholder="0.00%" checked={st.g14?.checked} expected={7.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
+                  <NumField label="Verified and accurate information (%)" value={st.g14?.pctVerified} placeholder="0.00%" checked={st.g14?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
+                  <NumField label="Incomplete supporting evidence (%)" value={st.g14?.pctIncomplete} placeholder="0.00%" checked={st.g14?.checked} expected={17.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctIncomplete: v } })} />
+                  <NumField label="Unsupported or misleading claims (%)" value={st.g14?.pctMisleading} placeholder="0.00%" checked={st.g14?.checked} expected={7.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
                   <ChipRow options={['Withdraw & correct immediately', 'Leave live because 75% are verified']} value={st.g14?.action15 || ''} checked={st.g14?.checked} expected="Withdraw & correct immediately" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, action15: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g14?.rationale || ''} onChange={(e) => patch({ g14: { ...st.g14, rationale: e.target.value } })} placeholder="Explain why 75% verification cannot justify keeping misleading claims live..." style={{ width: '100%', marginTop: 10 }} />
@@ -1109,16 +1140,36 @@ export default function AdvocacyDecisionGame({
                     🚨 PRODUCT SAFETY ALERT: 12,000 BATCH UNITS · 3,200 WAREHOUSE · 8,800 SHIPPED (6,600 RECOVERED + 1,100 QUARANTINED) · GH₵300,000 EMERGENCY RESERVE 🚨
                   </span>
                 </div>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  A quality alert flags a potentially unsafe batch of 12,000 units: 3,200 are quarantined in the warehouse and 8,800 were shipped (6,600 physically recovered, 1,100 quarantined at trade accounts). Emergency costs total GH₵140,000 mobilisation + GH₵6 × 8,800 shipped units + GH₵35,000 support from the separate GH₵300,000 reserve. A commercial director wants to keep selling until injury is proven.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew receives a quality alert identifying a potentially unsafe production batch of 12,000 units. Despite the potential safety threat, the commercial director proposes continuing sales until evidence of consumer injury is established. Sheffield Brew maintains a separate emergency reserve of GH₵300,000.
                 </p>
-                <b>Q15a. Reconcile the batch recovery, calculate the emergency provision and remaining reserve, and decide Sheffield Brew’s immediate action.</b>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, marginBottom: 10 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Product status</th><th style={{ textAlign: 'right', padding: 5 }}>Units</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Total affected production batch</td><td style={{ textAlign: 'right', padding: 5 }}>12,000</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Quarantined at Sheffield Brew’s warehouse</td><td style={{ textAlign: 'right', padding: 5 }}>3,200</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Shipped to trade accounts</td><td style={{ textAlign: 'right', padding: 5 }}>8,800</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Physically recovered from shipped units</td><td style={{ textAlign: 'right', padding: 5 }}>6,600</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Quarantined at trade accounts</td><td style={{ textAlign: 'right', padding: 5 }}>1,100</td></tr>
+                    </tbody>
+                  </table>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Emergency expenditure</th><th style={{ textAlign: 'right', padding: 5 }}>Estimated cost</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Emergency mobilisation</td><td style={{ textAlign: 'right', padding: 5 }}>GH₵140,000</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Product recall and logistics</td><td style={{ textAlign: 'right', padding: 5 }}>GH₵6 per shipped unit</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Consumer and stakeholder support</td><td style={{ textAlign: 'right', padding: 5 }}>GH₵35,000</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <b>Q15a. Calculate the following and determine the immediate action Sheffield Brew should take regarding the affected batch:</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                  <NumField label="Shipped units physically recovered (%)" value={st.g15?.pctRecovered} placeholder="0.00%" checked={st.g15?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
-                  <NumField label="Full 12,000 batch accounted for incl. warehouse (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={90.83} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
-                  <NumField label="Unaccounted units remaining" value={st.g15?.unaccounted} placeholder="0" checked={st.g15?.checked} expected={1100} tol={10} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, unaccounted: v } })} />
-                  <NumField label="Total emergency provision (GH₵)" value={st.g15?.emergencyCost} placeholder="0.00" checked={st.g15?.checked} expected={227800} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, emergencyCost: v } })} />
-                  <NumField label="Remaining unallocated emergency reserve (GH₵)" value={st.g15?.remainingReserve} placeholder="0.00" checked={st.g15?.checked} expected={72200} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
+                  <NumField label="1. Affected product units yet to be accounted for" value={st.g15?.unaccounted} placeholder="0" checked={st.g15?.checked} expected={1100} tol={10} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, unaccounted: v } })} />
+                  <NumField label="2. Physical recovery rate of shipped products (%)" value={st.g15?.pctRecovered} placeholder="0.00%" checked={st.g15?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
+                  <NumField label="3. Proportion of entire batch secured via recovery & quarantine (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={90.83} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
+                  <NumField label="4. Total emergency financial provision required (GH₵)" value={st.g15?.emergencyCost} placeholder="0.00" checked={st.g15?.checked} expected={227800} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, emergencyCost: v } })} />
+                  <NumField label="5. Remaining emergency reserve after proposed expenditure (GH₵)" value={st.g15?.remainingReserve} placeholder="0.00" checked={st.g15?.checked} expected={72200} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
                   <ChipRow options={['Immediate protective hold & trace 1,100 units', 'Continue selling until injury proven']} value={st.g15?.batchAction || ''} checked={st.g15?.checked} expected="Immediate protective hold & trace 1,100 units" readOnly={readOnly} onSelect={(v) => tapChip({ g15: { ...st.g15, batchAction: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g15?.rationale || ''} onChange={(e) => patch({ g15: { ...st.g15, rationale: e.target.value } })} placeholder="Explain why 'accounted for' does not mean closed, and justify your safety-first response..." style={{ width: '100%', marginTop: 10 }} />
@@ -1163,14 +1214,32 @@ export default function AdvocacyDecisionGame({
           {st.stage === 17 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Residents near the proposed packing site raise water, traffic, and job-access concerns. Sheffield Brew’s grievance register shows 10 opening unresolved cases, 30 new cases received, 24 administratively closed, and 18 with independently verified remedy. Local leaders request a donation conditioned on endorsing the plant.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Residents near Sheffield Brew’s proposed packaging facility have raised concerns regarding water consumption, traffic congestion and access to local employment opportunities. Meanwhile, local community leaders have requested a financial donation in exchange for publicly endorsing the proposed facility.
                 </p>
-                <b>Q17a. Calculate the grievance backlog, closure rate, and verified remedy rate, and choose the right community engagement approach.</b>
+                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Grievance indicator</th><th style={{ textAlign: 'right', padding: 5 }}>Number of cases</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Opening unresolved grievances</td><td style={{ textAlign: 'right', padding: 5 }}>10</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>New grievances received</td><td style={{ textAlign: 'right', padding: 5 }}>30</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 5 }}>Total grievances requiring resolution</td><td style={{ textAlign: 'right', padding: 5 }}>40</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Administratively closed grievances</td><td style={{ textAlign: 'right', padding: 5 }}>24</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Grievances with independently verified remedies</td><td style={{ textAlign: 'right', padding: 5 }}>18</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <b>Q17a. Using the grievance register, calculate the following:</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Closing unresolved backlog" value={st.g17?.backlog} placeholder="0" checked={st.g17?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
-                  <NumField label="Administrative closure rate (%)" value={st.g17?.closureRate} placeholder="0.00%" checked={st.g17?.checked} expected={60} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
-                  <NumField label="Verified remedy rate among closed cases (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" checked={st.g17?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
+                  <NumField label="1. Closing grievance backlog" value={st.g17?.backlog} placeholder="0" checked={st.g17?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
+                  <NumField label="2. Grievance closure rate (% of total requiring resolution)" value={st.g17?.closureRate} placeholder="0.00%" checked={st.g17?.checked} expected={60} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
+                  <NumField label="3. Verified remedy rate (% of total requiring resolution)" value={st.g17?.verifiedRemedyTotalRate} placeholder="0.00%" checked={st.g17?.checked} expected={45} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyTotalRate: v } })} />
+                  <NumField label="4. Administratively closed grievances with verified remedies (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" checked={st.g17?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
+                </div>
+              </div>
+              <div className="sub">
+                <b>Q17b. Considering corporate citizenship, stakeholder engagement and social legitimacy, determine the most appropriate community engagement approach, including its response to the conditional donation request. Justify your decision.</b>
+                <div style={{ marginTop: 8 }}>
                   <ChipRow options={['Unconditional dialogue & remedy', 'Donation conditioned on plant endorsement']} value={st.g17?.donationChoice || ''} checked={st.g17?.checked} expected="Unconditional dialogue & remedy" readOnly={readOnly} onSelect={(v) => tapChip({ g17: { ...st.g17, donationChoice: v } })} />
                 </div>
                 <textarea rows={2} disabled={readOnly} value={st.g17?.rationale || ''} onChange={(e) => patch({ g17: { ...st.g17, rationale: e.target.value } })} placeholder="Explain why charitable donations cannot purchase social licence or replace verified grievance remedy..." style={{ width: '100%', marginTop: 10 }} />
@@ -1189,15 +1258,29 @@ export default function AdvocacyDecisionGame({
           {st.stage === 18 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Ghana unit starts the quarter with 80 direct employees, hires 12, and records 8 departures (ending at 84), while third-party logistics personnel work separately. Workers raise concerns about unpredictable scheduling, inconsistent training, and weak voice channels.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s Ghanaian subsidiary is reviewing its workforce performance following employee concerns about unpredictable work schedules, inconsistent training opportunities and inadequate channels for expressing workplace grievances. Third-party logistics personnel are excluded from the direct employee headcount.
                 </p>
-                <b>Q18a. Calculate the simple average direct headcount and the quarter employee turnover rate (%).</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Simple average direct headcount" value={st.g18?.avgHeadcount} placeholder="0" checked={st.g18?.checked} expected={82} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, avgHeadcount: v } })} />
-                  <NumField label="Quarter turnover rate (%)" value={st.g18?.turnoverRate} placeholder="0.00%" checked={st.g18?.checked} expected={9.76} tol={0.25} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, turnoverRate: v } })} />
+                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Workforce indicator</th><th style={{ textAlign: 'right', padding: 5 }}>Number of employees</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees at the beginning of the quarter</td><td style={{ textAlign: 'right', padding: 5 }}>80</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>New employees recruited</td><td style={{ textAlign: 'right', padding: 5 }}>12</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employee departures</td><td style={{ textAlign: 'right', padding: 5 }}>8</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees at the end of the quarter</td><td style={{ textAlign: 'right', padding: 5 }}>84</td></tr>
+                    </tbody>
+                  </table>
                 </div>
-                <textarea rows={2} disabled={readOnly} value={st.g18?.rationale || ''} onChange={(e) => patch({ g18: { ...st.g18, rationale: e.target.value } })} placeholder="Explain how management should address worker voice and third-party labour due diligence..." style={{ width: '100%', marginTop: 10 }} />
+                <b>Q18a. Using the workforce data, calculate:</b>
+                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                  <NumField label="1. Average direct employee headcount (opening & closing)" value={st.g18?.avgHeadcount} placeholder="0" checked={st.g18?.checked} expected={82} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, avgHeadcount: v } })} />
+                  <NumField label="2. Quarterly employee turnover rate (%)" value={st.g18?.turnoverRate} placeholder="0.00%" checked={st.g18?.checked} expected={9.76} tol={0.25} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, turnoverRate: v } })} />
+                </div>
+              </div>
+              <div className="sub">
+                <b>Q18b. Based on the identified workplace concerns, recommend appropriate employee engagement, voice and retention strategies that Sheffield Brew should adopt.</b>
+                <textarea rows={3} disabled={readOnly} value={st.g18?.rationale || ''} onChange={(e) => patch({ g18: { ...st.g18, rationale: e.target.value } })} placeholder="Recommend employee engagement, voice, scheduling, training, and retention strategies..." style={{ width: '100%', marginTop: 8 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(17)}>← Back</button>
@@ -1213,16 +1296,35 @@ export default function AdvocacyDecisionGame({
           {st.stage === 19 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  A warehouse reports 3 recordable incidents over 160,000 hours worked, near-miss reports rising from 12 to 22 after reporting protections were introduced, and 72 of 84 direct employees completing required safety training. HR proposes continuous off-duty location tracking and unrestricted access to medical records.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s management is reviewing occupational health and safety performance at its Ghanaian warehouse. Following the introduction of employee reporting protections, reported near-miss incidents have increased. Meanwhile, HR proposes continuous off-duty GPS tracking of employees and unrestricted management access to employee medical records.
                 </p>
-                <b>Q19a. Calculate the recordable incident rate (per 200,000 hours) and training completion rate (%), and decide on the off-duty monitoring proposal.</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Recordable incident rate per 200,000 hours" value={st.g19?.incidentRate} placeholder="0.00" checked={st.g19?.checked} expected={3.75} tol={0.15} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
-                  <NumField label="Training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" checked={st.g19?.checked} expected={85.71} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
-                  <ChipRow options={['Reject off-duty tracking', 'Approve continuous tracking']} value={st.g19?.monitoringDecision || ''} checked={st.g19?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g19: { ...st.g19, monitoringDecision: v } })} />
+                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Performance indicator</th><th style={{ textAlign: 'right', padding: 5 }}>Recorded figures</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Recordable safety incidents</td><td style={{ textAlign: 'right', padding: 5 }}>3</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Total hours worked</td><td style={{ textAlign: 'right', padding: 5 }}>160,000</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Near-miss reports before reporting protections</td><td style={{ textAlign: 'right', padding: 5 }}>12</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Near-miss reports after reporting protections</td><td style={{ textAlign: 'right', padding: 5 }}>22</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Total direct employees requiring safety training</td><td style={{ textAlign: 'right', padding: 5 }}>84</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees completing required safety training</td><td style={{ textAlign: 'right', padding: 5 }}>72</td></tr>
+                    </tbody>
+                  </table>
                 </div>
-                <textarea rows={2} disabled={readOnly} value={st.g19?.rationale || ''} onChange={(e) => patch({ g19: { ...st.g19, rationale: e.target.value } })} placeholder="Explain your workplace safety and privacy-proportionality rationale..." style={{ width: '100%', marginTop: 10 }} />
+                <b>Q19a. Using the occupational health and safety data, calculate the following:</b>
+                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                  <NumField label="1. Recordable Incident Rate per 200,000 hours worked" value={st.g19?.incidentRate} placeholder="0.00" checked={st.g19?.checked} expected={3.75} tol={0.15} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
+                  <NumField label="2. Employee safety training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" checked={st.g19?.checked} expected={85.71} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
+                  <NumField label="3. Percentage increase in reported near-miss incidents (%)" value={st.g19?.nearMissIncrease} placeholder="0.00%" checked={st.g19?.checked} expected={83.33} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, nearMissIncrease: v } })} />
+                </div>
+              </div>
+              <div className="sub">
+                <b>Q19b. Interpret the increase in near-miss reporting and determine whether management should approve, modify or reject continuous off-duty GPS tracking and unrestricted access to employee medical records. Justify your decision.</b>
+                <div style={{ marginTop: 8 }}>
+                  <ChipRow options={['Reject off-duty tracking', 'Modify with strict limits', 'Approve continuous tracking']} value={st.g19?.monitoringDecision || ''} checked={st.g19?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g19: { ...st.g19, monitoringDecision: v } })} />
+                </div>
+                <textarea rows={2} disabled={readOnly} value={st.g19?.rationale || ''} onChange={(e) => patch({ g19: { ...st.g19, rationale: e.target.value } })} placeholder="Interpret the near-miss reporting increase and explain your workplace safety, privacy, and proportionality rationale..." style={{ width: '100%', marginTop: 10 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(18)}>← Back</button>
@@ -1238,16 +1340,30 @@ export default function AdvocacyDecisionGame({
           {st.stage === 20 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  In the same quarter, Sheffield Brew selected 12 direct hires from 100 eligible applicants: 3 women hired out of 60 women applicants, and 9 men hired out of 40 men applicants. Complaints allege recruitment criteria may be applied inconsistently.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s Ghanaian subsidiary recruited 12 direct employees from 100 eligible applicants during the quarter. Complaints emerged alleging that selection criteria may have been applied inconsistently, potentially disadvantaging female applicants.
                 </p>
-                <b>Q20a. Calculate the women and men selection rates (%) and the lower-to-higher selection ratio (%).</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Women selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" checked={st.g20?.checked} expected={5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
-                  <NumField label="Men selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" checked={st.g20?.checked} expected={22.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
-                  <NumField label="Lower-to-higher selection ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" checked={st.g20?.checked} expected={22.22} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
+                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Gender</th><th style={{ textAlign: 'right', padding: 5 }}>Eligible applicants</th><th style={{ textAlign: 'right', padding: 5 }}>Applicants recruited</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Women</td><td style={{ textAlign: 'right', padding: 5 }}>60</td><td style={{ textAlign: 'right', padding: 5 }}>3</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Men</td><td style={{ textAlign: 'right', padding: 5 }}>40</td><td style={{ textAlign: 'right', padding: 5 }}>9</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 5 }}>Total</td><td style={{ textAlign: 'right', padding: 5 }}>100</td><td style={{ textAlign: 'right', padding: 5 }}>12</td></tr>
+                    </tbody>
+                  </table>
                 </div>
-                <textarea rows={2} disabled={readOnly} value={st.g20?.rationale || ''} onChange={(e) => patch({ g20: { ...st.g20, rationale: e.target.value } })} placeholder="Explain why this ratio is a screening diagnostic requiring investigation rather than automatic proof of liability..." style={{ width: '100%', marginTop: 10 }} />
+                <b>Q20a. Using the recruitment data, calculate the following:</b>
+                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                  <NumField label="1. Female applicant selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" checked={st.g20?.checked} expected={5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
+                  <NumField label="2. Male applicant selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" checked={st.g20?.checked} expected={22.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
+                  <NumField label="3. Overall applicant selection rate (%)" value={st.g20?.overallRate} placeholder="0.00%" checked={st.g20?.checked} expected={12} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, overallRate: v } })} />
+                  <NumField label="4. Adverse Impact Ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" checked={st.g20?.checked} expected={22.22} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
+                </div>
+              </div>
+              <div className="sub">
+                <b>Q20b. Applying the Four-Fifths Rule (80% Rule) as a diagnostic benchmark, interpret the Adverse Impact Ratio, determine whether it warrants further investigation, and recommend corrective measures (including affirmative action where appropriate).</b>
+                <textarea rows={3} disabled={readOnly} value={st.g20?.rationale || ''} onChange={(e) => patch({ g20: { ...st.g20, rationale: e.target.value } })} placeholder="Interpret the Adverse Impact Ratio under the 80% rule and recommend corrective/affirmative action measures..." style={{ width: '100%', marginTop: 8 }} />
               </div>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn light" onClick={() => goToStage(19)}>← Back</button>
@@ -1263,30 +1379,51 @@ export default function AdvocacyDecisionGame({
           {st.stage === 21 && (
             <div style={{ display: 'grid', gap: 14 }}>
               <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  The Board reconvenes after the Q3 pulse survey across four panels of 50 respondents each: Workers 35 favourable, Residents 30, Retailers 38, and Public-interest participants 31.
+                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
+                  Sheffield Brew’s Board reconvenes to assess the company’s readiness for the next phase of its Ghanaian market entry. Despite progress in stakeholder engagement, 1,100 unaccounted-for units from the potentially unsafe product batch and outstanding regulatory approvals for local packaging operations remain. Safety, legal compliance and human rights remain non-negotiable conditions.
                 </p>
-                <b>Q21a. Calculate the Q3 pooled confidence rate (%) and the Q3 highest–lowest panel gap (percentage points).</b>
+                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Stakeholder group</th><th style={{ textAlign: 'right', padding: 5 }}>Total respondents</th><th style={{ textAlign: 'right', padding: 5 }}>Favourable responses</th></tr></thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>35</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Local residents</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>30</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Retailers</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>38</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Public-interest stakeholders</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>31</td></tr>
+                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 5 }}>Total</td><td style={{ textAlign: 'right', padding: 5 }}>200</td><td style={{ textAlign: 'right', padding: 5 }}>134</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <b>Q21a. Using the Q3 stakeholder confidence survey, calculate the following:</b>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Q3 pooled confidence rate (%)" value={st.g21?.q3Pooled} placeholder="0.00%" checked={st.g21?.checked} expected={67} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
-                  <NumField label="Q3 highest–lowest panel gap (percentage points)" value={st.g21?.gapChange} placeholder="0" checked={st.g21?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
+                  <NumField label="1a. Employees confidence rate (%)" value={st.g21?.empConf} placeholder="0.00%" checked={st.g21?.checked} expected={70} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, empConf: v } })} />
+                  <NumField label="1b. Local residents confidence rate (%)" value={st.g21?.resConf} placeholder="0.00%" checked={st.g21?.checked} expected={60} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, resConf: v } })} />
+                  <NumField label="1c. Retailers confidence rate (%)" value={st.g21?.retConf} placeholder="0.00%" checked={st.g21?.checked} expected={76} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, retConf: v } })} />
+                  <NumField label="1d. Public-interest stakeholders confidence rate (%)" value={st.g21?.pubConf} placeholder="0.00%" checked={st.g21?.checked} expected={62} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, pubConf: v } })} />
+                  <NumField label="2. Overall pooled stakeholder confidence rate (%)" value={st.g21?.q3Pooled} placeholder="0.00%" checked={st.g21?.checked} expected={67} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
+                  <NumField label="3. Highest–lowest group confidence gap (percentage points)" value={st.g21?.gapChange} placeholder="0" checked={st.g21?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
+                  <div>
+                    <small className="muted" style={{ display: 'block', marginBottom: 4 }}>4. Stakeholder group requiring the greatest attention:</small>
+                    <ChipRow options={['Employees', 'Local residents', 'Retailers', 'Public-interest stakeholders']} value={st.g21?.lowestGroup || ''} checked={st.g21?.checked} expected="Local residents" readOnly={readOnly} onSelect={(v) => tapChip({ g21: { ...st.g21, lowestGroup: v } })} />
+                  </div>
                 </div>
               </div>
               <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Given the unresolved 1,100 batch units, pending local-packing permits, and non-negotiable safety, legal, and human-rights gates, the Board must issue a formal resolution.
-                </p>
-                <b>Q21b. Recommend the Capstone Board decision and explain the rationale behind your resolution.</b>
+                <b>Q21b. Drawing on the theoretical frameworks, diagnostic tools and decisions applied throughout the simulation, recommend which resolution Sheffield Brew’s Board should adopt and justify your strategic control measures, KPIs, corrective actions and oversight mechanisms.</b>
                 <div style={{ marginTop: 8 }}>
                   <ChipRow
                     options={[
-                      'Continue safe pilot only; gate local packing on permits & safeguards',
-                      'Approve immediate local packing expansion',
-                      'Exit Ghana immediately',
+                      'Approve full operational expansion.',
+                      'Approve conditional continuation subject to specified corrective actions and verified compliance.',
+                      'Suspend proposed expansion until critical outstanding issues are resolved.',
+                      'Withdraw from the Ghanaian market.',
                     ]}
                     value={st.g21?.boardDecision || ''}
                     checked={st.g21?.checked}
-                    expected="Continue safe pilot only; gate local packing on permits & safeguards"
+                    expected={[
+                      'Approve conditional continuation subject to specified corrective actions and verified compliance.',
+                      'Suspend proposed expansion until critical outstanding issues are resolved.',
+                    ]}
                     readOnly={readOnly}
                     onSelect={(v) =>
                       tapChip({
