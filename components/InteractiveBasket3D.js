@@ -78,29 +78,30 @@ export default function InteractiveBasket3D({
     const container = mountRef.current;
     if (!container) return undefined;
 
-    const stageH = items.length >= 7 ? 590 : 540;
+    const stageH = items.length >= 7 ? 620 : 540;
     const width = container.clientWidth || 720;
     const height = container.clientHeight || stageH;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0b1024');
 
-    const basketSpread = Math.max(7.5, baskets.length * 2.75);
-    const cols = Math.min(4, Math.max(3, Math.ceil(items.length / 3)));
+    const backCount = baskets.length > 4 ? Math.ceil(baskets.length / 2) : baskets.length;
+    const basketRowSpread = Math.max(6.5, (backCount - 1) * 3.4);
+    const cols = width < 720 || items.length <= 8 ? 2 : 3;
     const rows = Math.ceil(items.length / cols);
-    const spacingX = 3.55;
-    const spacingZ = 1.95;
-    const traySpreadX = (cols - 1) * spacingX + 2.4;
+    const spacingX = cols === 2 ? 4.6 : 3.55;
+    const spacingZ = 1.65;
+    const traySpreadX = (cols - 1) * spacingX + 2.8;
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
     const fitCamera = (w, h) => {
       const aspect = Math.max(0.7, w / Math.max(1, h));
-      const halfW = Math.max(basketSpread / 2 + 1.8, traySpreadX / 2 + 1.8);
+      const halfW = Math.max(basketRowSpread / 2 + 1.9, traySpreadX / 2 + 1.9);
       const tanHalfV = Math.tan((42 * Math.PI) / 360);
-      const minZDist = rows >= 3 ? 15.6 : 12.8;
+      const minZDist = rows >= 4 ? 14.5 : rows >= 3 ? 13.2 : 11.8;
       const dist = Math.max(minZDist, halfW / (tanHalfV * aspect));
       camera.aspect = w / h;
-      camera.position.set(0, 7.2 + Math.max(0, dist - 12.8) * 0.45, dist - 2.2);
-      camera.lookAt(0, 0.15, rows >= 3 ? 1.1 : 0.7);
+      camera.position.set(0, 8.6 + Math.max(0, dist - 11.8) * 0.5, dist - 1.4);
+      camera.lookAt(0, 0.1, rows >= 4 ? 1.35 : 0.75);
       camera.updateProjectionMatrix();
     };
     fitCamera(width, height);
@@ -124,11 +125,16 @@ export default function InteractiveBasket3D({
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
-    // Build 3D Baskets in the back arc
+    // Build 3D Baskets in 1 or 2 staggered rows so labels never overlap
     const basketMeshes = [];
     baskets.forEach((b, i) => {
-      const x = baskets.length === 1 ? 0 : -basketSpread / 2 + (i / (baskets.length - 1)) * basketSpread;
-      const z = -2.2;
+      const inTwoRows = baskets.length > 4;
+      const isBackRow = !inTwoRows || i < backCount;
+      const rowCount = isBackRow ? backCount : baskets.length - backCount;
+      const idxInRow = isBackRow ? i : i - backCount;
+      const rowSpread = Math.max(3.6, (rowCount - 1) * 3.4);
+      const x = rowCount === 1 ? 0 : -rowSpread / 2 + (idxInRow / (rowCount - 1)) * rowSpread;
+      const z = inTwoRows ? (isBackRow ? -3.4 : -1.2) : -2.2;
       const color = b.color || DEFAULT_BASKET_COLORS[i % DEFAULT_BASKET_COLORS.length];
 
       const group = new THREE.Group();
@@ -438,9 +444,11 @@ export default function InteractiveBasket3D({
                   background: 'rgba(15, 23, 42, 0.94)',
                   border: `2px solid ${hoveredBasketId === b.id ? '#84cc16' : color}`,
                   color: '#fff',
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: 800,
-                  whiteSpace: 'nowrap',
+                  maxWidth: 128,
+                  lineHeight: 1.2,
+                  textAlign: 'center',
                   boxShadow: '0 6px 16px rgba(0,0,0,0.45)',
                 }}
               >
@@ -456,15 +464,15 @@ export default function InteractiveBasket3D({
                 position: 'absolute',
                 top: 0,
                 left: 0,
-                maxWidth: 148,
-                padding: '4px 7px',
+                maxWidth: 185,
+                padding: '5px 8px',
                 borderRadius: 8,
                 background: selectedItemId === it.id ? 'rgba(27, 77, 46, 0.96)' : 'rgba(13, 43, 69, 0.92)',
                 border: `1.5px solid ${selectedItemId === it.id ? '#84cc16' : 'rgba(132, 204, 22, 0.55)'}`,
                 color: '#f8fafc',
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: 700,
-                lineHeight: 1.22,
+                lineHeight: 1.25,
                 textAlign: 'center',
                 boxShadow: '0 6px 16px rgba(0,0,0,0.4)',
                 transition: 'opacity 0.15s ease',
