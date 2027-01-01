@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import AdvocacyReportCharts from './AdvocacyReportCharts';
+import AdvocacyModels from './AdvocacyModels';
 import DecisionScene3D from './DecisionScene3D';
 import InteractiveBasket3D from './InteractiveBasket3D';
 import {
@@ -271,6 +272,7 @@ export default function AdvocacyDecisionGame({
   const st = useMemo(() => ({ ...initialAdvocacyState(), ...(value || {}) }), [value]);
   const [stageAnim, setStageAnim] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
+  const [showModels, setShowModels] = useState(false);
   const [streak, setStreak] = useState(0);
   const [xpToast, setXpToast] = useState(null);
   const [confettiBurst, setConfettiBurst] = useState(0);
@@ -385,6 +387,14 @@ export default function AdvocacyDecisionGame({
             <button type="button" className="sb-hud-btn" onClick={() => setSoundOn((s) => !s)}>
               {soundOn ? '🔊 SFX' : '🔇 Muted'}
             </button>
+            <button
+              type="button"
+              className="sb-hud-btn"
+              style={showModels ? { background: 'rgba(105,158,52,0.45)', borderColor: '#84cc16' } : undefined}
+              onClick={() => { playAdvSfx('click', soundOn); setShowModels((m) => !m); }}
+            >
+              {showModels ? '🧭 Hide Models' : '🧭 Models'}
+            </button>
             <button type="button" className="sb-hud-btn" onClick={() => { playAdvSfx('click', soundOn); patch({ showDashboard: !st.showDashboard }); }}>
               {st.showDashboard ? '🎮 Resume' : '📊 Report'}
             </button>
@@ -415,53 +425,6 @@ export default function AdvocacyDecisionGame({
           <div className="sb-progress-track" style={{ background: 'rgba(255,255,255,0.14)' }}>
             <div className="sb-progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
-        </div>
-
-        {/* 6-Unit Grouped Mission Map */}
-        <div className="row" style={{ gap: 6, marginTop: 12, flexWrap: 'wrap', position: 'relative' }}>
-          {ADVOCACY_UNITS.map((u) => {
-            const on = activeUnit.id === u.id && !st.showDashboard;
-            return (
-              <button
-                key={u.id}
-                type="button"
-                className="sb-hud-btn"
-                style={{
-                  background: on ? 'rgba(105,158,52,0.45)' : 'rgba(13,43,69,0.55)',
-                  borderColor: on ? '#84cc16' : 'rgba(255,255,255,0.2)',
-                }}
-                onClick={() => goToStage(u.games[0])}
-              >
-                {u.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="sb-mission-map" style={{ marginTop: 10, position: 'relative' }}>
-          {ADVOCACY_STAGES.filter((s) => s.unit === activeUnit.id).map((s) => {
-            const isActive = !st.showDashboard && st.stage === s.id;
-            const isDone = (st.completedStages || []).includes(s.id);
-            return (
-              <button
-                key={s.id}
-                type="button"
-                className={`sb-node ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
-                style={{
-                  background: isActive ? 'rgba(105,158,52,0.38)' : isDone ? 'rgba(27,77,46,0.45)' : 'rgba(13,43,69,0.5)',
-                  color: '#fff',
-                  borderColor: isActive ? '#84cc16' : isDone ? '#699e34' : 'rgba(255,255,255,0.18)',
-                }}
-                onClick={() => goToStage(s.id)}
-              >
-                <div className="row" style={{ justifyContent: 'space-between', fontSize: 11, marginBottom: 2, color: '#cbd5e1' }}>
-                  <span>{s.max} XP</span>
-                  <span>{isDone ? '✅' : isActive ? '⚡' : '○'}</span>
-                </div>
-                <div style={{ fontSize: 12.5, fontWeight: 700 }}>{s.short}</div>
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -538,11 +501,32 @@ export default function AdvocacyDecisionGame({
           </div>
         </div>
       ) : (
-        /* ==================== ACTIVE GAME STAGE (1-21) ==================== */
-        <div key={`${st.stage}-${stageAnim}`} className="card sb-stage-enter">
+        /* ==================== ACTIVE GAME STAGE (1-21) + RIGHT TOPICS SIDEBAR ==================== */
+        <div className="sb-adv-layout">
+          <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
+            {showModels && (
+              <AdvocacyModels
+                key={`model-stage-${st.stage}`}
+                defaultModel={
+                  st.stage === 4
+                    ? 'stakeholder'
+                    : st.stage === 3
+                      ? 'csr'
+                      : st.stage === 6 || st.stage === 13
+                        ? 'fouris'
+                        : st.stage === 11
+                          ? 'ungp'
+                          : 'csp'
+                }
+              />
+            )}
+          <div key={`${st.stage}-${stageAnim}`} className="card sb-stage-enter" style={{ marginBottom: 0 }}>
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span className="tag" style={{ marginRight: 0 }}>{activeStageMeta.level}</span>
             <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn light" onClick={() => { playAdvSfx('click', soundOn); setShowModels((m) => !m); }}>
+                {showModels ? '🧭 Hide Model' : '🧭 Interactive Model'}
+              </button>
               {onOpenCalculator && (
                 <button type="button" className="btn light" onClick={onOpenCalculator}>🧮 Calculator</button>
               )}
@@ -1454,6 +1438,55 @@ export default function AdvocacyDecisionGame({
               </div>
             </div>
           )}
+          </div>
+          </div>
+
+          <aside className="card sb-topics-sidebar" style={{ marginBottom: 0 }} aria-label="Simulation Topics">
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <b style={{ fontSize: 13.5 }}>Topics &amp; Units</b>
+              <span className="muted" style={{ fontSize: 11.5 }}>{st.completedStages?.length || 0}/21</span>
+            </div>
+            <div className="sb-topics-dots">
+              {ADVOCACY_STAGES.map((s) => {
+                const isActive = st.stage === s.id;
+                const isDone = (st.completedStages || []).includes(s.id);
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={s.title}
+                    className={`sb-topic-dot ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
+                    onClick={() => goToStage(s.id)}
+                  >
+                    {s.id}
+                  </button>
+                );
+              })}
+            </div>
+
+            {ADVOCACY_UNITS.map((u) => (
+              <div key={u.id}>
+                <div className="sb-unit-divider">{u.label}</div>
+                {ADVOCACY_STAGES.filter((s) => s.unit === u.id).map((s) => {
+                  const isActive = st.stage === s.id;
+                  const isDone = (st.completedStages || []).includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={`sb-topic-item ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
+                      onClick={() => goToStage(s.id)}
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.short}</span>
+                      <span style={{ fontSize: 11, opacity: 0.85, flexShrink: 0 }}>
+                        {isDone ? '✓' : `${s.max} XP`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </aside>
         </div>
       )}
     </div>

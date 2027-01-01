@@ -5051,3 +5051,103 @@ html[data-theme="dark"] .wb-drawer label {
 .sb-ticker-bar:hover .sb-ticker-track {
   animation-play-state: paused;
 }
+
+/* Advocacy two-column layout with right-hand Topics sidebar */
+.sb-adv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 295px;
+  gap: 18px;
+  align-items: start;
+}
+.sb-topics-sidebar {
+  position: sticky;
+  top: 16px;
+  padding: 14px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.sb-topics-dots {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.sb-topic-dot {
+  height: 26px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--bg-soft, #f8fafc);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+.sb-topic-dot:hover {
+  border-color: #1b4d2e;
+}
+.sb-topic-dot.is-done {
+  background: rgba(27, 77, 46, 0.14);
+  border-color: #1b4d2e;
+  color: #1b4d2e;
+}
+.sb-topic-dot.is-active {
+  background: #0d2b45;
+  border-color: #0d2b45;
+  color: #fff;
+}
+.sb-unit-divider {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  background: var(--bg-soft, #f1f5f9);
+  padding: 5px 8px;
+  border-radius: 6px;
+  margin: 10px 0 6px;
+  text-align: center;
+}
+.sb-topic-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-bottom: 3px;
+}
+.sb-topic-item:hover {
+  background: rgba(27, 77, 46, 0.08);
+  border-color: rgba(27, 77, 46, 0.22);
+}
+.sb-topic-item.is-active {
+  background: #0d2b45;
+  color: #fff;
+  border-color: #0d2b45;
+  font-weight: 700;
+}
+.sb-topic-item.is-done:not(.is-active) {
+  color: #1b4d2e;
+}
+@media (max-width: 960px) {
+  .sb-adv-layout {
+    grid-template-columns: 1fr;
+  }
+  .sb-topics-sidebar {
+    position: static;
+    max-height: none;
+  }
+}
