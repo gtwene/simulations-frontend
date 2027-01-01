@@ -5151,3 +5151,123 @@ html[data-theme="dark"] .wb-drawer label {
     max-height: none;
   }
 }
+
+/* Executive Case Briefing Dossier */
+@keyframes sbCaseFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.sb-case-dossier {
+  border: 1px solid rgba(13, 43, 69, 0.16);
+  animation: sbCaseFadeIn 0.35s ease both;
+}
+.sb-case-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #0d2b45 0%, #1b4d2e 70%, #3d6b24 100%);
+  color: #fff;
+}
+.sb-case-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(132, 204, 22, 0.2);
+  border: 1px solid rgba(132, 204, 22, 0.5);
+  color: #ecfccb;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.sb-case-meta {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.sb-case-body {
+  padding: 18px 20px;
+  animation: sbCaseFadeIn 0.28s ease both;
+}
+.sb-case-lead {
+  padding: 12px 15px;
+  border-radius: 10px;
+  border-left: 4px solid #699e34;
+  background: rgba(27, 77, 46, 0.05);
+  margin-bottom: 14px;
+}
+.sb-case-sections {
+  display: grid;
+  gap: 12px;
+}
+.sb-case-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft, #f8fafc);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  animation: sbCaseFadeIn 0.35s ease both;
+}
+.sb-case-section:hover {
+  transform: translateY(-1px);
+  border-color: rgba(105, 158, 52, 0.55);
+  box-shadow: 0 6px 16px rgba(13, 43, 69, 0.06);
+}
+.sb-case-num {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #0d2b45;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+.sb-case-heading {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0d2b45;
+  margin-bottom: 4px;
+}
+.sb-case-metric {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(105, 158, 52, 0.14);
+  color: #1b4d2e;
+  font-weight: 700;
+}
+.sb-case-docs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+.sb-case-feedback {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font-size: 13.5px;
+}

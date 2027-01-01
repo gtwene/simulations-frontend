@@ -10,6 +10,7 @@ import Calculator from '@/components/Calculator';
 import RecipientPicker from '@/components/RecipientPicker';
 import AuditBrief from '@/components/AuditBrief';
 import DecisionGamingHub from '@/components/DecisionGamingHub';
+import CaseBriefingCard from '@/components/CaseBriefingCard';
 import TextToSpeech from '@/components/TextToSpeech';
 import { initialGameState } from '@/lib/gameEngine';
 import { shuffleWithSeed } from '@/lib/aiSummary';
@@ -683,40 +684,14 @@ function Play() {
       ]}
     >
       {/* Intro & Attached Documents */}
-      {(sim.description || c.intro || sim.documents.length > 0 || run?.feedback) && (
-        <div className="card" style={{ marginBottom: 0 }}>
-          {(sim.description || c.intro) && (
-            <div style={{ marginBottom: 12 }}>
-              <TextToSpeech
-                text={[sim.title, sim.description, c.intro].filter(Boolean).join('\n\n')}
-                label="Listen to Case Study"
-              />
-            </div>
-          )}
-          {sim.description && <p className="muted" style={{ marginTop: 0 }}>{sim.description}</p>}
-          {c.intro && (
-            <div style={{ marginBottom: sim.documents.length ? 10 : 0 }}>
-              {c.intro.split(/\n\s*\n/).map((para, idx, arr) => (
-                <p
-                  key={idx}
-                  style={{
-                    marginTop: idx === 0 ? 0 : 10,
-                    marginBottom: idx === arr.length - 1 ? 0 : 10,
-                    lineHeight: 1.65,
-                    whiteSpace: 'pre-line',
-                  }}
-                >
-                  {para.trim()}
-                </p>
-              ))}
-            </div>
-          )}
-          {sim.documents.length > 0 && (
-            <div className="row">{sim.documents.map((d) => <button key={d.id} className="btn light" onClick={() => downloadDoc(d)}>📄 {d.filename}</button>)}</div>
-          )}
-          {run?.feedback && <p style={{ marginBottom: 0 }}><b>Feedback:</b> {run.feedback}</p>}
-        </div>
-      )}
+      <CaseBriefingCard
+        title={sim.title}
+        description={sim.description}
+        intro={c.intro}
+        documents={sim.documents || []}
+        feedback={run?.feedback}
+        onDownloadDoc={downloadDoc}
+      />
 
       {/* Submission Confirmation Banner */}
       {submitSuccess && (
