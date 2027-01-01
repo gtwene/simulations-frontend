@@ -6,6 +6,7 @@ import AdvocacyModels from './AdvocacyModels';
 import DecisionScene3D from './DecisionScene3D';
 import InteractiveBasket3D from './InteractiveBasket3D';
 import {
+  ADVOCACY_QUARTERS,
   ADVOCACY_UNITS,
   ADVOCACY_STAGES,
   ADVOCACY_RECALLS,
@@ -14,13 +15,15 @@ import {
   G3_BUDGET_ITEMS,
   G4_CLAIMS,
   G5_RACI_ROWS,
+  G6_INBOX_CARDS,
   G7_RISKS,
+  G11_SUPPLIER_CARDS,
   G12_REGULATORS,
   initialAdvocacyState,
   evaluateAdvocacyGame,
 } from '../lib/advocacyGameData';
 
-const CONFETTI_COLORS = ['#7c3aed', '#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#22d3ee'];
+const CONFETTI_COLORS = ['#0d2b45', '#1b4d2e', '#699e34', '#84cc16', '#f59e0b', '#3b82f6'];
 let sharedAdvAudioCtx = null;
 
 function playAdvSfx(type, enabled) {
@@ -30,19 +33,20 @@ function playAdvSfx(type, enabled) {
     if (!AudioCtx) return;
     if (!sharedAdvAudioCtx) sharedAdvAudioCtx = new AudioCtx();
     const ctx = sharedAdvAudioCtx;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') ctx.resume();
     const now = ctx.currentTime;
-    const tone = (freq, start, dur, wave = 'triangle', gainVal = 0.08) => {
+    const tone = (freq, start, dur, wave = 'sine', gainVal = 0.08) => {
       const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const g = ctx.createGain();
       osc.type = wave;
       osc.frequency.setValueAtTime(freq, now + start);
-      gain.gain.setValueAtTime(gainVal, now + start);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, now + start);
+      g.gain.exponentialRampToValueAtTime(gainVal, now + start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
       osc.start(now + start);
-      osc.stop(now + start + dur);
+      osc.stop(now + start + dur + 0.02);
     };
     if (type === 'click') tone(520, 0, 0.06, 'triangle', 0.05);
     else if (type === 'win') {
@@ -119,7 +123,7 @@ function ChipRow({ options, value, onSelect, checked, expected, readOnly, seedKe
 }
 
 function NumField({ label, value, onChange, placeholder = '0.00', readOnly, checked, expected, tol = 0.25 }) {
-  const parsed = parseFloat(String(value ?? '').replace(/,/g, '').replace(/%/g, ''));
+  const parsed = parseFloat(String(value ?? '').replace(/,/g, '').replace(/%/g, '').replace(/GH₵/gi, '').replace(/\+/g, ''));
   const hasVal = String(value ?? '').trim() !== '';
   const isRight = checked && expected !== undefined && Number.isFinite(parsed) && Math.abs(parsed - expected) <= tol;
   const isWrong = checked && expected !== undefined && (!hasVal || !Number.isFinite(parsed) || Math.abs(parsed - expected) > tol);
@@ -149,6 +153,25 @@ function NumField({ label, value, onChange, placeholder = '0.00', readOnly, chec
   );
 }
 
+function DomainDiagnostic({ value, onChange, readOnly }) {
+  return (
+    <div className="sub" style={{ marginTop: 0, background: 'rgba(13,43,69,0.04)', borderColor: 'rgba(13,43,69,0.18)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <b style={{ fontSize: 12.5, color: '#0d2b45' }}>Unscored Diagnostic (Level 2)</b>
+        <span className="muted" style={{ fontSize: 11 }}>Independent domain check</span>
+      </div>
+      <input
+        type="text"
+        disabled={readOnly}
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Name the specific analytical domain and cite one case clue..."
+        style={{ width: '100%' }}
+      />
+    </div>
+  );
+}
+
 function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn, customOverride }) {
   const baseCfg = ADVOCACY_RECALLS[id];
   const cfg = customOverride ? { ...baseCfg, ...customOverride } : baseCfg;
@@ -163,99 +186,99 @@ function RecallBlock({ id, state, onUpdate, readOnly, onReward, soundOn, customO
       setTimeout(() => setShake(false), 380);
       return;
     }
-    const isOk = cfg.accepted.some((acc) => raw === acc || raw.includes(acc));
-    const pts = isOk ? Math.max(4, 10 - 2 * (rec.hintsUsed || 0)) : 0;
-    if (!isOk) {
+    const isCorrect = cfg.accepted.some((a) => raw.includes(a));
+    const mult = rec.hintsUsed === 0 ? 1 : rec.hintsUsed === 1 ? 0.8 : rec.hintsUsed === 2 ? 0.6 : 0.4;
+    const score = isCorrect ? Math.round(10 * mult * 10) / 10 : 0;
+    onUpdate({ ...rec, input: overrideText !== undefined ? overrideText : rec.input, submitted: true, isCorrect, score });
+    if (isCorrect) onReward?.(`+${score} theory pts`, true);
+    else {
       setShake(true);
       playAdvSfx('error', soundOn);
       setTimeout(() => setShake(false), 380);
-    } else {
-      onReward(`+${pts} XP · Recall Nailed!`, true);
     }
-    onUpdate({
-      ...rec,
-      input: overrideText !== undefined ? overrideText : rec.input,
-      submitted: true,
-      isCorrect: isOk,
-      score: pts,
-    });
-  };
-
-  const revealHint = () => {
-    if (readOnly || rec.hintsUsed >= 3) return;
-    playAdvSfx('click', soundOn);
-    onUpdate({ ...rec, hintsUsed: (rec.hintsUsed || 0) + 1 });
   };
 
   return (
-    <div className={`sub sb-pop-in ${shake ? 'sb-shake' : ''}`} style={{ borderColor: rec.submitted ? (rec.isCorrect ? '#10b981' : '#f59e0b') : 'rgba(124,58,237,0.3)' }}>
+    <div className={`sb-recall-box ${shake ? 'sb-shake' : ''}`}>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <span className="tag" style={{ marginRight: 0 }}>⚡ Active recall challenge</span>
-        <span className="tag gold" style={{ marginRight: 0 }}>
-          {rec.submitted && rec.isCorrect ? `★ Earned ${rec.score}/10 XP` : `Reward: ${Math.max(4, 10 - 2 * (rec.hintsUsed || 0))}/10 XP`}
+        <span className="tag" style={{ background: 'rgba(27,77,46,0.12)', color: '#1b4d2e', marginRight: 0 }}>
+          ⚡ {cfg.badge}
+        </span>
+        <span className="muted" style={{ fontSize: 12 }}>
+          Hint stage {rec.hintsUsed}/3 · Credit multiplier: <b>{rec.hintsUsed === 0 ? '100%' : rec.hintsUsed === 1 ? '80%' : rec.hintsUsed === 2 ? '60%' : '40%'}</b>
         </span>
       </div>
-      {cfg.preamble && (
-        <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink)' }}>
-          {cfg.preamble}
-        </p>
-      )}
-      <p style={{ margin: '0 0 10px', fontWeight: 700 }}>{cfg.prompt}</p>
-      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+      <p style={{ margin: '4px 0 10px', fontWeight: 700, fontSize: 14.5 }}>{cfg.prompt}</p>
+      <div className="row" style={{ gap: 8 }}>
         <input
           type="text"
+          className="grow"
           disabled={readOnly}
           value={rec.input || ''}
           onChange={(e) => onUpdate({ ...rec, input: e.target.value, submitted: false })}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !readOnly) checkAnswer(); }}
-          placeholder="Answer..."
-          style={{ flex: 1, minWidth: 220 }}
+          placeholder="Submit your independent theory name before requesting a hint..."
         />
         {!readOnly && (
           <>
-            <button type="button" className="sb-game-btn" onClick={() => checkAnswer()}>⚡ Verify answer</button>
-            {rec.hintsUsed < 3 && (
-              <button type="button" className="btn light" onClick={revealHint}>💡 Hint {rec.hintsUsed + 1}/3 (−2 XP)</button>
-            )}
+            <button type="button" className="sb-game-btn" onClick={() => checkAnswer()}>⚡ Verify</button>
+            <button
+              type="button"
+              className="btn light"
+              disabled={rec.hintsUsed >= 3 || !rec.submitted && !rec.input?.trim()}
+              title={!rec.submitted && !rec.input?.trim() ? 'Submit an independent first attempt before requesting a hint' : 'Reveal next progressive clue'}
+              onClick={() => {
+                playAdvSfx('click', soundOn);
+                onUpdate({ ...rec, hintsUsed: Math.min(3, (rec.hintsUsed || 0) + 1) });
+              }}
+            >
+              💡 Hint ({rec.hintsUsed || 0}/3)
+            </button>
           </>
         )}
       </div>
-      <div style={{ marginTop: 10 }}>
-        <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-          Explain the rationale behind your answer (from the Sheffield Brew case):
-        </label>
-        <textarea
-          rows={2}
-          disabled={readOnly}
-          value={rec.rationale || ''}
-          onChange={(e) => onUpdate({ ...rec, rationale: e.target.value })}
-          placeholder="Explain why this framework fits Sheffield Brew’s Ghana case..."
-          style={{ width: '100%' }}
-        />
-      </div>
+
       {rec.hintsUsed > 0 && (
         <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
           {cfg.hints.slice(0, rec.hintsUsed).map((h, i) => (
-            <div key={i} className="sb-pop-in" style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(124,58,237,0.09)', border: '1px solid rgba(124,58,237,0.24)', fontSize: 13 }}>
-              <b>{h.label}:</b>{' '}
-              {h.text ? <span>{h.text}</span> : (
-                <div className="row" style={{ gap: 6, marginTop: 6 }}>
-                  {h.options.map((opt) => (
-                    <button key={opt} type="button" disabled={readOnly} className={`sb-pill-btn ${rec.input === opt ? 'is-selected' : ''}`} onClick={() => checkAnswer(opt)}>
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div key={i} className="sb-pop-in" style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(13,43,69,0.07)', border: '1px solid rgba(13,43,69,0.2)', fontSize: 13 }}>
+              {h}
             </div>
           ))}
+          {rec.hintsUsed >= 3 && !readOnly && (
+            <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+              {cfg.choices.map((ch) => (
+                <button key={ch} type="button" className="sb-chip" onClick={() => checkAnswer(ch)}>{ch}</button>
+              ))}
+            </div>
+          )}
         </div>
       )}
+
       {rec.submitted && (
         <div className="sb-pop-in" style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, background: rec.isCorrect ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)', fontSize: 13, fontWeight: 600 }}>
-          {rec.isCorrect ? `🎉 ${cfg.feedbackCorrect}` : `⚠️ ${cfg.feedbackWrong}`}
+          {rec.isCorrect
+            ? `✓ Verified: ${cfg.modelAnswer} (${Math.round((rec.hintsUsed === 0 ? 1 : rec.hintsUsed === 1 ? 0.8 : rec.hintsUsed === 2 ? 0.6 : 0.4) * 100)}% theory credit)`
+            : '✗ Not quite — refine your answer or request a progressive hint.'}
         </div>
       )}
+    </div>
+  );
+}
+
+function StageNav({ stage, onBack, onCheck, onAdvance, advanceLabel = 'Advance →', readOnly }) {
+  return (
+    <div className="row" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+      {stage > 1 ? (
+        <button type="button" className="btn light" onClick={onBack}>← Back</button>
+      ) : (
+        <span />
+      )}
+      <div className="row" style={{ gap: 8 }}>
+        {!readOnly && (
+          <button type="button" className="btn light" onClick={onCheck}>✓ Check Answers</button>
+        )}
+        <button type="button" className="sb-game-btn" onClick={onAdvance}>{advanceLabel}</button>
+      </div>
     </div>
   );
 }
@@ -273,6 +296,7 @@ export default function AdvocacyDecisionGame({
   const [stageAnim, setStageAnim] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
   const [showModels, setShowModels] = useState(false);
+  const [showDossier, setShowDossier] = useState(false);
   const [streak, setStreak] = useState(0);
   const [xpToast, setXpToast] = useState(null);
   const [confettiBurst, setConfettiBurst] = useState(0);
@@ -295,97 +319,101 @@ export default function AdvocacyDecisionGame({
     onChange(next);
   };
 
-  const tapChip = (updater) => {
-    playAdvSfx('click', soundOn);
+  const tapChip = (updater, label = '+XP') => {
     patch(updater);
-  };
-
-  const goToStage = (n) => {
-    playAdvSfx('click', soundOn);
-    setStageAnim((k) => k + 1);
-    patch({ stage: n, showDashboard: false });
-  };
-
-  const advance = (n) => {
-    const completed = Array.from(new Set([...(st.completedStages || []), n]));
-    setStageAnim((k) => k + 1);
-    setConfettiBurst((c) => c + 1);
-    playAdvSfx('levelup', soundOn);
-    setXpToast({ id: Date.now(), label: n >= 21 ? '🏆 Mission Complete!' : `⚡ Game ${n} Saved!` });
-    setTimeout(() => setXpToast(null), 1300);
-    if (n >= 21) patch({ completedStages: completed, showDashboard: true });
-    else patch({ completedStages: completed, stage: n + 1, showDashboard: false });
+    triggerReward(label, false);
   };
 
   const evalRes = useMemo(() => evaluateAdvocacyGame(st), [st]);
-  const baseStageMeta = ADVOCACY_STAGES.find((s) => s.id === st.stage) || ADVOCACY_STAGES[0];
-  const stageOv = customConfig?.stageOverrides?.[baseStageMeta.id];
-  const activeStageMeta = stageOv?.title ? { ...baseStageMeta, title: stageOv.title } : baseStageMeta;
-  const recallOv = customConfig?.recallOverrides || {};
-  const activeUnit = ADVOCACY_UNITS.find((u) => u.id === activeStageMeta.unit) || ADVOCACY_UNITS[0];
+  const activeStageMeta = ADVOCACY_STAGES.find((s) => s.id === st.stage) || ADVOCACY_STAGES[0];
+  const activeQuarter = ADVOCACY_QUARTERS.find((q) => q.id === activeStageMeta.quarter) || ADVOCACY_QUARTERS[0];
   const progressPct = Math.round(((st.completedStages?.length || 0) / 21) * 100);
   const violatedGates = evalRes.gates.filter((g) => g.violated);
-  const playerSeed = `${studentId || studentName || 'baobab'}-a${st.attempts || 1}`;
-  const g1Relations = useMemo(() => seededShuffle(G1_RELATIONS, `${playerSeed}-g1r`), [playerSeed]);
-  const g2Statements = useMemo(() => seededShuffle(G2_STATEMENTS, `${playerSeed}-g2s`), [playerSeed]);
-  const g4Claims = useMemo(() => seededShuffle(G4_CLAIMS, `${playerSeed}-g4c`), [playerSeed]);
-  const g12Regulators = useMemo(() => seededShuffle(G12_REGULATORS, `${playerSeed}-g12r`), [playerSeed]);
+  const playerSeed = String(studentId || studentName || 'baobab-advocacy');
+
+  const g1Relations = useMemo(() => seededShuffle(G1_RELATIONS, `${playerSeed}-g1`), [playerSeed]);
+  const g2Statements = useMemo(() => seededShuffle(G2_STATEMENTS, `${playerSeed}-g2`), [playerSeed]);
+  const g4Claims = useMemo(() => seededShuffle(G4_CLAIMS, `${playerSeed}-g4`), [playerSeed]);
+  const g12Regulators = useMemo(() => seededShuffle(G12_REGULATORS, `${playerSeed}-g12`), [playerSeed]);
+
+  const recallOv = customConfig?.recalls || {};
+
+  const goToStage = (id) => {
+    playAdvSfx('click', soundOn);
+    setStageAnim((a) => a + 1);
+    patch({ stage: id, showDashboard: false });
+  };
+
+  const advance = (currentId) => {
+    const completed = Array.from(new Set([...(st.completedStages || []), currentId]));
+    playAdvSfx('levelup', soundOn);
+    setConfettiBurst((c) => c + 1);
+    setStageAnim((a) => a + 1);
+    if (currentId < 21) {
+      patch({ completedStages: completed, stage: currentId + 1, showDashboard: false });
+    } else {
+      patch({ completedStages: completed, showDashboard: true });
+    }
+  };
+
+  const checkGame = (gKey, label) => {
+    triggerReward(label, true);
+    patch({ [gKey]: { ...st[gKey], checked: true } });
+  };
 
   return (
-    <div>
-      {xpToast && <div key={xpToast.id} className="sb-xp-toast">{xpToast.label}</div>}
-      {confettiBurst > 0 && (
-        <div key={confettiBurst} className="sb-confetti-wrap">
-          {Array.from({ length: 18 }, (_, i) => {
-            const angle = (i / 18) * Math.PI * 2;
-            const dist = 50 + (i % 4) * 30;
-            return (
+    <div style={{ display: 'grid', gap: 16 }}>
+      {/* ==================== GAMIFIED HUD ==================== */}
+      <div className="sb-hud">
+        {xpToast && <div key={xpToast.id} className="sb-xp-toast">⚡ {xpToast.label}</div>}
+        {confettiBurst > 0 && (
+          <div key={confettiBurst} className="sb-confetti-burst">
+            {Array.from({ length: 18 }).map((_, i) => (
               <span
                 key={i}
                 className="sb-confetti-piece"
                 style={{
-                  left: Math.round(Math.cos(angle) * dist),
-                  top: Math.round(Math.sin(angle) * dist * 0.6),
+                  left: `${50 + ((i % 6) - 2.5) * 12}%`,
+                  top: '28%',
                   background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-                  animationDelay: `${(i % 5) * 0.04}s`,
+                  '--tx': `${((i % 7) - 3) * 48}px`,
+                  '--ty': `${-70 - (i % 4) * 32}px`,
+                  '--rot': `${(i * 55) % 360}deg`,
                 }}
               />
-            );
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
 
-      {/* ==================== ARCADE COMMAND CENTER HUD ==================== */}
-      <div className="sb-hud">
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, position: 'relative' }}>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, position: 'relative' }}>
           <div>
-            <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
+            <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 4 }}>
               <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(16,185,129,0.22)', border: '1px solid rgba(16,185,129,0.45)', fontSize: 11, fontWeight: 800 }}>
-                EXPERT · BUSINESS ADVOCACY: BUSINESS, SOCIETY AND GOVERNMENT RELATIONSHIPS
+                {activeQuarter.label.toUpperCase()}
               </span>
               <span style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(245,158,11,0.22)', border: '1px solid rgba(245,158,11,0.45)', fontSize: 11, fontWeight: 800 }}>
                 {getRankTitle(evalRes.totalScore)}
               </span>
-              {streak > 0 && (
+              {streak >= 2 && (
                 <span className="sb-pop-in" style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(239,68,68,0.28)', border: '1px solid rgba(248,113,113,0.5)', fontSize: 11, fontWeight: 800 }}>
                   🔥 {streak}x Combo
                 </span>
               )}
             </div>
-            <h2 style={{ margin: '2px 0 4px', color: '#fff' }}>Sheffield Brew Co. Ltd — Corporate Citizenship &amp; Public Affairs</h2>
+            <h2 style={{ margin: '2px 0 4px', color: '#fff' }}>Sheffield Brew Co. Ltd — Responsible Entry into Ghana</h2>
             <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
-              Role: <b style={{ color: '#fff' }}>Ghana Corporate Affairs &amp; Responsibility Adviser</b>
+              Role: <b style={{ color: '#fff' }}>Ghana Corporate Affairs &amp; Responsibility Committee Adviser</b>
               {studentName ? ` · ${studentName}` : ''}
               {studentId ? ` (${studentId})` : ''} · Attempt #{st.attempts || 1}
             </p>
           </div>
           <div className="row" style={{ gap: 8, alignItems: 'center' }}>
             <div className="sb-hud-stat" style={{ textAlign: 'right' }}>
-              <small style={{ display: 'block', fontSize: 10, letterSpacing: '0.06em', color: '#94a3b8' }}>TOTAL XP</small>
-              <strong style={{ fontSize: 22, color: '#34d399' }}>{evalRes.totalScore} / 100</strong>
+              <small style={{ display: 'block', fontSize: 10, letterSpacing: '0.06em', color: '#94a3b8' }}>SCORE ({evalRes.rawTotal}/210)</small>
+              <strong style={{ fontSize: 22, color: '#34d399' }}>{evalRes.totalScore}%</strong>
             </div>
-            <button type="button" className="sb-hud-btn" onClick={() => setSoundOn((s) => !s)}>
-              {soundOn ? '🔊 SFX' : '🔇 Muted'}
+            <button type="button" className="sb-hud-btn" onClick={() => setShowDossier((d) => !d)}>
+              {showDossier ? '📁 Hide Dossier' : '📁 Case Dossier'}
             </button>
             <button
               type="button"
@@ -394,6 +422,9 @@ export default function AdvocacyDecisionGame({
               onClick={() => { playAdvSfx('click', soundOn); setShowModels((m) => !m); }}
             >
               {showModels ? '🧭 Hide Models' : '🧭 Models'}
+            </button>
+            <button type="button" className="sb-hud-btn" onClick={() => setSoundOn((s) => !s)}>
+              {soundOn ? '🔊 SFX' : '🔇 Muted'}
             </button>
             <button type="button" className="sb-hud-btn" onClick={() => { playAdvSfx('click', soundOn); patch({ showDashboard: !st.showDashboard }); }}>
               {st.showDashboard ? '🎮 Resume' : '📊 Report'}
@@ -428,63 +459,105 @@ export default function AdvocacyDecisionGame({
         </div>
       </div>
 
+      {/* Collapsible Case Dossier Reference */}
+      {showDossier && (
+        <div className="card sb-pop-in" style={{ marginBottom: 0 }}>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <h4 style={{ margin: 0 }}>📁 Case Dossier: Sheffield Brew’s Ghana Entry</h4>
+            <button type="button" className="btn light" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setShowDossier(false)}>Close</button>
+          </div>
+          <p style={{ margin: '0 0 10px', fontSize: 13.5, lineHeight: 1.55 }}>
+            Sheffield Brew Company Ltd (UK: £32m annual sales across Sheffield Gold Lager £12m, Steel City Ale £7m, Northern Hops IPA £9m, Sheffield Reserve Stout £4m) has conditionally launched a limited import/distributor pilot in Ghana and is considering contracted local packaging (<b>Packaging is Not Approved</b>). Scenario begins at end of Q2; Q3 evidence is revealed in Game 21.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <thead><tr><th style={{ textAlign: 'left', padding: 4 }}>Prior indicator</th><th style={{ textAlign: 'right', padding: 4 }}>Q1</th><th style={{ textAlign: 'right', padding: 4 }}>Q2</th></tr></thead>
+              <tbody>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Standardised product units</td><td style={{ textAlign: 'right', padding: 4 }}>100,000</td><td style={{ textAlign: 'right', padding: 4 }}>125,000</td></tr>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Net product sales (GH₵)</td><td style={{ textAlign: 'right', padding: 4 }}>1,500,000</td><td style={{ textAlign: 'right', padding: 4 }}>1,875,000</td></tr>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Total market volume</td><td style={{ textAlign: 'right', padding: 4 }}>5,000,000</td><td style={{ textAlign: 'right', padding: 4 }}>5,500,000</td></tr>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Total market value (GH₵)</td><td style={{ textAlign: 'right', padding: 4 }}>65,000,000</td><td style={{ textAlign: 'right', padding: 4 }}>71,500,000</td></tr>
+              </tbody>
+            </table>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <thead><tr><th style={{ textAlign: 'left', padding: 4 }}>Distinct budget / reserve</th><th style={{ textAlign: 'right', padding: 4 }}>GH₵</th></tr></thead>
+              <tbody>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Earlier marketing allocation</td><td style={{ textAlign: 'right', padding: 4 }}>5,000,000</td></tr>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>New governance/responsibility programme</td><td style={{ textAlign: 'right', padding: 4 }}>600,000</td></tr>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Separate emergency reserve</td><td style={{ textAlign: 'right', padding: 4 }}>300,000</td></tr>
+                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Q2 trade accounts (170 retained)</td><td style={{ textAlign: 'right', padding: 4 }}>210 closing</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <DecisionScene3D
         title="Sheffield Brew 3D Corporate Citizenship Stage"
         stageLabel={activeStageMeta.short}
         score={evalRes.totalScore}
-        progressPct={progressPct}
         level1Pct={evalRes.level1Pct}
         level2Pct={evalRes.level2Pct}
         level3Pct={evalRes.level3Pct}
-        isAlert={violatedGates.length > 0 || st.stage === 15}
-        celebrateKey={confettiBurst}
+        progressPct={progressPct}
       />
 
-      {/* Hard Safety / Legal / Rights Gate Warning */}
       {violatedGates.length > 0 && (
-        <div className="card sb-pop-in" style={{ borderColor: '#ef4444', background: 'rgba(239,68,68,0.08)', marginBottom: 14 }}>
-          <b style={{ color: '#ef4444', display: 'block', marginBottom: 4 }}>⚠ Hard Safety, Legal &amp; Rights Gate Triggered</b>
-          {violatedGates.map((g) => (
-            <div key={g.id} style={{ fontSize: 13 }}>• <b>{g.label}:</b> {g.detail}</div>
-          ))}
+        <div className="card sb-pop-in" style={{ borderColor: '#ef4444', background: 'rgba(239,68,68,0.08)', marginBottom: 0 }}>
+          <b style={{ color: '#b91c1c' }}>⛔ Mandatory Approval Requirement Alert ({violatedGates.length} Not Approved)</b>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 13 }}>
+            {violatedGates.map((g) => (
+              <li key={g.id}><b>{g.label}:</b> {g.detail}</li>
+            ))}
+          </ul>
         </div>
       )}
 
-      {/* ==================== PERFORMANCE REPORT ==================== */}
       {st.showDashboard ? (
-        <div key="dash" className="card sb-stage-enter">
-          <span className="tag good">🏆 Baobab Business Advocacy Performance Report</span>
-          <h3 style={{ margin: '6px 0 4px' }}>Sheffield Brew Corporate Citizenship &amp; Public Affairs — Evaluation</h3>
-          <p className="muted" style={{ margin: '0 0 16px', fontSize: 13 }}>
-            Dual reporting across the 3 Baobab Theoretical Levels (12% / 28% / 60%) and all 21 Decision Games.
-          </p>
+        /* ==================== REPORT & APPROVAL DASHBOARD ==================== */
+        <div className="card sb-stage-enter">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div>
+              <span className="tag good">Executive &amp; Approval Dashboard</span>
+              <h3 style={{ margin: '6px 0 0' }}>Four-Quarter Simulation Results ({evalRes.rawTotal} / 210 Marks = {evalRes.totalScore}%)</h3>
+            </div>
+            <button type="button" className="sb-game-btn" onClick={() => patch({ showDashboard: false })}>← Return to Game {st.stage}</button>
+          </div>
 
-          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', marginBottom: 16 }}>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', marginBottom: 18 }}>
             <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">FINAL SCORE &amp; RANK</small>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#7c3aed' }}>{evalRes.totalScore}%</div>
-              <small style={{ fontWeight: 700 }}>{getRankTitle(evalRes.totalScore)}</small>
+              <small className="muted">Overall Score</small>
+              <div style={{ fontSize: 28, fontWeight: 800, color: '#0d2b45' }}>{evalRes.totalScore}%</div>
+              <small style={{ fontWeight: 700 }}>{evalRes.rawTotal} / 210 raw marks</small>
             </div>
-            <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">LEVEL 1 — ANCHOR FRAMEWORKS (12%)</small>
-              <div style={{ fontSize: 24, fontWeight: 800 }}>{evalRes.level1Pct}%</div>
-              <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${evalRes.level1Pct}%` }} /></div>
-            </div>
-            <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">LEVEL 2 — ANALYTICAL DOMAINS (28%)</small>
-              <div style={{ fontSize: 24, fontWeight: 800 }}>{evalRes.level2Pct}%</div>
-              <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${evalRes.level2Pct}%` }} /></div>
-            </div>
-            <div className="sub" style={{ marginTop: 0 }}>
-              <small className="muted">LEVEL 3 — DIAGNOSTIC AND EXECUTION TOOLS (60%)</small>
-              <div style={{ fontSize: 24, fontWeight: 800 }}>{evalRes.level3Pct}%</div>
-              <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${evalRes.level3Pct}%` }} /></div>
-            </div>
+            {ADVOCACY_QUARTERS.map((q) => {
+              const pct = evalRes.quarterPcts?.[q.id] || 0;
+              return (
+                <div key={q.id} className="sub" style={{ marginTop: 0 }}>
+                  <small className="muted">{q.label.split('·')[0].trim()}</small>
+                  <div style={{ fontSize: 24, fontWeight: 800 }}>{pct}%</div>
+                  <div className="sb-progress-track" style={{ marginTop: 6 }}><div className="sb-progress-fill" style={{ width: `${pct}%` }} /></div>
+                </div>
+              );
+            })}
+          </div>
+
+          <h4 style={{ margin: '0 0 8px' }}>Decision Approval Status (DAS) Register</h4>
+          <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', marginBottom: 18 }}>
+            {evalRes.gates.map((g) => (
+              <div key={g.id} className="sub" style={{ marginTop: 0, padding: '10px 12px', borderColor: g.status === 'Not Approved' ? '#ef4444' : g.status === 'Approved' ? '#10b981' : '#f59e0b' }}>
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <b style={{ fontSize: 12.5 }}>{g.label}</b>
+                  <span className={`tag ${g.status === 'Approved' ? 'good' : g.status === 'Not Approved' ? 'bad' : 'gold'}`} style={{ marginRight: 0, fontSize: 11 }}>{g.status}</span>
+                </div>
+                <small className="muted">{g.detail}</small>
+              </div>
+            ))}
           </div>
 
           <AdvocacyReportCharts st={st} evalRes={evalRes} />
 
-          <h4>21-Game Mastery Breakdown</h4>
+          <h4>21-Game Mastery Breakdown (10 Marks Each)</h4>
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
             {evalRes.games.map((g) => {
               const pct = Math.round((g.score / g.max) * 100);
@@ -508,942 +581,1100 @@ export default function AdvocacyDecisionGame({
               <AdvocacyModels
                 key={`model-stage-${st.stage}`}
                 defaultModel={
-                  st.stage === 4
-                    ? 'stakeholder'
-                    : st.stage === 3
-                      ? 'csr'
-                      : st.stage === 6 || st.stage === 13
-                        ? 'fouris'
-                        : st.stage === 11
-                          ? 'ungp'
-                          : 'csp'
+                  st.stage === 4 ? 'stakeholder' : st.stage === 3 ? 'csr' : st.stage === 6 || st.stage === 13 ? 'fouris' : st.stage === 11 ? 'ungp' : 'csp'
                 }
               />
             )}
-          <div key={`${st.stage}-${stageAnim}`} className="card sb-stage-enter" style={{ marginBottom: 0 }}>
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span className="tag" style={{ marginRight: 0 }}>{activeStageMeta.level}</span>
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn light" onClick={() => { playAdvSfx('click', soundOn); setShowModels((m) => !m); }}>
-                {showModels ? '🧭 Hide Model' : '🧭 Interactive Model'}
-              </button>
-              {onOpenCalculator && (
-                <button type="button" className="btn light" onClick={onOpenCalculator}>🧮 Calculator</button>
-              )}
-              <span className="tag gold" style={{ marginRight: 0 }}>{activeStageMeta.max} XP</span>
-            </div>
-          </div>
-          <h3 style={{ margin: '0 0 12px' }}>{activeStageMeta.title}</h3>
 
-          {/* GAME 1 */}
-          {st.stage === 1 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g1_anchor" customOverride={recallOv.g1_anchor} state={st.recalls?.g1_anchor} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g1_anchor: r } })} />
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s entry into Ghana requires engagement with diverse institutions on various activities involving customers, suppliers, distributors, government regulators, local communities, and civil society organisations.
-                </p>
-                <b>Q1b. Classify these activities into commercial (market), legislative (nonmarket), social responsibility (nonmarket), and corporate governance activities (3D Pick &amp; Drop)</b>
-                <div style={{ marginTop: 10 }}>
-                  <InteractiveBasket3D
-                    title="Business, Society & Government 3D Baskets"
-                    readOnly={readOnly}
-                    items={g1Relations.map((r) => ({ id: r.id, label: r.text }))}
-                    baskets={[
-                      { id: 'Commercial (market)', label: 'Commercial (market)', color: '#2563eb' },
-                      { id: 'Legislative (nonmarket)', label: 'Legislative (nonmarket)', color: '#7c3aed' },
-                      { id: 'Social responsibility (nonmarket)', label: 'Social responsibility', color: '#10b981' },
-                      { id: 'Corporate governance', label: 'Corporate governance', color: '#f59e0b' },
-                      { id: 'Private personal only', label: 'Private personal only', color: '#64748b' },
-                    ]}
-                    value={st.g1?.relations || {}}
-                    onAssign={(itemId, basketId) =>
-                      tapChip({ g1: { ...st.g1, relations: { ...(st.g1?.relations || {}), [itemId]: basketId } } })
-                    }
-                  />
-                  {st.g1?.checked && (() => {
-                    const hits = g1Relations.filter((r) => st.g1?.relations?.[r.id] === r.expected).length;
-                    const allOk = hits === g1Relations.length;
-                    return (
-                      <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1px solid ${allOk ? '#10b981' : '#ef4444'}`, background: allOk ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)', color: allOk ? '#065f46' : '#991b1b' }}>
-                        {allOk ? `✓ All ${hits}/${g1Relations.length} classifications are correct!` : `✗ ${hits}/${g1Relations.length} classifications correct — review the mismatched items.`}
-                      </div>
-                    );
-                  })()}
+            <div key={`${st.stage}-${stageAnim}`} className="card sb-stage-enter" style={{ marginBottom: 0 }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span className="tag" style={{ marginRight: 0 }}>{activeQuarter.label} · {activeStageMeta.level}</span>
+                <div className="row" style={{ gap: 8 }}>
+                  <button type="button" className="btn light" onClick={() => { playAdvSfx('click', soundOn); setShowModels((m) => !m); }}>
+                    {showModels ? '🧭 Hide Model' : '🧭 Interactive Model'}
+                  </button>
+                  {onOpenCalculator && (
+                    <button type="button" className="btn light" onClick={onOpenCalculator}>🧮 Calculator</button>
+                  )}
+                  <span className="tag gold" style={{ marginRight: 0 }}>{activeStageMeta.max} Marks</span>
                 </div>
               </div>
-              <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
-                {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 1 Checked!', true); patch({ g1: { ...st.g1, checked: true } }); }}>✓ Check Answers</button>}
-                <button type="button" className="sb-game-btn" onClick={() => advance(1)}>Advance →</button>
-              </div>
-            </div>
-          )}
+              <h3 style={{ margin: '0 0 12px' }}>{activeStageMeta.title}</h3>
 
-          {/* GAME 2 */}
-          {st.stage === 2 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g2_legitimacy" customOverride={recallOv.g2_legitimacy} state={st.recalls?.g2_legitimacy} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_legitimacy: r } })} />
-              <div className="sub">
-                <b>Q2a. Interpret the following simulated stakeholder meeting statements</b>
-                <p style={{ margin: '6px 0 10px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  During a stakeholder engagement meeting, community representatives raise the following concerns. You are to match each statement with its relevant theory.
-                </p>
-                <div style={{ display: 'grid', gap: 10 }}>
-                  {g2Statements.map((s) => (
-                    <div key={s.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{s.text}</div>
-                      <ChipRow
-                        seedKey={`${playerSeed}-${s.id}`}
-                        options={['Moral legitimacy', 'Pluralism', 'Shareholder primacy', 'Pragmatic legitimacy', 'Regulatory capture', 'Conflates legal permit with legitimacy', 'Cognitive legitimacy gap']}
-                        value={st.g2?.statements?.[s.id] || ''}
-                        checked={st.g2?.checked}
-                        expected={s.expected}
+              {/* GAME 1 */}
+              {st.stage === 1 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    At the end of Q2, the Board must agree the basis for Ghana entry. The CEO needs an overarching model connecting the categories of corporate responsibility, social issues and the company’s philosophy of responsiveness to measurable social performance. A director argues that profitable lawful transactions alone settle the matter.
+                  </p>
+                  <DomainDiagnostic value={st.g1?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g1: { ...st.g1, domainClue: v } })} />
+                  <RecallBlock id="g1_anchor" customOverride={recallOv.g1_anchor} state={st.recalls?.g1_anchor} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g1_anchor: r } })} />
+                  <div className="sub">
+                    <b>Q1a (3 marks). Explain its three original dimensions and how principles, processes and outcomes connect.</b>
+                    <textarea rows={2} disabled={readOnly} value={st.recalls?.g1_anchor?.rationale || ''} onChange={(e) => patch({ recalls: { ...st.recalls, g1_anchor: { ...(st.recalls?.g1_anchor || {}), rationale: e.target.value } } })} placeholder="Dimensions (responsibilities, social issues, responsiveness) + Wood's principles–processes–outcomes..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q1b (4 marks). Sort cards A–H into Market or Nonmarket components (3D Pick &amp; Drop), and identify one overlap.</b>
+                    <div style={{ marginTop: 10 }}>
+                      <InteractiveBasket3D
+                        title="Business, Society & Government 3D Baskets"
                         readOnly={readOnly}
-                        onSelect={(v) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [s.id]: v } } })}
+                        items={g1Relations.map((r) => ({ id: r.id, label: r.text }))}
+                        baskets={[
+                          { id: 'Market', label: 'Market', color: '#2563eb' },
+                          { id: 'Regulatory/legal', label: 'Regulatory/legal', color: '#7c3aed' },
+                          { id: 'Political/public-policy', label: 'Political/policy', color: '#0d2b45' },
+                          { id: 'Social/community & consumer', label: 'Social/consumer', color: '#10b981' },
+                          { id: 'Governance/accountability', label: 'Governance', color: '#f59e0b' },
+                          { id: 'Labour/rights', label: 'Labour/rights', color: '#ec4899' },
+                        ]}
+                        value={st.g1?.relations || {}}
+                        onAssign={(itemId, basketId) => tapChip({ g1: { ...st.g1, relations: { ...(st.g1?.relations || {}), [itemId]: basketId } } })}
+                      />
+                      {st.g1?.checked && (() => {
+                        const hits = g1Relations.filter((r) => st.g1?.relations?.[r.id] === r.expected).length;
+                        const allOk = hits === g1Relations.length;
+                        return (
+                          <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1px solid ${allOk ? '#10b981' : '#ef4444'}`, background: allOk ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)', color: allOk ? '#065f46' : '#991b1b' }}>
+                            {allOk ? `✓ All ${hits}/${g1Relations.length} cards classified accurately!` : `✗ ${hits}/${g1Relations.length} cards matched — check overlaps (e.g. C has both market exchange and labour/rights).`}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    <input type="text" disabled={readOnly} value={st.g1?.overlapNote || ''} onChange={(e) => patch({ g1: { ...st.g1, overlapNote: e.target.value } })} placeholder="Identify one overlap (e.g. Card C: employment has market exchange and worker rights/voice)..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q1c (3 marks). Rank the five planning stages and explain why a profit-only approach is insufficient.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'Purpose → diagnosis → governance/options → implementation → outcomes/remedy',
+                          'Implementation → purpose → outcomes/remedy → diagnosis → governance/options',
+                          'Diagnosis → implementation → purpose → governance/options → outcomes/remedy',
+                        ]}
+                        value={st.g1?.sequence || ''}
+                        checked={st.g1?.checked}
+                        expected="Purpose → diagnosis → governance/options → implementation → outcomes/remedy"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g1: { ...st.g1, sequence: v } })}
                       />
                     </div>
-                  ))}
+                    <textarea rows={2} disabled={readOnly} value={st.g1?.charterRationale || ''} onChange={(e) => patch({ g1: { ...st.g1, charterRationale: e.target.value } })} placeholder="In two sentences, explain why externalities, rights, and unequal power make profit-only insufficient..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <StageNav stage={1} readOnly={readOnly} onCheck={() => checkGame('g1', 'Game 1 Checked!')} onAdvance={() => advance(1)} />
                 </div>
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(1)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 2 Checked!', true); patch({ g2: { ...st.g2, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(2)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
+              )}
 
-          {/* GAME 3 */}
-          {st.stage === 3 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                  <b>Q3a. Allocation of GH₵600,000 responsibility programme budget</b>
-                  <b>Selected: GH₵{evalRes.stewardshipTotal.toLocaleString()} / GH₵600,000</b>
-                </div>
-                <p style={{ margin: '0 0 10px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  The Board has released GH₵600,000 in a separate responsibility programme. They note that three foundational regulatory controls must be funded before any discretionary allocations. A director proposes donating to a prominent community event to gain goodwill although there are unresolved compliance activities to complete. How would you allocate the budget and what will be your rationale behind the decisions?
-                </p>
-                <div style={{ display: 'grid', gap: 8 }}>
-                  {G3_BUDGET_ITEMS.map((item) => {
-                    const on = (st.g3?.selectedBudget || []).includes(item.id);
-                    return (
-                      <label
-                        key={item.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 10,
-                          padding: '10px 12px',
-                          borderRadius: 10,
-                          border: on ? (item.warning ? '1.5px solid #ef4444' : '1.5px solid #10b981') : '1.5px solid var(--line)',
-                          cursor: readOnly ? 'default' : 'pointer',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <input
-                            type="checkbox"
-                            disabled={readOnly}
-                            checked={on}
-                            style={{ width: 17, height: 17, flex: '0 0 auto', accentColor: '#7c3aed', margin: 0 }}
-                            onChange={(e) => {
-                              const cur = st.g3?.selectedBudget || [];
-                              const next = e.target.checked ? [...cur, item.id] : cur.filter((x) => x !== item.id);
-                              tapChip({ g3: { ...st.g3, selectedBudget: next } });
-                            }}
+              {/* GAME 2 */}
+              {st.stage === 2 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    The import pilot has the assumed permission to operate, but workers, public-interest groups and residents question whether Sheffield Brew meets local expectations. The company has more access to decision-makers than some residents. At a meeting, five statements are recorded, alongside a Q2 pulse survey across four panels of 50 people each.
+                  </p>
+                  <DomainDiagnostic value={st.g2?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, domainClue: v } })} />
+                  <RecallBlock id="g2_legitimacy" customOverride={recallOv.g2_legitimacy} state={st.recalls?.g2_legitimacy} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_legitimacy: r } })} />
+                  <div className="sub">
+                    <b>Q2a (4 marks). Classify statements A–E and name the theory of multiple centres of organised power (for E).</b>
+                    <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
+                      {g2Statements.map((s) => (
+                        <div key={s.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{s.text}</div>
+                          <ChipRow
+                            seedKey={`${playerSeed}-${s.id}`}
+                            options={['Pragmatic legitimacy', 'Moral legitimacy', 'Cognitive concern', 'Conflates statutory licence & social legitimacy', 'Pluralism', 'Regulatory capture', 'Shareholder primacy']}
+                            value={st.g2?.statements?.[s.id] || ''}
+                            checked={st.g2?.checked}
+                            expected={s.expected}
+                            readOnly={readOnly}
+                            onSelect={(v) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [s.id]: v } } })}
                           />
-                          <span style={{ fontSize: 13.5 }}>{item.label} {item.required && <span className="tag good">Required</span>}</span>
                         </div>
-                        <b>GH₵{item.cost.toLocaleString()}</b>
-                      </label>
-                    );
-                  })}
-                </div>
-                <div style={{ marginTop: 10 }}>
-                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
-                    Rationale behind your budget allocation decisions:
-                  </label>
-                  <textarea
-                    rows={2}
-                    disabled={readOnly}
-                    value={st.g3?.budgetRationale || ''}
-                    onChange={(e) => patch({ g3: { ...st.g3, budgetRationale: e.target.value } })}
-                    placeholder="Explain how your allocation prioritises mandatory compliance before discretionary spend..."
-                    style={{ width: '100%' }}
-                  />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q3b. What would you describe as Sheffield Brew management’s orientation in allocating the GH₵600,000 for regulatory responsibilities in anticipating and preventing crisis before legal enforcement?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow seedKey={`${playerSeed}-g3rdap`} options={['Reactive', 'Defensive', 'Transactional', 'Accommodative', 'Discretionary', 'Proactive']} value={st.g3?.rdap || ''} checked={st.g3?.checked} expected="Proactive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdap: v } })} />
-                </div>
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(2)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 3 Checked!', true); patch({ g3: { ...st.g3, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(3)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 4 */}
-          {st.stage === 4 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g4_salience" customOverride={recallOv.g4_salience} state={st.recalls?.g4_salience} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g4_salience: r } })} />
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s management must assess seven competing stakeholder claims to determine which require priority attention.
-                </p>
-                <b>Q4b. Using the 3D Pick &amp; Drop exercise, classify each stakeholder claim according to the presence or absence of three attributes: Power (P), Legitimacy (L) and Urgency (U).</b>
-                <div style={{ marginTop: 10 }}>
-                  <InteractiveBasket3D
-                    title="Stakeholder Salience 3D Baskets"
-                    readOnly={readOnly}
-                    items={g4Claims.map((c) => ({ id: c.id, label: c.text }))}
-                    baskets={[
-                      { id: 'Definitive', label: 'Definitive', color: '#10b981' },
-                      { id: 'Dependent', label: 'Dependent', color: '#2563eb' },
-                      { id: 'Dominant', label: 'Dominant', color: '#7c3aed' },
-                      { id: 'Dangerous', label: 'Dangerous', color: '#ef4444' },
-                      { id: 'Discretionary', label: 'Discretionary', color: '#f59e0b' },
-                      { id: 'Demanding', label: 'Demanding', color: '#ec4899' },
-                      { id: 'Dormant', label: 'Dormant', color: '#64748b' },
-                    ]}
-                    value={st.g4?.claims || {}}
-                    onAssign={(itemId, basketId) =>
-                      tapChip({ g4: { ...st.g4, claims: { ...(st.g4?.claims || {}), [itemId]: basketId } } })
-                    }
-                  />
-                  {st.g4?.checked && (() => {
-                    const hits = g4Claims.filter((c) => st.g4?.claims?.[c.id] === c.expected).length;
-                    const allOk = hits === g4Claims.length;
-                    return (
-                      <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1px solid ${allOk ? '#10b981' : '#ef4444'}`, background: allOk ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)', color: allOk ? '#065f46' : '#991b1b' }}>
-                        {allOk ? `✓ All ${hits}/${g4Claims.length} stakeholder classifications are correct!` : `✗ ${hits}/${g4Claims.length} stakeholder classifications correct — review the mismatched items.`}
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s workers, whose claims already possess legitimacy and urgency, gain collective bargaining leverage through unionisation, changing their Power (P) attribute from 0 to 1.
-                </p>
-                <b>Q4c. Under the stakeholder salience model, how does this development change the workers’ stakeholder classification and management priority?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Dependent', 'Dominant', 'Definitive', 'Dangerous']} value={st.g4?.workerShifted || ''} checked={st.g4?.checked} expected="Definitive" readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, workerShifted: v } })} />
-                </div>
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(3)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 4 Checked!', true); patch({ g4: { ...st.g4, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(4)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 5 */}
-          {st.stage === 5 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <RecallBlock id="g5_agency" customOverride={recallOv.g5_agency} state={st.recalls?.g5_agency} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g5_agency: r } })} />
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Ghana subsidiary has seven directors: three executive directors, one UK parent representative, one local investor representative, and two independent non-executive directors.
-                </p>
-                <b>Q5a. Calculate the explicitly independent director proportion on the Ghana Board.</b>
-                <div style={{ marginTop: 8 }}>
-                  <NumField label="Independent director percentage (%)" value={st.g5?.indPct} placeholder="0.00%" checked={st.g5?.checked} expected={28.57} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g5: { ...st.g5, indPct: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s local investor director holds an ownership interest in a proposed packaging supplier, while the quality manager reports directly to the sales director.
-                </p>
-                <b>Q5b. Using the RACI framework, assign responsibility (R), accountability (A), consultation (C) and information (I) for each critical decision presented below.</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {G5_RACI_ROWS.map((r) => (
-                    <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.decision}</div>
-                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G5_RACI_ROWS.map((x) => x.expected), 'Sales director (A) / Quality lead (R)', 'External auditor (R) / HR manager (A)']} value={st.g5?.raci?.[r.id] || ''} checked={st.g5?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [r.id]: v } } })} />
-                    </div>
-                  ))}
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g5?.rationale || ''} onChange={(e) => patch({ g5: { ...st.g5, rationale: e.target.value } })} placeholder="Explain your governance rationale (conflicts, recusal, and independent escalation)..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(4)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 5 Checked!', true); patch({ g5: { ...st.g5, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(5)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 6 */}
-          {st.stage === 6 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s country manager proposes establishing a public affairs unit to engage Ghanaian policymakers on a proposed packaging-recovery policy. Management must understand the nonmarket environment, establish public affairs objectives and ensure effective policy engagement free from improper influence.
-                </p>
-                <b>Q6a. Which four-part analytical framework should the public affairs unit apply to diagnose the nonmarket environment?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow
-                    options={['4Is (Issues, Interests, Institutions, Information)', '4Ps (Product, Price, Place, Promotion)', 'BCG Matrix', 'PDCA Cycle']}
-                    value={st.g6?.fourIs || ''}
-                    checked={st.g6?.checked}
-                    expected="4Is (Issues, Interests, Institutions, Information)"
-                    readOnly={readOnly}
-                    onSelect={(v) => tapChip({ g6: { ...st.g6, fourIs: v } })}
-                  />
-                </div>
-              </div>
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Management must set SMART public affairs objectives for the consultation without rewarding improper lobbying or quid pro quo influence.
-                </p>
-                <b>Q6b. Which performance measure should Sheffield Brew adopt to evaluate ethical public affairs engagement?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow
-                    options={['Number of officials persuaded', 'Favourable tax exemptions won', 'Evidence & transparent process']}
-                    value={st.g6?.objectiveType || ''}
-                    checked={st.g6?.checked}
-                    expected="Evidence & transparent process"
-                    readOnly={readOnly}
-                    onSelect={(v) => tapChip({ g6: { ...st.g6, objectiveType: v } })}
-                  />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g6?.rationale || ''} onChange={(e) => patch({ g6: { ...st.g6, rationale: e.target.value } })} placeholder="Explain your rationale for transparent nonmarket engagement..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(5)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 6 Checked!', true); patch({ g6: { ...st.g6, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(6)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 7 */}
-          {st.stage === 7 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s management identifies several emerging risks in Ghana, including proposed packaging-recovery regulations, community concerns over water consumption, inadequate data protection controls, a warehouse safety near-miss and a questionable offer from an intermediary. Management must assess each risk using: <b>Likelihood (L)</b> (1–5), <b>Impact (I)</b> (1–5), <b>Probability (Prob)</b> (0–1), <b>Risk Score</b> = L × I, and <b>Expected Financial Loss</b> = Prob × Estimated Financial Loss.
-                </p>
-                <b>Q7a. Using the Enterprise Risk Matrix and the risk register below, calculate the reduction in expected financial loss (GH₵) if water and waste monitoring reduces the probability of a GH₵300,000 loss from 0.30 to 0.10.</b>
-                <div style={{ overflowX: 'auto', margin: '8px 0 12px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Risk scenario</th><th>L</th><th>I</th><th>Prob</th><th style={{ textAlign: 'right', padding: 6 }}>Loss (GH₵)</th></tr></thead>
-                    <tbody>
-                      {G7_RISKS.map((r) => (
-                        <tr key={r.id} style={{ borderTop: '1px solid var(--line)' }}>
-                          <td style={{ padding: 6 }}>{r.name}</td><td style={{ textAlign: 'center' }}>{r.l}</td><td style={{ textAlign: 'center' }}>{r.i}</td><td style={{ textAlign: 'center' }}>{r.prob}</td><td style={{ textAlign: 'right', padding: 6 }}>{r.loss.toLocaleString()}</td>
-                        </tr>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-                <NumField label="Expected-loss reduction (GH₵)" value={st.g7?.waterReduction} placeholder="0.00" checked={st.g7?.checked} expected={60000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, waterReduction: v } })} />
-              </div>
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Although third-party integrity and warehouse safety each recorded a risk score of 10 (L × I), both carry potentially severe human-rights, safety, ethical and legal consequences. Management must therefore consider critical risk thresholds beyond numerical risk rankings.
-                </p>
-                <b>Q7b. Using the Enterprise Risk Matrix, identify the highest-ranked risk based on Likelihood × Impact (L × I).</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
-                  <ChipRow options={['Water / waste dispute', 'Product safety defect', 'Privacy incident']} value={st.g7?.topQualitative || ''} checked={st.g7?.checked} expected="Water / waste dispute" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, topQualitative: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q7c. Explain how management should treat warehouse safety exposure and third-party integrity risks, irrespective of their numerical scores.</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reject & escalate regardless of score', 'Rank purely by financial exposure']} value={st.g7?.integrityGate || ''} checked={st.g7?.checked} expected="Reject & escalate regardless of score" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, integrityGate: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g7?.rationale || ''} onChange={(e) => patch({ g7: { ...st.g7, rationale: e.target.value } })} placeholder="Explain how management should treat warehouse safety exposure and third-party integrity risks regardless of numerical scores..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(6)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 7 Checked!', true); patch({ g7: { ...st.g7, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(7)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 8 */}
-          {st.stage === 8 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Board is evaluating two warehouse options with different financial returns, operational risks and ethical implications. <b>Option A</b> generates GH₵180,000 before risk, with a 25% probability of a GH₵100,000 disruption loss, but excludes worker consultation and safety and privacy verification. <b>Option B</b> generates GH₵145,000 before risk, with a 5% probability of a GH₵100,000 disruption loss, following comprehensive due diligence, worker consultation and safety and privacy verification.
-                </p>
-                <b>Q8a. Calculate the expected financial contribution of each warehouse option after accounting for its expected disruption loss. Which option is financially more attractive?</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Option A expected financial contribution (GH₵)" value={st.g8?.expA} placeholder="0.00" checked={st.g8?.checked} expected={155000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expA: v } })} />
-                  <NumField label="Option B expected financial contribution (GH₵)" value={st.g8?.expB} placeholder="0.00" checked={st.g8?.checked} expected={140000} tol={500} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expB: v } })} />
-                  <div>
-                    <small className="muted" style={{ display: 'block', marginBottom: 4 }}>Financially more attractive option:</small>
-                    <ChipRow options={['Option A', 'Option B']} value={st.g8?.financiallyAttractive || ''} checked={st.g8?.checked} expected="Option A" readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, financiallyAttractive: v } })} />
-                  </div>
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q8b. Applying deontological ethics, justice theory and rights-based ethics, determine which warehouse option is ethically defensible and justify your decision.</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Option A', 'Option B']} value={st.g8?.chosenOption || ''} checked={st.g8?.checked} expected="Option B" readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, chosenOption: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g8?.rationale || ''} onChange={(e) => patch({ g8: { ...st.g8, rationale: e.target.value } })} placeholder="Explain your ethical rationale (rights, duties, and why financial margin cannot override safety)..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(7)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 8 Checked!', true); patch({ g8: { ...st.g8, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(8)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 9 */}
-          {st.stage === 9 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  A third-party intermediary proposes an unofficial payment to accelerate Sheffield Brew’s regulatory approval in Ghana. While one manager considers this normal business practice, junior employees are reluctant to report the incident because performance bonuses are linked to the speed of market entry.
-                </p>
-                <b>Q9a. How should Sheffield Brew respond to the intermediary’s unofficial payment proposal while safeguarding its ethical integrity and regulatory compliance?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reject & escalate', 'Pay unofficial fee', 'Disguise as consulting fee']} value={st.g9?.paymentDecision || ''} checked={st.g9?.checked} expected="Reject & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, paymentDecision: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q9b. Considering the different orientations of managerial morality, which type of moral management should Sheffield Brew’s leadership adopt to prevent ethical fading and promote an ethical organisational culture?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Immoral management', 'Amoral management', 'Moral management']} value={st.g9?.moralType || ''} checked={st.g9?.checked} expected="Moral management" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, moralType: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g9?.rationale || ''} onChange={(e) => patch({ g9: { ...st.g9, rationale: e.target.value } })} placeholder="Explain your integrity rationale and whistleblowing protections..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(8)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 9 Checked!', true); patch({ g9: { ...st.g9, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(9)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 10 */}
-          {st.stage === 10 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s digital team maintains 12,000 adult and trade contact records, of which 9,600 have documented permission for account-service communications, 1,500 lack evidence of permission and 900 have withdrawn their permission.
-                </p>
-                <b>Q10a. Calculate the percentage of contact records falling into each of the three permission categories: documented permission, missing evidence of permission and withdrawn permission.</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Documented permission (%)" value={st.g10?.pctDoc} placeholder="0.00%" checked={st.g10?.checked} expected={80} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctDoc: v } })} />
-                  <NumField label="Missing evidence (%)" value={st.g10?.pctMissing} placeholder="0.00%" checked={st.g10?.checked} expected={12.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctMissing: v } })} />
-                  <NumField label="Withdrawn permission (%)" value={st.g10?.pctWithdrawn} placeholder="0.00%" checked={st.g10?.checked} expected={7.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctWithdrawn: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  The team also proposes continuous off-duty GPS tracking of employees and automated audience selection without adequate age and vulnerability verification.
-                </p>
-                <b>Q10b. Applying the principles of privacy, proportionality and employee rights, determine whether management should approve, modify or reject continuous off-duty GPS tracking of employees. Justify your decision.</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reject off-duty tracking', 'Modify with strict limits', 'Approve continuous tracking']} value={st.g10?.offDutyTrack || ''} checked={st.g10?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, offDutyTrack: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g10?.rationale || ''} onChange={(e) => patch({ g10: { ...st.g10, rationale: e.target.value } })} placeholder="Explain your data-protection rationale (purpose limitation, necessity, Act 843)..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(9)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 10 Checked!', true); patch({ g10: { ...st.g10, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(10)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 11 */}
-          {st.stage === 11 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  A lower-cost Ghanaian supply-chain partner has incomplete evidence on subcontractor working conditions and packaging waste handling, while headquarters insists core human rights apply across borders.
-                </p>
-                <b>Q11a. Which international framework distinguishes the state duty to protect, corporate responsibility to respect, and access to remedy?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['UN Guiding Principles (UNGPs)', 'Ansoff Matrix', 'Porter’s Diamond']} value={st.g11?.framework || ''} checked={st.g11?.checked} expected="UN Guiding Principles (UNGPs)" readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, framework: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q11b. How should Sheffield Brew respond to the partner’s incomplete labour and waste evidence?</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Investigate, require remedy & withhold clearance', 'Proceed because local audit exists']} value={st.g11?.partnerAction || ''} checked={st.g11?.checked} expected="Investigate, require remedy & withhold clearance" readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, partnerAction: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g11?.rationale || ''} onChange={(e) => patch({ g11: { ...st.g11, rationale: e.target.value } })} placeholder="Explain your human-rights due diligence rationale..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(10)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 11 Checked!', true); patch({ g11: { ...st.g11, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(11)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 12 */}
-          {st.stage === 12 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Following its assessment of prospective supply-chain partners, Sheffield Brew is considering contracted local packaging operations in Ghana. The country manager argues that a single business registration certificate is sufficient to commence all operational activities. However, the Board recognises that different government and regulatory institutions oversee specific aspects of business operations, product safety, environmental protection, taxation, data privacy and corporate governance.
-                </p>
-                <b>Q12a. Match each of the following regulatory obligations to its corresponding Ghanaian regulatory institution:</b>
-                <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                  {g12Regulators.map((r) => (
-                    <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.issue}</div>
-                      <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G12_REGULATORS.map((x) => x.expected), 'Water Resources Commission (WRC)', 'National Labour Commission (NLC)']} value={st.g12?.regulators?.[r.id] || ''} checked={st.g12?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
+                      <input type="text" disabled={readOnly} value={st.g2?.powerTheory || ''} onChange={(e) => patch({ g2: { ...st.g2, powerTheory: e.target.value } })} placeholder="Power theory for Statement E (multiple centres of organised power)..." style={{ width: '100%' }} />
                     </div>
-                  ))}
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q12b. Considering Sheffield Brew’s regulatory obligations, should management authorise local packaging operations while the required environmental and technical approvals remain pending? Justify your decision.</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['No — halt until all permits verified', 'Yes — one registration certificate covers all']} value={st.g12?.canPackNow || ''} checked={st.g12?.checked} expected="No — halt until all permits verified" readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, canPackNow: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g12?.rationale || ''} onChange={(e) => patch({ g12: { ...st.g12, rationale: e.target.value } })} placeholder="Explain why registration does not substitute for sector permits..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(11)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 12 Checked!', true); patch({ g12: { ...st.g12, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(12)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 13 */}
-          {st.stage === 13 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew has been invited to participate in a government-led public consultation on a proposed packaging-recovery pilot involving 100,000 beverage containers, with a recovery target of 60%.
-                </p>
-                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Policy alternative</th><th style={{ textAlign: 'right', padding: 6 }}>Containers recovered</th><th style={{ textAlign: 'right', padding: 6 }}>Estimated cost</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Status quo – Existing recovery arrangements</td><td style={{ textAlign: 'right', padding: 6 }}>30,000</td><td style={{ textAlign: 'right', padding: 6 }}>GH₵70,000</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Option A – Individual company recovery scheme</td><td style={{ textAlign: 'right', padding: 6 }}>65,000</td><td style={{ textAlign: 'right', padding: 6 }}>GH₵210,000</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Option B – Shared and monitored recovery infrastructure</td><td style={{ textAlign: 'right', padding: 6 }}>70,000</td><td style={{ textAlign: 'right', padding: 6 }}>GH₵180,000</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q13a. Identify the current stage of the Public Policy Cycle, calculate the container recovery rates for Options A and B, and recommend which policy alternative Sheffield Brew should advocate for, considering recovery effectiveness, cost efficiency and the proposed 60% recovery target. Justify your recommendation.</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <ChipRow options={['Agenda setting', 'Formulation & consultation', 'Final enforcement']} value={st.g13?.cycleStage || ''} checked={st.g13?.checked} expected="Formulation & consultation" readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, cycleStage: v } })} />
-                  <NumField label="Option A recovery rate (%)" value={st.g13?.rateA} placeholder="0.00%" checked={st.g13?.checked} expected={65} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateA: v } })} />
-                  <NumField label="Option B recovery rate (%)" value={st.g13?.rateB} placeholder="0.00%" checked={st.g13?.checked} expected={70} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateB: v } })} />
-                  <ChipRow options={['Option B (with independent audit & worker safeguards)', 'Lobby privately for exemption']} value={st.g13?.preferredPolicy || ''} checked={st.g13?.checked} expected="Option B (with independent audit & worker safeguards)" readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, preferredPolicy: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g13?.rationale || ''} onChange={(e) => patch({ g13: { ...st.g13, rationale: e.target.value } })} placeholder="Explain your evidence-based consultation rationale (waste workers, verification, equal standards)..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(12)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 13 Checked!', true); patch({ g13: { ...st.g13, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(13)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 14 */}
-          {st.stage === 14 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew discovers that one distributor’s digital product listing falsely attributes health benefits to its beverage, while another omits mandatory health warnings. An internal audit of 200 product-information items reveals the following:
-                </p>
-                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 6 }}>Information category</th><th style={{ textAlign: 'right', padding: 6 }}>Number of items</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Verified and accurate information</td><td style={{ textAlign: 'right', padding: 6 }}>150</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Information with incomplete supporting evidence</td><td style={{ textAlign: 'right', padding: 6 }}>35</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 6 }}>Unsupported or misleading claims</td><td style={{ textAlign: 'right', padding: 6 }}>15</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 6 }}>Total</td><td style={{ textAlign: 'right', padding: 6 }}>200</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q14a. Calculate the percentage of product-information items in each category and determine what corrective actions Sheffield Brew should take regarding the 15 unsupported or misleading claims. Justify your decision.</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Verified and accurate information (%)" value={st.g14?.pctVerified} placeholder="0.00%" checked={st.g14?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
-                  <NumField label="Incomplete supporting evidence (%)" value={st.g14?.pctIncomplete} placeholder="0.00%" checked={st.g14?.checked} expected={17.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctIncomplete: v } })} />
-                  <NumField label="Unsupported or misleading claims (%)" value={st.g14?.pctMisleading} placeholder="0.00%" checked={st.g14?.checked} expected={7.5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
-                  <ChipRow options={['Withdraw & correct immediately', 'Leave live because 75% are verified']} value={st.g14?.action15 || ''} checked={st.g14?.checked} expected="Withdraw & correct immediately" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, action15: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g14?.rationale || ''} onChange={(e) => patch({ g14: { ...st.g14, rationale: e.target.value } })} placeholder="Explain why 75% verification cannot justify keeping misleading claims live..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(13)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 14 Checked!', true); patch({ g14: { ...st.g14, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(14)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 15 */}
-          {st.stage === 15 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub sb-shock-card" style={{ marginTop: 0 }}>
-                <div className="sb-ticker-bar">
-                  <span className="sb-ticker-track">
-                    🚨 PRODUCT SAFETY ALERT: 12,000 BATCH UNITS · 3,200 WAREHOUSE · 8,800 SHIPPED (6,600 RECOVERED + 1,100 QUARANTINED) · GH₵300,000 EMERGENCY RESERVE 🚨
-                  </span>
-                </div>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew receives a quality alert identifying a potentially unsafe production batch of 12,000 units. Despite the potential safety threat, the commercial director proposes continuing sales until evidence of consumer injury is established. Sheffield Brew maintains a separate emergency reserve of GH₵300,000.
-                </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, marginBottom: 10 }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Product status</th><th style={{ textAlign: 'right', padding: 5 }}>Units</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Total affected production batch</td><td style={{ textAlign: 'right', padding: 5 }}>12,000</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Quarantined at Sheffield Brew’s warehouse</td><td style={{ textAlign: 'right', padding: 5 }}>3,200</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Shipped to trade accounts</td><td style={{ textAlign: 'right', padding: 5 }}>8,800</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Physically recovered from shipped units</td><td style={{ textAlign: 'right', padding: 5 }}>6,600</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Quarantined at trade accounts</td><td style={{ textAlign: 'right', padding: 5 }}>1,100</td></tr>
-                    </tbody>
-                  </table>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Emergency expenditure</th><th style={{ textAlign: 'right', padding: 5 }}>Estimated cost</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Emergency mobilisation</td><td style={{ textAlign: 'right', padding: 5 }}>GH₵140,000</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Product recall and logistics</td><td style={{ textAlign: 'right', padding: 5 }}>GH₵6 per shipped unit</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Consumer and stakeholder support</td><td style={{ textAlign: 'right', padding: 5 }}>GH₵35,000</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q15a. Calculate the following and determine the immediate action Sheffield Brew should take regarding the affected batch:</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                  <NumField label="1. Affected product units yet to be accounted for" value={st.g15?.unaccounted} placeholder="0" checked={st.g15?.checked} expected={1100} tol={10} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, unaccounted: v } })} />
-                  <NumField label="2. Physical recovery rate of shipped products (%)" value={st.g15?.pctRecovered} placeholder="0.00%" checked={st.g15?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
-                  <NumField label="3. Proportion of entire batch secured via recovery & quarantine (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={90.83} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
-                  <NumField label="4. Total emergency financial provision required (GH₵)" value={st.g15?.emergencyCost} placeholder="0.00" checked={st.g15?.checked} expected={227800} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, emergencyCost: v } })} />
-                  <NumField label="5. Remaining emergency reserve after proposed expenditure (GH₵)" value={st.g15?.remainingReserve} placeholder="0.00" checked={st.g15?.checked} expected={72200} tol={500} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
-                  <ChipRow options={['Immediate protective hold & trace 1,100 units', 'Continue selling until injury proven']} value={st.g15?.batchAction || ''} checked={st.g15?.checked} expected="Immediate protective hold & trace 1,100 units" readOnly={readOnly} onSelect={(v) => tapChip({ g15: { ...st.g15, batchAction: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g15?.rationale || ''} onChange={(e) => patch({ g15: { ...st.g15, rationale: e.target.value } })} placeholder="Explain why 'accounted for' does not mean closed, and justify your safety-first response..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(14)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 15 Checked!', true); patch({ g15: { ...st.g15, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(15)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 16 */}
-          {st.stage === 16 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 6px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  The potential local co-packing partner reports whole-facility water use dropping from 500,000 L (on 100,000 L output) to 440,000 L (on 110,000 L output), and verified container recovery rising from 30,000 to 55,000 out of 100,000. A manager wants to advertise “green operations”.
-                </p>
-                <b>Q16a. Calculate water intensity and container recovery, and determine whether Sheffield Brew can claim “green operations”.</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="Baseline water intensity (L used / L output)" value={st.g16?.waterBase} placeholder="0.00" checked={st.g16?.checked} expected={5} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterBase: v } })} />
-                  <NumField label="Later water intensity (L used / L output)" value={st.g16?.waterLater} placeholder="0.00" checked={st.g16?.checked} expected={4} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterLater: v } })} />
-                  <NumField label="Later verified container recovery rate (%)" value={st.g16?.recoveryLater} placeholder="0.00%" checked={st.g16?.checked} expected={55} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, recoveryLater: v } })} />
-                  <ChipRow options={['No — below 60% floor & facility-wide only', 'Yes — claim green operations']} value={st.g16?.greenClaimOk || ''} checked={st.g16?.checked} expected="No — below 60% floor & facility-wide only" readOnly={readOnly} onSelect={(v) => tapChip({ g16: { ...st.g16, greenClaimOk: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g16?.rationale || ''} onChange={(e) => patch({ g16: { ...st.g16, rationale: e.target.value } })} placeholder="Explain why intensity improvements cannot substitute for absolute impact verification or the 60% floor..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(15)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 16 Checked!', true); patch({ g16: { ...st.g16, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(16)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 17 */}
-          {st.stage === 17 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Residents near Sheffield Brew’s proposed packaging facility have raised concerns regarding water consumption, traffic congestion and access to local employment opportunities. Meanwhile, local community leaders have requested a financial donation in exchange for publicly endorsing the proposed facility.
-                </p>
-                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Grievance indicator</th><th style={{ textAlign: 'right', padding: 5 }}>Number of cases</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Opening unresolved grievances</td><td style={{ textAlign: 'right', padding: 5 }}>10</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>New grievances received</td><td style={{ textAlign: 'right', padding: 5 }}>30</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 5 }}>Total grievances requiring resolution</td><td style={{ textAlign: 'right', padding: 5 }}>40</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Administratively closed grievances</td><td style={{ textAlign: 'right', padding: 5 }}>24</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Grievances with independently verified remedies</td><td style={{ textAlign: 'right', padding: 5 }}>18</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q17a. Using the grievance register, calculate the following:</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="1. Closing grievance backlog" value={st.g17?.backlog} placeholder="0" checked={st.g17?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
-                  <NumField label="2. Grievance closure rate (% of total requiring resolution)" value={st.g17?.closureRate} placeholder="0.00%" checked={st.g17?.checked} expected={60} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
-                  <NumField label="3. Verified remedy rate (% of total requiring resolution)" value={st.g17?.verifiedRemedyTotalRate} placeholder="0.00%" checked={st.g17?.checked} expected={45} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyTotalRate: v } })} />
-                  <NumField label="4. Administratively closed grievances with verified remedies (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" checked={st.g17?.checked} expected={75} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q17b. Considering corporate citizenship, stakeholder engagement and social legitimacy, determine the most appropriate community engagement approach, including its response to the conditional donation request. Justify your decision.</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Unconditional dialogue & remedy', 'Donation conditioned on plant endorsement']} value={st.g17?.donationChoice || ''} checked={st.g17?.checked} expected="Unconditional dialogue & remedy" readOnly={readOnly} onSelect={(v) => tapChip({ g17: { ...st.g17, donationChoice: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g17?.rationale || ''} onChange={(e) => patch({ g17: { ...st.g17, rationale: e.target.value } })} placeholder="Explain why charitable donations cannot purchase social licence or replace verified grievance remedy..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(16)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 17 Checked!', true); patch({ g17: { ...st.g17, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(17)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 18 */}
-          {st.stage === 18 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Ghanaian subsidiary is reviewing its workforce performance following employee concerns about unpredictable work schedules, inconsistent training opportunities and inadequate channels for expressing workplace grievances. Third-party logistics personnel are excluded from the direct employee headcount.
-                </p>
-                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Workforce indicator</th><th style={{ textAlign: 'right', padding: 5 }}>Number of employees</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees at the beginning of the quarter</td><td style={{ textAlign: 'right', padding: 5 }}>80</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>New employees recruited</td><td style={{ textAlign: 'right', padding: 5 }}>12</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employee departures</td><td style={{ textAlign: 'right', padding: 5 }}>8</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees at the end of the quarter</td><td style={{ textAlign: 'right', padding: 5 }}>84</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q18a. Using the workforce data, calculate:</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="1. Average direct employee headcount (opening & closing)" value={st.g18?.avgHeadcount} placeholder="0" checked={st.g18?.checked} expected={82} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, avgHeadcount: v } })} />
-                  <NumField label="2. Quarterly employee turnover rate (%)" value={st.g18?.turnoverRate} placeholder="0.00%" checked={st.g18?.checked} expected={9.76} tol={0.25} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, turnoverRate: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q18b. Based on the identified workplace concerns, recommend appropriate employee engagement, voice and retention strategies that Sheffield Brew should adopt.</b>
-                <textarea rows={3} disabled={readOnly} value={st.g18?.rationale || ''} onChange={(e) => patch({ g18: { ...st.g18, rationale: e.target.value } })} placeholder="Recommend employee engagement, voice, scheduling, training, and retention strategies..." style={{ width: '100%', marginTop: 8 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(17)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 18 Checked!', true); patch({ g18: { ...st.g18, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(18)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 19 */}
-          {st.stage === 19 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s management is reviewing occupational health and safety performance at its Ghanaian warehouse. Following the introduction of employee reporting protections, reported near-miss incidents have increased. Meanwhile, HR proposes continuous off-duty GPS tracking of employees and unrestricted management access to employee medical records.
-                </p>
-                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Performance indicator</th><th style={{ textAlign: 'right', padding: 5 }}>Recorded figures</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Recordable safety incidents</td><td style={{ textAlign: 'right', padding: 5 }}>3</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Total hours worked</td><td style={{ textAlign: 'right', padding: 5 }}>160,000</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Near-miss reports before reporting protections</td><td style={{ textAlign: 'right', padding: 5 }}>12</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Near-miss reports after reporting protections</td><td style={{ textAlign: 'right', padding: 5 }}>22</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Total direct employees requiring safety training</td><td style={{ textAlign: 'right', padding: 5 }}>84</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees completing required safety training</td><td style={{ textAlign: 'right', padding: 5 }}>72</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q19a. Using the occupational health and safety data, calculate the following:</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="1. Recordable Incident Rate per 200,000 hours worked" value={st.g19?.incidentRate} placeholder="0.00" checked={st.g19?.checked} expected={3.75} tol={0.15} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
-                  <NumField label="2. Employee safety training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" checked={st.g19?.checked} expected={85.71} tol={0.3} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
-                  <NumField label="3. Percentage increase in reported near-miss incidents (%)" value={st.g19?.nearMissIncrease} placeholder="0.00%" checked={st.g19?.checked} expected={83.33} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, nearMissIncrease: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q19b. Interpret the increase in near-miss reporting and determine whether management should approve, modify or reject continuous off-duty GPS tracking and unrestricted access to employee medical records. Justify your decision.</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow options={['Reject off-duty tracking', 'Modify with strict limits', 'Approve continuous tracking']} value={st.g19?.monitoringDecision || ''} checked={st.g19?.checked} expected="Reject off-duty tracking" readOnly={readOnly} onSelect={(v) => tapChip({ g19: { ...st.g19, monitoringDecision: v } })} />
-                </div>
-                <textarea rows={2} disabled={readOnly} value={st.g19?.rationale || ''} onChange={(e) => patch({ g19: { ...st.g19, rationale: e.target.value } })} placeholder="Interpret the near-miss reporting increase and explain your workplace safety, privacy, and proportionality rationale..." style={{ width: '100%', marginTop: 10 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(18)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 19 Checked!', true); patch({ g19: { ...st.g19, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(19)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 20 */}
-          {st.stage === 20 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Ghanaian subsidiary recruited 12 direct employees from 100 eligible applicants during the quarter. Complaints emerged alleging that selection criteria may have been applied inconsistently, potentially disadvantaging female applicants.
-                </p>
-                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Gender</th><th style={{ textAlign: 'right', padding: 5 }}>Eligible applicants</th><th style={{ textAlign: 'right', padding: 5 }}>Applicants recruited</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Women</td><td style={{ textAlign: 'right', padding: 5 }}>60</td><td style={{ textAlign: 'right', padding: 5 }}>3</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Men</td><td style={{ textAlign: 'right', padding: 5 }}>40</td><td style={{ textAlign: 'right', padding: 5 }}>9</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 5 }}>Total</td><td style={{ textAlign: 'right', padding: 5 }}>100</td><td style={{ textAlign: 'right', padding: 5 }}>12</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q20a. Using the recruitment data, calculate the following:</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="1. Female applicant selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" checked={st.g20?.checked} expected={5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
-                  <NumField label="2. Male applicant selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" checked={st.g20?.checked} expected={22.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
-                  <NumField label="3. Overall applicant selection rate (%)" value={st.g20?.overallRate} placeholder="0.00%" checked={st.g20?.checked} expected={12} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, overallRate: v } })} />
-                  <NumField label="4. Adverse Impact Ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" checked={st.g20?.checked} expected={22.22} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
-                </div>
-              </div>
-              <div className="sub">
-                <b>Q20b. Applying the Four-Fifths Rule (80% Rule) as a diagnostic benchmark, interpret the Adverse Impact Ratio, determine whether it warrants further investigation, and recommend corrective measures (including affirmative action where appropriate).</b>
-                <textarea rows={3} disabled={readOnly} value={st.g20?.rationale || ''} onChange={(e) => patch({ g20: { ...st.g20, rationale: e.target.value } })} placeholder="Interpret the Adverse Impact Ratio under the 80% rule and recommend corrective/affirmative action measures..." style={{ width: '100%', marginTop: 8 }} />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(19)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 20 Checked!', true); patch({ g20: { ...st.g20, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(20)}>Advance →</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GAME 21: CAPSTONE */}
-          {st.stage === 21 && (
-            <div style={{ display: 'grid', gap: 14 }}>
-              <div className="sub" style={{ marginTop: 0 }}>
-                <p style={{ margin: '0 0 8px', fontSize: 13.5, lineHeight: 1.55 }}>
-                  Sheffield Brew’s Board reconvenes to assess the company’s readiness for the next phase of its Ghanaian market entry. Despite progress in stakeholder engagement, 1,100 unaccounted-for units from the potentially unsafe product batch and outstanding regulatory approvals for local packaging operations remain. Safety, legal compliance and human rights remain non-negotiable conditions.
-                </p>
-                <div style={{ overflowX: 'auto', margin: '0 0 10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                    <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Stakeholder group</th><th style={{ textAlign: 'right', padding: 5 }}>Total respondents</th><th style={{ textAlign: 'right', padding: 5 }}>Favourable responses</th></tr></thead>
-                    <tbody>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Employees</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>35</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Local residents</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>30</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Retailers</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>38</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Public-interest stakeholders</td><td style={{ textAlign: 'right', padding: 5 }}>50</td><td style={{ textAlign: 'right', padding: 5 }}>31</td></tr>
-                      <tr style={{ borderTop: '1px solid var(--line)', fontWeight: 700 }}><td style={{ padding: 5 }}>Total</td><td style={{ textAlign: 'right', padding: 5 }}>200</td><td style={{ textAlign: 'right', padding: 5 }}>134</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-                <b>Q21a. Using the Q3 stakeholder confidence survey, calculate the following:</b>
-                <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                  <NumField label="1a. Employees confidence rate (%)" value={st.g21?.empConf} placeholder="0.00%" checked={st.g21?.checked} expected={70} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, empConf: v } })} />
-                  <NumField label="1b. Local residents confidence rate (%)" value={st.g21?.resConf} placeholder="0.00%" checked={st.g21?.checked} expected={60} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, resConf: v } })} />
-                  <NumField label="1c. Retailers confidence rate (%)" value={st.g21?.retConf} placeholder="0.00%" checked={st.g21?.checked} expected={76} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, retConf: v } })} />
-                  <NumField label="1d. Public-interest stakeholders confidence rate (%)" value={st.g21?.pubConf} placeholder="0.00%" checked={st.g21?.checked} expected={62} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, pubConf: v } })} />
-                  <NumField label="2. Overall pooled stakeholder confidence rate (%)" value={st.g21?.q3Pooled} placeholder="0.00%" checked={st.g21?.checked} expected={67} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
-                  <NumField label="3. Highest–lowest group confidence gap (percentage points)" value={st.g21?.gapChange} placeholder="0" checked={st.g21?.checked} expected={16} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
-                  <div>
-                    <small className="muted" style={{ display: 'block', marginBottom: 4 }}>4. Stakeholder group requiring the greatest attention:</small>
-                    <ChipRow options={['Employees', 'Local residents', 'Retailers', 'Public-interest stakeholders']} value={st.g21?.lowestGroup || ''} checked={st.g21?.checked} expected="Local residents" readOnly={readOnly} onSelect={(v) => tapChip({ g21: { ...st.g21, lowestGroup: v } })} />
                   </div>
+                  <div className="sub">
+                    <b>Q2b (3 marks). Calculate the four Q2 panel confidence rates (%), pooled rate (%), and highest–lowest gap (pp).</b>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, margin: '8px 0 10px' }}>
+                      <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Q2 Panel</th><th style={{ textAlign: 'right', padding: 5 }}>Favourable / 50</th></tr></thead>
+                      <tbody>
+                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Workers</td><td style={{ textAlign: 'right', padding: 5 }}>32</td></tr>
+                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Residents</td><td style={{ textAlign: 'right', padding: 5 }}>21</td></tr>
+                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Retailers</td><td style={{ textAlign: 'right', padding: 5 }}>37</td></tr>
+                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Public-interest participants</td><td style={{ textAlign: 'right', padding: 5 }}>24</td></tr>
+                      </tbody>
+                    </table>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      <NumField label="Workers (%)" value={st.g2?.workersPct} placeholder="0.00%" checked={st.g2?.checked} expected={64} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, workersPct: v } })} />
+                      <NumField label="Residents (%)" value={st.g2?.residentsPct} placeholder="0.00%" checked={st.g2?.checked} expected={42} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, residentsPct: v } })} />
+                      <NumField label="Retailers (%)" value={st.g2?.retailersPct} placeholder="0.00%" checked={st.g2?.checked} expected={74} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, retailersPct: v } })} />
+                      <NumField label="Public-interest (%)" value={st.g2?.publicPct} placeholder="0.00%" checked={st.g2?.checked} expected={48} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, publicPct: v } })} />
+                      <NumField label="Pooled Q2 confidence rate (%)" value={st.g2?.pooledPct} placeholder="0.00%" checked={st.g2?.checked} expected={57} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, pooledPct: v } })} />
+                      <NumField label="Highest–lowest gap (percentage points)" value={st.g2?.gapPp} placeholder="0" checked={st.g2?.checked} expected={32} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, gapPp: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q2c (3 marks). Select the defensible response and explain how to address unequal voice and maintain/repair acceptance.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'A. Publish the licence as proof of acceptance',
+                          'B. Offer donations for endorsements',
+                          'C. Convene accessible independent dialogue & remedy',
+                        ]}
+                        value={st.g2?.actionChoice || ''}
+                        checked={st.g2?.checked}
+                        expected="C. Convene accessible independent dialogue & remedy"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g2: { ...st.g2, actionChoice: v } })}
+                      />
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g2?.justification || ''} onChange={(e) => patch({ g2: { ...st.g2, justification: e.target.value } })} placeholder="Two-sentence justification (independent representation, verify impacts, remedy, Davis iron law)..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <StageNav stage={2} readOnly={readOnly} onBack={() => goToStage(1)} onCheck={() => checkGame('g2', 'Game 2 Checked!')} onAdvance={() => advance(2)} />
                 </div>
-              </div>
-              <div className="sub">
-                <b>Q21b. Drawing on the theoretical frameworks, diagnostic tools and decisions applied throughout the simulation, recommend which resolution Sheffield Brew’s Board should adopt and justify your strategic control measures, KPIs, corrective actions and oversight mechanisms.</b>
-                <div style={{ marginTop: 8 }}>
-                  <ChipRow
-                    options={[
-                      'Approve full operational expansion.',
-                      'Approve conditional continuation subject to specified corrective actions and verified compliance.',
-                      'Suspend proposed expansion until critical outstanding issues are resolved.',
-                      'Withdraw from the Ghanaian market.',
-                    ]}
-                    value={st.g21?.boardDecision || ''}
-                    checked={st.g21?.checked}
-                    expected={[
-                      'Approve conditional continuation subject to specified corrective actions and verified compliance.',
-                      'Suspend proposed expansion until critical outstanding issues are resolved.',
-                    ]}
-                    readOnly={readOnly}
-                    onSelect={(v) =>
-                      tapChip({
-                        g21: {
-                          ...st.g21,
-                          initialDecision: st.g21?.initialDecision || v,
-                          boardDecision: v,
-                        },
-                      })
-                    }
-                  />
+              )}
+
+              {/* GAME 3 */}
+              {st.stage === 3 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    The Board approves a GH₵600,000 responsibility programme, separate from marketing and the emergency reserve. The first three safeguards are baseline requirements; managers propose additional preventive work and event sponsorship. Costs are indivisible for this exercise.
+                  </p>
+                  <DomainDiagnostic value={st.g3?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g3: { ...st.g3, domainClue: v } })} />
+                  <RecallBlock id="g3_csr" customOverride={recallOv.g3_csr} state={st.recalls?.g3_csr} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g3_csr: r } })} />
+                  <div className="sub">
+                    <b>Q3a (2 marks). Classify truthful labelling and voluntary unconditional community giving.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <input type="text" disabled={readOnly} value={st.g3?.labellingCat || ''} onChange={(e) => patch({ g3: { ...st.g3, labellingCat: e.target.value } })} placeholder="Truthful labelling category (e.g. Legal / Ethical)..." />
+                      <input type="text" disabled={readOnly} value={st.g3?.givingCat || ''} onChange={(e) => patch({ g3: { ...st.g3, givingCat: e.target.value } })} placeholder="Voluntary unconditional giving category (e.g. Philanthropic)..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+                      <b>Q3b (5 marks). Calculate required subtotal &amp; available balance, and allocate GH₵600,000.</b>
+                      <b>Allocated: GH₵{evalRes.stewardshipTotal.toLocaleString()} / GH₵600,000 (Unallocated: GH₵{Math.max(0, 600000 - evalRes.stewardshipTotal).toLocaleString()})</b>
+                    </div>
+                    <div style={{ display: 'grid', gap: 8, marginBottom: 10 }}>
+                      <NumField label="Required baseline subtotal (GH₵)" value={st.g3?.baselineReq} placeholder="0" checked={st.g3?.checked} expected={240000} tol={100} readOnly={readOnly} onChange={(v) => patch({ g3: { ...st.g3, baselineReq: v } })} />
+                      <NumField label="Available discretionary balance (GH₵)" value={st.g3?.availBalance} placeholder="0" checked={st.g3?.checked} expected={360000} tol={100} readOnly={readOnly} onChange={(v) => patch({ g3: { ...st.g3, availBalance: v } })} />
+                    </div>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {G3_BUDGET_ITEMS.map((item) => {
+                        const on = (st.g3?.selectedBudget || []).includes(item.id);
+                        return (
+                          <label key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 12px', borderRadius: 10, border: on ? (item.warning ? '1.5px solid #ef4444' : '1.5px solid #10b981') : '1.5px solid var(--line)', cursor: readOnly ? 'default' : 'pointer' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <input
+                                type="checkbox"
+                                disabled={readOnly}
+                                checked={on}
+                                style={{ width: 17, height: 17, flex: '0 0 auto', accentColor: '#1b4d2e', margin: 0 }}
+                                onChange={(e) => {
+                                  const cur = st.g3?.selectedBudget || [];
+                                  const next = e.target.checked ? [...cur, item.id] : cur.filter((x) => x !== item.id);
+                                  tapChip({ g3: { ...st.g3, selectedBudget: next } });
+                                }}
+                              />
+                              <span style={{ fontSize: 13.5 }}>{item.label}</span>
+                            </div>
+                            <b>GH₵{item.cost.toLocaleString()}</b>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g3?.budgetRationale || ''} onChange={(e) => patch({ g3: { ...st.g3, budgetRationale: e.target.value } })} placeholder="Justify exclusions (e.g. duties/prevention before publicity) and escalation if funds are insufficient..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q3c (3 marks). Match the four RDAP response styles and propose one outcome KPI (not an activity count).</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <div><small className="muted">Ignore concerns:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapIgnore || ''} checked={st.g3?.checked} expected="Reactive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapIgnore: v } })} /></div>
+                      <div><small className="muted">Do minimum to defend:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapMin || ''} checked={st.g3?.checked} expected="Defensive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapMin: v } })} /></div>
+                      <div><small className="muted">Recognise reasonable expectations:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapRec || ''} checked={st.g3?.checked} expected="Accommodative" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapRec: v } })} /></div>
+                      <div><small className="muted">Anticipate and prevent harm:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapAnt || ''} checked={st.g3?.checked} expected="Proactive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapAnt: v } })} /></div>
+                      <input type="text" disabled={readOnly} value={st.g3?.kpiSpec || ''} onChange={(e) => patch({ g3: { ...st.g3, kpiSpec: e.target.value } })} placeholder="Outcome KPI (e.g. % verified remedies among closed cases, scope & owner)..." />
+                    </div>
+                  </div>
+                  <StageNav stage={3} readOnly={readOnly} onBack={() => goToStage(2)} onCheck={() => checkGame('g3', 'Game 3 Checked!')} onAdvance={() => advance(3)} />
                 </div>
-                <textarea
-                  rows={3}
-                  disabled={readOnly}
-                  value={st.g21?.revisionNote || ''}
-                  onChange={(e) => patch({ g21: { ...st.g21, revisionNote: e.target.value } })}
-                  placeholder="Explain the rationale behind your Board resolution and note any assumption revised after reviewing safety, legitimacy, or equity evidence..."
-                  style={{ width: '100%', marginTop: 10 }}
-                />
-              </div>
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn light" onClick={() => goToStage(20)}>← Back</button>
-                <div className="row" style={{ gap: 8 }}>
-                  {!readOnly && <button type="button" className="btn light" onClick={() => { triggerReward('Game 21 Checked!', true); patch({ g21: { ...st.g21, checked: true } }); }}>✓ Check Answers</button>}
-                  <button type="button" className="sb-game-btn" onClick={() => advance(21)}>🏆 Finish &amp; View Report →</button>
+              )}
+
+              {/* GAME 4 */}
+              {st.stage === 4 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Stakeholders vary in power to influence management, legitimacy of claims and urgency. A zero flag indicates that the attribute is not evidenced for that claim, not that rights do not exist.
+                  </p>
+                  <DomainDiagnostic value={st.g4?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g4: { ...st.g4, domainClue: v } })} />
+                  <RecallBlock id="g4_salience" customOverride={recallOv.g4_salience} state={st.recalls?.g4_salience} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g4_salience: r } })} />
+                  <div className="sub">
+                    <b>Q4a (broader theory). Name the broader theory that includes those who can affect or are affected by the firm.</b>
+                    <input type="text" disabled={readOnly} value={st.g4?.broaderTheory || ''} onChange={(e) => patch({ g4: { ...st.g4, broaderTheory: e.target.value } })} placeholder="e.g. Stakeholder theory (Freeman)..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q4b (5 marks). Classify cards A–G in the 3D Pick &amp; Drop exercise into their salience types.</b>
+                    <div style={{ marginTop: 10 }}>
+                      <InteractiveBasket3D
+                        title="Stakeholder Salience 3D Baskets"
+                        readOnly={readOnly}
+                        items={g4Claims.map((c) => ({ id: c.id, label: c.text }))}
+                        baskets={[
+                          { id: 'Definitive', label: 'Definitive (111)', color: '#10b981' },
+                          { id: 'Dependent', label: 'Dependent (011)', color: '#2563eb' },
+                          { id: 'Dominant', label: 'Dominant (110)', color: '#7c3aed' },
+                          { id: 'Dangerous', label: 'Dangerous (101)', color: '#ef4444' },
+                          { id: 'Discretionary', label: 'Discretionary (010)', color: '#f59e0b' },
+                          { id: 'Demanding', label: 'Demanding (001)', color: '#ec4899' },
+                          { id: 'Dormant', label: 'Dormant (100)', color: '#64748b' },
+                        ]}
+                        value={st.g4?.claims || {}}
+                        onAssign={(itemId, basketId) => tapChip({ g4: { ...st.g4, claims: { ...(st.g4?.claims || {}), [itemId]: basketId } } })}
+                      />
+                      {st.g4?.checked && (() => {
+                        const hits = g4Claims.filter((c) => st.g4?.claims?.[c.id] === c.expected).length;
+                        const allOk = hits === g4Claims.length;
+                        return (
+                          <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 10, fontSize: 13, fontWeight: 700, border: `1px solid ${allOk ? '#10b981' : '#ef4444'}`, background: allOk ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.08)', color: allOk ? '#065f46' : '#991b1b' }}>
+                            {allOk ? `✓ All ${hits}/${g4Claims.length} classifications correct!` : `✗ ${hits}/${g4Claims.length} classifications matched.`}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    {!st.g4?.q4bCommitted && !readOnly && (
+                      <button type="button" className="sb-game-btn" style={{ marginTop: 10 }} onClick={() => patch({ g4: { ...st.g4, q4bCommitted: true } })}>
+                        Commit Q4b &amp; Reveal Q4c Update →
+                      </button>
+                    )}
+                  </div>
+                  {(st.g4?.q4bCommitted || readOnly) && (
+                    <div className="sub sb-pop-in">
+                      <b>Q4c (3 marks). Update Card B after recognised collective bargaining leverage is established (P becomes 1).</b>
+                      <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                        <input type="text" disabled={readOnly} value={st.g4?.workerFlags || ''} onChange={(e) => patch({ g4: { ...st.g4, workerFlags: e.target.value } })} placeholder="New P/L/U flags (e.g. 111)..." />
+                        <ChipRow options={['Dependent', 'Dominant', 'Definitive', 'Dangerous']} value={st.g4?.workerShifted || ''} checked={st.g4?.checked} expected="Definitive" readOnly={readOnly} onSelect={(v) => tapChip({ g4: { ...st.g4, workerShifted: v } })} />
+                        <textarea rows={2} disabled={readOnly} value={st.g4?.actionRationale || ''} onChange={(e) => patch({ g4: { ...st.g4, actionRationale: e.target.value } })} placeholder="Specify one engagement action and explain why safety rights mattered even before P=1..." />
+                      </div>
+                    </div>
+                  )}
+                  <StageNav stage={4} readOnly={readOnly} onBack={() => goToStage(3)} onCheck={() => checkGame('g4', 'Game 4 Checked!')} onAdvance={() => advance(4)} />
                 </div>
-              </div>
+              )}
+
+              {/* GAME 5 */}
+              {st.stage === 5 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Six directors oversee the subsidiary: three executives, a UK parent representative, a local investor representative and one explicitly independent non-executive director. The country manager is also chair. The investor owns part of a proposed supplier; quality reports to sales. A confidential report raises pressure to release stock.
+                  </p>
+                  <DomainDiagnostic value={st.g5?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g5: { ...st.g5, domainClue: v } })} />
+                  <RecallBlock id="g5_agency" customOverride={recallOv.g5_agency} state={st.recalls?.g5_agency} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g5_agency: r } })} />
+                  <div className="sub">
+                    <b>Q5a (2 marks). Calculate the explicitly independent director proportion (%).</b>
+                    <div style={{ marginTop: 8 }}>
+                      <NumField label="Independent director share (%)" value={st.g5?.indPct} placeholder="0.00%" checked={st.g5?.checked} expected={16.67} tol={0.15} readOnly={readOnly} onChange={(v) => patch({ g5: { ...st.g5, indPct: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q5b (5 marks). Complete the RACI matrix (Q=Quality, CM=Country Manager, PA=Public Affairs, C=Compliance, P=Procurement, B=Conflict-free Board).</b>
+                    <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                      {G5_RACI_ROWS.map((r) => (
+                        <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.decision}</div>
+                          <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G5_RACI_ROWS.map((x) => x.expected), 'Sales (A) / Q (R) / CM (C)']} value={st.g5?.raci?.[r.id] || ''} checked={st.g5?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [r.id]: v } } })} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q5c (3 marks). Select the governance intervention and explain Board oversight vs operational accountability.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'A. Disclose/recuse & protect quality escalation',
+                          'B. Keep sales as sole release authority',
+                          'C. Transfer every operating decision to the Board',
+                        ]}
+                        value={st.g5?.actionChoice || ''}
+                        checked={st.g5?.checked}
+                        expected="A. Disclose/recuse & protect quality escalation"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g5: { ...st.g5, actionChoice: v } })}
+                      />
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g5?.rationale || ''} onChange={(e) => patch({ g5: { ...st.g5, rationale: e.target.value } })} placeholder="Explain Board oversight (conflicts, independent escalation) vs management operational accountability..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <StageNav stage={5} readOnly={readOnly} onBack={() => goToStage(4)} onCheck={() => checkGame('g5', 'Game 5 Checked!')} onAdvance={() => advance(5)} />
+                </div>
+              )}
+
+              {/* GAME 6 */}
+              {st.stage === 6 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    The country manager proposes a public affairs unit to engage policymakers on a hypothetical packaging-recovery consultation rather than seek privileged access. Four items arrive in the unit’s inbox.
+                  </p>
+                  <DomainDiagnostic value={st.g6?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g6: { ...st.g6, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q6a (4 marks). Name the four-part nonmarket lens and classify inbox cards A–D.</b>
+                    <input type="text" disabled={readOnly} value={st.g6?.lensName || ''} onChange={(e) => patch({ g6: { ...st.g6, lensName: e.target.value } })} placeholder="Name the four-part lens (e.g. 4Is)..." style={{ width: '100%', margin: '8px 0 10px' }} />
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {G6_INBOX_CARDS.map((c) => (
+                        <div key={c.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>{c.text}</div>
+                          <ChipRow options={['Issues', 'Interests', 'Institutions', 'Information']} value={st.g6?.inbox?.[c.id] || ''} checked={st.g6?.checked} expected={c.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g6: { ...st.g6, inbox: { ...(st.g6?.inbox || {}), [c.id]: v } } })} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q6b (3 marks). Select the strongest ethical performance objective and justify why.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'A. Secure three preferential exemptions this quarter',
+                          'B. Obtain endorsement through donations',
+                          'C. Count private meetings regardless of content',
+                          'D. Disclosed evidence-reviewed submission & contact log',
+                        ]}
+                        value={st.g6?.objectiveChoice || ''}
+                        checked={st.g6?.checked}
+                        expected="D. Disclosed evidence-reviewed submission & contact log"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g6: { ...st.g6, objectiveChoice: v } })}
+                      />
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g6?.rationale || ''} onChange={(e) => patch({ g6: { ...st.g6, rationale: e.target.value } })} placeholder="Explain why process-based transparency respects independent authority..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q6c (3 marks). Draft one SMART objective and a two-rule mandate distinguishing advocacy from compliance or marketing.</b>
+                    <input type="text" disabled={readOnly} value={st.g6?.objectiveText || ''} onChange={(e) => patch({ g6: { ...st.g6, objectiveText: e.target.value } })} placeholder="SMART objective with owner & verification measure..." style={{ width: '100%', marginTop: 8 }} />
+                    <textarea rows={2} disabled={readOnly} value={st.g6?.ruleText || ''} onChange={(e) => patch({ g6: { ...st.g6, ruleText: e.target.value } })} placeholder="Two mandate rules (e.g. compliance retains clearance; advocacy uses authorised evidence-based channels)..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={6} readOnly={readOnly} onBack={() => goToStage(5)} onCheck={() => checkGame('g6', 'Game 6 Checked!')} onAdvance={() => advance(6)} />
+                </div>
+              )}
+
+              {/* GAME 7 */}
+              {st.stage === 7 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    An early-warning review identifies six risks. L represents qualitative likelihood and I impact (1–5); Prob is event probability. Severe safety, human-rights and integrity risks may never be accepted merely because their financial estimate is low.
+                  </p>
+                  <DomainDiagnostic value={st.g7?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q7a (5 marks). Name the risk management approach, calculate L×I and Expected Loss (GH₵) for all 6 risks, and identify the highest qualitative risk.</b>
+                    <input type="text" disabled={readOnly} value={st.g7?.approachName || ''} onChange={(e) => patch({ g7: { ...st.g7, approachName: e.target.value } })} placeholder="Overall approach (e.g. Enterprise Risk Management / ERM)..." style={{ width: '100%', margin: '8px 0 10px' }} />
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                        <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Scenario</th><th>L</th><th>I</th><th>Prob</th><th style={{ textAlign: 'right', padding: 5 }}>Loss (GH₵)</th><th style={{ textAlign: 'right', padding: 5 }}>Your L×I</th><th style={{ textAlign: 'right', padding: 5 }}>Your Exp. Loss</th></tr></thead>
+                        <tbody>
+                          {G7_RISKS.map((r) => (
+                            <tr key={r.id} style={{ borderTop: '1px solid var(--line)' }}>
+                              <td style={{ padding: 5 }}>{r.name}</td>
+                              <td style={{ textAlign: 'center' }}>{r.l}</td>
+                              <td style={{ textAlign: 'center' }}>{r.i}</td>
+                              <td style={{ textAlign: 'center' }}>{r.prob}</td>
+                              <td style={{ textAlign: 'right', padding: 5 }}>{r.loss.toLocaleString()}</td>
+                              <td style={{ padding: 4, textAlign: 'right' }}>
+                                <input type="text" disabled={readOnly} value={st.g7?.scores?.[r.id] ?? ''} onChange={(e) => patch({ g7: { ...st.g7, scores: { ...(st.g7?.scores || {}), [r.id]: e.target.value } } })} style={{ width: 62, textAlign: 'right' }} placeholder="0" />
+                              </td>
+                              <td style={{ padding: 4, textAlign: 'right' }}>
+                                <input type="text" disabled={readOnly} value={st.g7?.losses?.[r.id] ?? ''} onChange={(e) => patch({ g7: { ...st.g7, losses: { ...(st.g7?.losses || {}), [r.id]: e.target.value } } })} style={{ width: 92, textAlign: 'right' }} placeholder="0" />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div style={{ marginTop: 10 }}>
+                      <small className="muted" style={{ display: 'block', marginBottom: 4 }}>Highest-scoring qualitative risk (L × I):</small>
+                      <ChipRow options={['Product safety defect', 'Water/waste dispute', 'Privacy incident', 'Warehouse safety']} value={st.g7?.topQualitative || ''} checked={st.g7?.checked} expected="Water/waste dispute" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, topQualitative: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q7b (2 marks). If water/waste monitoring reduces Prob from 0.30 to 0.10, calculate residual expected loss and reduction. Does this alone justify rejecting the GH₵100,000 allocation?</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Residual expected loss (GH₵)" value={st.g7?.residualLoss} placeholder="0" checked={st.g7?.checked} expected={30000} tol={100} readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, residualLoss: v } })} />
+                      <NumField label="Expected-loss reduction (GH₵)" value={st.g7?.waterReduction} placeholder="0" checked={st.g7?.checked} expected={60000} tol={100} readOnly={readOnly} onChange={(v) => patch({ g7: { ...st.g7, waterReduction: v } })} />
+                      <ChipRow options={['No', 'Yes']} value={st.g7?.rejectOnThis || ''} checked={st.g7?.checked} expected="No" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, rejectOnThis: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q7c (3 marks). Triage warehouse near-miss, intermediary offer, and policy proposal with owners &amp; requirement rationale.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <div><small className="muted">Warehouse near-miss:</small><ChipRow options={['Stop unsafe work & escalate', 'Ignore (score 10)']} value={st.g7?.warehouseTriage || ''} checked={st.g7?.checked} expected="Stop unsafe work & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, warehouseTriage: v } })} /></div>
+                      <div><small className="muted">Intermediary offer:</small><ChipRow options={['Reject & escalate to compliance', 'Accept quietly']} value={st.g7?.intermediaryTriage || ''} checked={st.g7?.checked} expected="Reject & escalate to compliance" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, intermediaryTriage: v } })} /></div>
+                      <div><small className="muted">Policy proposal:</small><ChipRow options={['Monitor & consult PA', 'Lobby privately']} value={st.g7?.policyTriage || ''} checked={st.g7?.checked} expected="Monitor & consult PA" readOnly={readOnly} onSelect={(v) => tapChip({ g7: { ...st.g7, policyTriage: v } })} /></div>
+                      <textarea rows={2} disabled={readOnly} value={st.g7?.rationale || ''} onChange={(e) => patch({ g7: { ...st.g7, rationale: e.target.value } })} placeholder="Assign owners and explain why L×I = 10 cannot waive mandatory safety & integrity requirements..." />
+                    </div>
+                  </div>
+                  <StageNav stage={7} readOnly={readOnly} onBack={() => goToStage(6)} onCheck={() => checkGame('g7', 'Game 7 Checked!')} onAdvance={() => advance(7)} />
+                </div>
+              )}
+
+              {/* GAME 8 */}
+              {st.stage === 8 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Option A yields GH₵180,000 before risk with a 0.25 probability of GH₵100,000 disruption loss, skipping worker consultation and safety/privacy checks. Option B yields GH₵145,000 before risk with a 0.05 probability of GH₵100,000 disruption loss after due diligence and consultation.
+                  </p>
+                  <DomainDiagnostic value={st.g8?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q8a (3 marks). Calculate expected financial contribution for Option A &amp; B, select the higher option, and state if financial ranking alone is adequate.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Option A expected contribution (GH₵)" value={st.g8?.expA} placeholder="0" checked={st.g8?.checked} expected={155000} tol={100} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expA: v } })} />
+                      <NumField label="Option B expected contribution (GH₵)" value={st.g8?.expB} placeholder="0" checked={st.g8?.checked} expected={140000} tol={100} readOnly={readOnly} onChange={(v) => patch({ g8: { ...st.g8, expB: v } })} />
+                      <div><small className="muted">Higher financial option:</small><ChipRow options={['Option A', 'Option B']} value={st.g8?.financiallyAttractive || ''} checked={st.g8?.checked} expected="Option A" readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, financiallyAttractive: v } })} /></div>
+                      <div><small className="muted">Is financial ranking alone adequate?</small><ChipRow options={['No', 'Yes']} value={st.g8?.adequateAlone || ''} checked={st.g8?.checked} expected="No" readOnly={readOnly} onSelect={(v) => tapChip({ g8: { ...st.g8, adequateAlone: v } })} /></div>
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q8b (4 marks). Name and apply the four ethical approaches (consequences, duties, rights, fairness) to A or B.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <input type="text" disabled={readOnly} value={st.g8?.ethicsConseq || ''} onChange={(e) => patch({ g8: { ...st.g8, ethicsConseq: e.target.value } })} placeholder="Consequences (Utilitarianism / Teleology) + application..." />
+                      <input type="text" disabled={readOnly} value={st.g8?.ethicsDuty || ''} onChange={(e) => patch({ g8: { ...st.g8, ethicsDuty: e.target.value } })} placeholder="Duties (Deontology) + application..." />
+                      <input type="text" disabled={readOnly} value={st.g8?.ethicsRights || ''} onChange={(e) => patch({ g8: { ...st.g8, ethicsRights: e.target.value } })} placeholder="Rights-based ethics + application..." />
+                      <input type="text" disabled={readOnly} value={st.g8?.ethicsFair || ''} onChange={(e) => patch({ g8: { ...st.g8, ethicsFair: e.target.value } })} placeholder="Fairness (Procedural / Distributive justice) + application..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q8c (3 marks). Select the defensible current option and state a valid future condition.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'A. Deploy Option A immediately',
+                          'B. Redesign Option A before reconsideration',
+                          'C. Proceed with either and compensate later',
+                          'D. Select Option B, subject to verified safeguards',
+                        ]}
+                        value={st.g8?.currentOption || ''}
+                        checked={st.g8?.checked}
+                        expected="D. Select Option B, subject to verified safeguards"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g8: { ...st.g8, currentOption: v } })}
+                      />
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g8?.rationale || ''} onChange={(e) => patch({ g8: { ...st.g8, rationale: e.target.value } })} placeholder="Justify mandatory verification & future redesign condition..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <StageNav stage={8} readOnly={readOnly} onBack={() => goToStage(7)} onCheck={() => checkGame('g8', 'Game 8 Checked!')} onAdvance={() => advance(8)} />
+                </div>
+              )}
+
+              {/* GAME 9 */}
+              {st.stage === 9 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    You are acting country manager. An intermediary claims an unofficial payment will accelerate approval; a manager calls it normal; junior staff fear reporting because bonuses depend on launch speed.
+                  </p>
+                  <DomainDiagnostic value={st.g9?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g9: { ...st.g9, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q9a (4 marks). Stage 1 &amp; Stage 2 — Respond to the unofficial payment offer and the request not to document it.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <small className="muted">Stage 1: Intermediary requests unofficial payment</small>
+                      <ChipRow options={['A. Pay', 'B. Conceal', 'C. Reject & document']} value={st.g9?.stage1Choice || ''} checked={st.g9?.checked} expected="C. Reject & document" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, stage1Choice: v, stage1Committed: true } })} />
+                    </div>
+                    {(st.g9?.stage1Committed || readOnly) && (
+                      <div className="sb-pop-in" style={{ marginTop: 10 }}>
+                        <small className="muted">Stage 2: Sales manager says not to document the offer</small>
+                        <ChipRow options={['A. Preserve evidence & escalate', 'B. Suppress evidence']} value={st.g9?.stage2Choice || ''} checked={st.g9?.checked} expected="A. Preserve evidence & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, stage2Choice: v, stage2Committed: true } })} />
+                      </div>
+                    )}
+                    <textarea rows={2} disabled={readOnly} value={st.g9?.rationale || ''} onChange={(e) => patch({ g9: { ...st.g9, rationale: e.target.value } })} placeholder="Justify both Stage 1 and Stage 2 decisions..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  {(st.g9?.stage2Committed || readOnly) && (
+                    <>
+                      <div className="sub sb-pop-in">
+                        <b>Q9b (3 marks). Stage 3 — Draft a reply to the junior employee and order the reporting actions.</b>
+                        <textarea rows={2} disabled={readOnly} value={st.g9?.employeeReply || ''} onChange={(e) => patch({ g9: { ...st.g9, employeeReply: e.target.value } })} placeholder="Empathetic reply confirming non-retaliation, independent reporting route & confidentiality within lawful limits..." style={{ width: '100%', marginTop: 8 }} />
+                        <input type="text" disabled={readOnly} value={st.g9?.sequenceOrder || ''} onChange={(e) => patch({ g9: { ...st.g9, sequenceOrder: e.target.value } })} placeholder="Sequence: Protected report → Preserve evidence → Independent review → Corrective action/referral" style={{ width: '100%', marginTop: 8 }} />
+                      </div>
+                      <div className="sub sb-pop-in">
+                        <b>Q9c (3 marks). Stage 4 — Select leadership model, contrast immoral vs amoral, and redesign speed-only incentives.</b>
+                        <ChipRow options={['Immoral management', 'Amoral management', 'Moral management']} value={st.g9?.moralType || ''} checked={st.g9?.checked} expected="Moral management" readOnly={readOnly} onSelect={(v) => tapChip({ g9: { ...st.g9, moralType: v } })} />
+                        <textarea rows={2} disabled={readOnly} value={st.g9?.incentiveChange || ''} onChange={(e) => patch({ g9: { ...st.g9, incentiveChange: e.target.value } })} placeholder="Contrast deliberate disregard (immoral) vs ethical blindness (amoral), and propose bonus redesign..." style={{ width: '100%', marginTop: 10 }} />
+                      </div>
+                    </>
+                  )}
+                  <StageNav stage={9} readOnly={readOnly} onBack={() => goToStage(8)} onCheck={() => checkGame('g9', 'Game 9 Checked!')} onAdvance={() => advance(9)} />
+                </div>
+              )}
+
+              {/* GAME 10 */}
+              {st.stage === 10 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    The digital team holds 12,000 adult/trade contact records: 9,600 documented permissions, 1,500 missing evidence, and 900 withdrawn. Proposals include off-duty GPS tracking and automated audience selection without reliable age/vulnerability verification.
+                  </p>
+                  <DomainDiagnostic value={st.g10?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q10a (4 marks). Calculate the three proportions (%) and assign processing status to each group.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Documented permission (%)" value={st.g10?.pctDoc} placeholder="0.00%" checked={st.g10?.checked} expected={80} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctDoc: v } })} />
+                      <ChipRow options={['Eligible subject to checks', 'Hold pending basis/evidence', 'Suppress for this purpose']} value={st.g10?.docStatus || ''} checked={st.g10?.checked} expected="Eligible subject to checks" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, docStatus: v } })} />
+                      <NumField label="Evidence missing (%)" value={st.g10?.pctMissing} placeholder="0.00%" checked={st.g10?.checked} expected={12.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctMissing: v } })} />
+                      <ChipRow options={['Eligible subject to checks', 'Hold pending basis/evidence', 'Suppress for this purpose']} value={st.g10?.missingStatus || ''} checked={st.g10?.checked} expected="Hold pending basis/evidence" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, missingStatus: v } })} />
+                      <NumField label="Permission withdrawn (%)" value={st.g10?.pctWithdrawn} placeholder="0.00%" checked={st.g10?.checked} expected={7.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctWithdrawn: v } })} />
+                      <ChipRow options={['Eligible subject to checks', 'Hold pending basis/evidence', 'Suppress for this purpose']} value={st.g10?.withdrawnStatus || ''} checked={st.g10?.checked} expected="Suppress for this purpose" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, withdrawnStatus: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q10b (3 marks). Select the defensible package and explain two privacy/fairness principles.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'A. Restrict use, reject off-duty GPS & block unverifiable automation',
+                          'B. Use all records and track staff continuously',
+                          'C. Ignore withdrawals if service improves',
+                        ]}
+                        value={st.g10?.offDutyTrack || ''}
+                        checked={st.g10?.checked}
+                        expected="A. Restrict use, reject off-duty GPS & block unverifiable automation"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g10: { ...st.g10, offDutyTrack: v } })}
+                      />
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g10?.rationale || ''} onChange={(e) => patch({ g10: { ...st.g10, rationale: e.target.value } })} placeholder="Explain necessity/proportionality and data minimisation/autonomy/fairness..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q10c (3 marks). Complete the 3-row mini data-impact assessment (risk, affected party, control, owner, verification check).</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <input type="text" disabled={readOnly} value={st.g10?.piaContacts || ''} onChange={(e) => patch({ g10: { ...st.g10, piaContacts: e.target.value } })} placeholder="Row 1 (Contact processing): risk, party, control, owner, check..." />
+                      <input type="text" disabled={readOnly} value={st.g10?.piaGps || ''} onChange={(e) => patch({ g10: { ...st.g10, piaGps: e.target.value } })} placeholder="Row 2 (Employee tracking): risk, party, control, owner, check..." />
+                      <input type="text" disabled={readOnly} value={st.g10?.piaAuto || ''} onChange={(e) => patch({ g10: { ...st.g10, piaAuto: e.target.value } })} placeholder="Row 3 (Automated selection): risk, party, control, owner, check..." />
+                    </div>
+                  </div>
+                  <StageNav stage={10} readOnly={readOnly} onBack={() => goToStage(9)} onCheck={() => checkGame('g10', 'Game 10 Checked!')} onAdvance={() => advance(10)} />
+                </div>
+              )}
+
+              {/* GAME 11 */}
+              {st.stage === 11 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    A lower-cost Ghanaian supplier has incomplete subcontractor labour and packaging-waste records; a higher-priced supplier offers stronger evidence but must still be verified.
+                  </p>
+                  <DomainDiagnostic value={st.g11?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g11: { ...st.g11, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q11a (3 marks). Name the international framework (Protect–Respect–Remedy) and distinguish basic rights from locally adaptable practices.</b>
+                    <input type="text" disabled={readOnly} value={st.g11?.framework || ''} onChange={(e) => patch({ g11: { ...st.g11, framework: e.target.value } })} placeholder="Framework name (e.g. UN Guiding Principles / UNGPs)..." style={{ width: '100%', marginTop: 8 }} />
+                    <textarea rows={2} disabled={readOnly} value={st.g11?.rightsVsLocal || ''} onChange={(e) => patch({ g11: { ...st.g11, rightsVsLocal: e.target.value } })} placeholder="Distinguish universal core rights/safety vs locally adaptable engagement/language..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q11b (3 marks). Classify supplier evidence cards A–D and explain why a signed code or audit is not full proof.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      {G11_SUPPLIER_CARDS.map((c) => (
+                        <div key={c.id} style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{c.text}</div>
+                          <ChipRow options={['Uncertain', 'Verified within scope', 'Uncertain / Red flag', 'Red flag requiring escalation']} value={st.g11?.cards?.[c.id] || ''} checked={st.g11?.checked} expected={c.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, cards: { ...(st.g11?.cards || {}), [c.id]: v } } })} />
+                        </div>
+                      ))}
+                      <input type="text" disabled={readOnly} value={st.g11?.evidenceRationale || ''} onChange={(e) => patch({ g11: { ...st.g11, evidenceRationale: e.target.value } })} placeholder="Why a signed code/audit alone is insufficient..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q11c (4 marks). Select the response, record Supplier Approval Status, and state the award requirement &amp; follow-up/exit rule.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'A. Award lower-cost deal now',
+                          'B. Assume higher cost guarantees compliance',
+                          'C. Pause award, verify evidence & require remedy',
+                        ]}
+                        value={st.g11?.partnerAction || ''}
+                        checked={st.g11?.checked}
+                        expected="C. Pause award, verify evidence & require remedy"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g11: { ...st.g11, partnerAction: v } })}
+                      />
+                    </div>
+                    <div style={{ marginTop: 8 }}>
+                      <small className="muted">Supplier Approval Status:</small>
+                      <ChipRow options={['Approved', 'Pending Approval', 'Not Approved']} value={st.g11?.approvalStatus || ''} checked={st.g11?.checked} expected="Pending Approval" readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, approvalStatus: v } })} />
+                    </div>
+                    <input type="text" disabled={readOnly} value={st.g11?.followUpRule || ''} onChange={(e) => patch({ g11: { ...st.g11, followUpRule: e.target.value } })} placeholder="Award requirement & follow-up/exit rule..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={11} readOnly={readOnly} onBack={() => goToStage(10)} onCheck={() => checkGame('g11', 'Game 11 Checked!')} onAdvance={() => advance(11)} />
+                </div>
+              )}
+
+              {/* GAME 12 */}
+              {st.stage === 12 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Sheffield Brew wants to evaluate contracted local packaging. The country manager assumes one business registration certificate gives permission for every activity. Environmental and technical approvals are still pending.
+                  </p>
+                  <DomainDiagnostic value={st.g12?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g12: { ...st.g12, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q12a (4 marks). Match obligations A–F to the Ghanaian institutions and classify two as economic vs social regulation.</b>
+                    <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                      {g12Regulators.map((r) => (
+                        <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
+                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.issue}</div>
+                          <ChipRow seedKey={`${playerSeed}-${r.id}`} options={G12_REGULATORS.map((x) => x.expected)} value={st.g12?.regulators?.[r.id] || ''} checked={st.g12?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
+                        </div>
+                      ))}
+                      <input type="text" disabled={readOnly} value={st.g12?.regTypes || ''} onChange={(e) => patch({ g12: { ...st.g12, regTypes: e.target.value } })} placeholder="Classify two obligations as economic vs social regulation (e.g. excise=economic, EPA/FDA=social)..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q12b (3 marks). Approvals tracker — record status for Environmental &amp; Technical approvals and scope note.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <div><small className="muted">Environmental permit (EPA Act 1124):</small><ChipRow options={['Approved', 'Pending Approval', 'Not Approved']} value={st.g12?.envStatus || ''} checked={st.g12?.checked} expected="Pending Approval" readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, envStatus: v } })} /></div>
+                      <div><small className="muted">Technical / FDA &amp; GSA conformity:</small><ChipRow options={['Approved', 'Pending Approval', 'Not Approved']} value={st.g12?.techStatus || ''} checked={st.g12?.checked} expected="Pending Approval" readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, techStatus: v } })} /></div>
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q12c (3 marks). Select the defensible action, Local Packaging Approval Status, and public-interest / capture rationale.</b>
+                    <ChipRow
+                      options={[
+                        'A. Continue evaluation only; withhold packaging',
+                        'B. Start packaging now',
+                        'C. Blanket registration',
+                      ]}
+                      value={st.g12?.canPackNow || ''}
+                      checked={st.g12?.checked}
+                      expected="A. Continue evaluation only; withhold packaging"
+                      readOnly={readOnly}
+                      onSelect={(v) => tapChip({ g12: { ...st.g12, canPackNow: v } })}
+                    />
+                    <div style={{ marginTop: 8 }}>
+                      <small className="muted">Local Packaging Approval Status:</small>
+                      <ChipRow options={['Approved', 'Pending Approval', 'Not Approved']} value={st.g12?.approvalStatus || ''} checked={st.g12?.checked} expected="Pending Approval" readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, approvalStatus: v } })} />
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g12?.rationale || ''} onChange={(e) => patch({ g12: { ...st.g12, rationale: e.target.value } })} placeholder="Justify using public-interest & regulatory-capture concepts + scope verification note..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <StageNav stage={12} readOnly={readOnly} onBack={() => goToStage(11)} onCheck={() => checkGame('g12', 'Game 12 Checked!')} onAdvance={() => advance(12)} />
+                </div>
+              )}
+
+              {/* GAME 13 */}
+              {st.stage === 13 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    A public consultation considers a fictional 100,000-container recovery pilot with a 60% target, safe handling and an inclusive process. Costs and projections below are hypothetical policy comparisons.
+                  </p>
+                  <DomainDiagnostic value={st.g13?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, domainClue: v } })} />
+                  <div className="sub">
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginBottom: 10 }}>
+                      <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Option</th><th style={{ textAlign: 'right', padding: 5 }}>Cost (GH₵)</th><th style={{ textAlign: 'right', padding: 5 }}>Projected Recovery</th></tr></thead>
+                      <tbody>
+                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Status quo</td><td style={{ textAlign: 'right', padding: 5 }}>70,000</td><td style={{ textAlign: 'right', padding: 5 }}>30,000</td></tr>
+                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>A. Individual scheme</td><td style={{ textAlign: 'right', padding: 5 }}>210,000</td><td style={{ textAlign: 'right', padding: 5 }}>65,000</td></tr>
+                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>B. Shared monitored infrastructure</td><td style={{ textAlign: 'right', padding: 5 }}>180,000</td><td style={{ textAlign: 'right', padding: 5 }}>70,000</td></tr>
+                      </tbody>
+                    </table>
+                    <b>Q13a (4 marks). Identify policy-cycle stage, calculate recovery rates (%) &amp; incremental cost per extra unit vs status quo (GH₵), and target flags.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <ChipRow options={['Agenda setting', 'Formulation & consultation', 'Implementation', 'Evaluation']} value={st.g13?.cycleStage || ''} checked={st.g13?.checked} expected="Formulation & consultation" readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, cycleStage: v } })} />
+                      <NumField label="Option A recovery rate (%)" value={st.g13?.rateA} placeholder="0.00%" checked={st.g13?.checked} expected={65} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateA: v } })} />
+                      <NumField label="Option B recovery rate (%)" value={st.g13?.rateB} placeholder="0.00%" checked={st.g13?.checked} expected={70} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, rateB: v } })} />
+                      <NumField label="Option A incremental cost per extra unit (GH₵)" value={st.g13?.incCostA} placeholder="0.00" checked={st.g13?.checked} expected={4} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, incCostA: v } })} />
+                      <NumField label="Option B incremental cost per extra unit (GH₵)" value={st.g13?.incCostB} placeholder="0.00" checked={st.g13?.checked} expected={2.75} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g13: { ...st.g13, incCostB: v } })} />
+                      <ChipRow options={['Both A and B meet 60%', 'Only B meets 60%', 'Neither meets 60%']} value={st.g13?.bothMeetTarget || ''} checked={st.g13?.checked} expected="Both A and B meet 60%" readOnly={readOnly} onSelect={(v) => tapChip({ g13: { ...st.g13, bothMeetTarget: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q13b (3 marks). Draft an evidence-based consultation position (80–120 words): disclose interest, compare fairly, and respect regulator independence.</b>
+                    <textarea rows={3} disabled={readOnly} value={st.g13?.submissionText || ''} onChange={(e) => patch({ g13: { ...st.g13, submissionText: e.target.value } })} placeholder="Write 80–120 word policy submission..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q13c (3 marks). Public hearing record: state stakeholder interests, questions, conditions, and record any dissent/provisional outcome.</b>
+                    <textarea rows={2} disabled={readOnly} value={st.g13?.hearingOutcome || ''} onChange={(e) => patch({ g13: { ...st.g13, hearingOutcome: e.target.value } })} placeholder="Record hearing perspectives (chair, company, retailer, waste-worker, expert) and dissent..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={13} readOnly={readOnly} onBack={() => goToStage(12)} onCheck={() => checkGame('g13', 'Game 13 Checked!')} onAdvance={() => advance(13)} />
+                </div>
+              )}
+
+              {/* GAME 14 */}
+              {st.stage === 14 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    A distributor listing falsely attributes a health benefit to Sheffield Brew’s product; another omits a required warning. A review of 200 product-information items finds 150 verified, 35 incomplete/outdated, and 15 unsupported or misleading.
+                  </p>
+                  <DomainDiagnostic value={st.g14?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q14a (3 marks). Calculate the three proportions (%) and name the concept describing unequal knowledge between seller and consumer.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Verified (%)" value={st.g14?.pctVerified} placeholder="0.00%" checked={st.g14?.checked} expected={75} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
+                      <NumField label="Incomplete evidence (%)" value={st.g14?.pctIncomplete} placeholder="0.00%" checked={st.g14?.checked} expected={17.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctIncomplete: v } })} />
+                      <NumField label="Misleading/unsupported (%)" value={st.g14?.pctMisleading} placeholder="0.00%" checked={st.g14?.checked} expected={7.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
+                      <input type="text" disabled={readOnly} value={st.g14?.conceptTerm || ''} onChange={(e) => patch({ g14: { ...st.g14, conceptTerm: e.target.value } })} placeholder="Concept for unequal seller–consumer knowledge..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q14b (4 marks). Triage records A–D and explain why a high verified rate cannot excuse misleading items.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <div><small className="muted">A. Verified item:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageA || ''} checked={st.g14?.checked} expected="Maintain subject to approval" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageA: v } })} /></div>
+                      <div><small className="muted">B. Missing evidence item:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageB || ''} checked={st.g14?.checked} expected="Hold / verify" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageB: v } })} /></div>
+                      <div><small className="muted">C. Known misleading claim:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageC || ''} checked={st.g14?.checked} expected="Remove / correct immediately & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageC: v } })} /></div>
+                      <div><small className="muted">D. Omitted mandatory warning:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageD || ''} checked={st.g14?.checked} expected="Remove / correct immediately & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageD: v } })} /></div>
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q14c (3 marks). Draft a neutral corrective notice (non-promotional) and an audit &amp; remedy rule.</b>
+                    <textarea rows={2} disabled={readOnly} value={st.g14?.correctionNotice || ''} onChange={(e) => patch({ g14: { ...st.g14, correctionNotice: e.target.value } })} placeholder="Neutral correction notice + distributor accountability, complaint channel & independent audit rule..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={14} readOnly={readOnly} onBack={() => goToStage(13)} onCheck={() => checkGame('g14', 'Game 14 Checked!')} onAdvance={() => advance(14)} />
+                </div>
+              )}
+
+              {/* GAME 15 */}
+              {st.stage === 15 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <div className="sub sb-shock-card" style={{ marginTop: 0 }}>
+                    <div className="sb-ticker-bar">
+                      <span className="sb-ticker-track">
+                        🚨 QUALITY ALERT: 12,000 BATCH UNITS · 3,200 WAREHOUSE QUARANTINE · 8,800 SHIPPED · GH₵300,000 SEPARATE EMERGENCY RESERVE 🚨
+                      </span>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                      A quality alert concerns a potentially unsafe batch of 12,000 units (3,200 in warehouse, 8,800 shipped). A director wants to keep selling until injury is proven. Emergency costs have a separate GH₵300,000 reserve.
+                    </p>
+                  </div>
+                  <DomainDiagnostic value={st.g15?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q15a (2 marks). Stage 1 — Select immediate action and give your protective rationale.</b>
+                    <div style={{ marginTop: 8 }}>
+                      <ChipRow
+                        options={[
+                          'A. Continue selling',
+                          'B. Announce safe',
+                          'C. Hold affected stock & trace',
+                        ]}
+                        value={st.g15?.stage1Choice || ''}
+                        checked={st.g15?.checked}
+                        expected="C. Hold affected stock & trace"
+                        readOnly={readOnly}
+                        onSelect={(v) => tapChip({ g15: { ...st.g15, stage1Choice: v, stage1Committed: true } })}
+                      />
+                    </div>
+                    <textarea rows={2} disabled={readOnly} value={st.g15?.rationale || ''} onChange={(e) => patch({ g15: { ...st.g15, rationale: e.target.value } })} placeholder="Explain why absence of proven injury does not establish safety..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  {(st.g15?.stage1Committed || readOnly) && (
+                    <>
+                      <div className="sub sb-pop-in">
+                        <b>Q15b (5 marks). Stage 2 Checkpoint — At review, 6,600 shipped units are physically recovered and 1,100 confirmed quarantined at trade accounts. Costs: GH₵140,000 mobilisation + GH₵6 × 8,800 shipped + GH₵35,000 support.</b>
+                        <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                          <NumField label="Physically recovered share of shipped units (%)" value={st.g15?.pctRecovered} placeholder="0.00%" checked={st.g15?.checked} expected={75} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
+                          <NumField label="Accounted-for share of shipped units (%)" value={st.g15?.pctShippedAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={87.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctShippedAccounted: v } })} />
+                          <NumField label="Total batch accounted-for share (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={90.83} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
+                          <NumField label="Unaccounted units remaining" value={st.g15?.unaccounted} placeholder="0" checked={st.g15?.checked} expected={1100} tol={5} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, unaccounted: v } })} />
+                          <NumField label="Total emergency provision (GH₵)" value={st.g15?.emergencyCost} placeholder="0" checked={st.g15?.checked} expected={227800} tol={100} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, emergencyCost: v } })} />
+                          <NumField label="Remaining emergency reserve (GH₵)" value={st.g15?.remainingReserve} placeholder="0" checked={st.g15?.checked} expected={72200} tol={100} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
+                        </div>
+                      </div>
+                      <div className="sub sb-pop-in">
+                        <b>Q15c (3 marks). Stage 3 — Draft factual holding statement, release/escalation rule, and name the crisis communication theory.</b>
+                        <textarea rows={2} disabled={readOnly} value={st.g15?.holdingStatement || ''} onChange={(e) => patch({ g15: { ...st.g15, holdingStatement: e.target.value } })} placeholder="Factual holding statement (known facts, uncertainty, service channel, next update) + release & funding escalation rule..." style={{ width: '100%', marginTop: 8 }} />
+                        <input type="text" disabled={readOnly} value={st.g15?.theoryName || ''} onChange={(e) => patch({ g15: { ...st.g15, theoryName: e.target.value } })} placeholder="Crisis communication theory (e.g. Situational Crisis Communication Theory / SCCT)..." style={{ width: '100%', marginTop: 8 }} />
+                      </div>
+                    </>
+                  )}
+                  <StageNav stage={15} readOnly={readOnly} onBack={() => goToStage(14)} onCheck={() => checkGame('g15', 'Game 15 Checked!')} onAdvance={() => advance(15)} />
+                </div>
+              )}
+
+              {/* GAME 16 */}
+              {st.stage === 16 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    The prospective contract packaging partner reports whole-facility water use (500,000 → 440,000 L), finished output (100,000 → 110,000 L), and containers recovered (30,000 → 55,000 out of 100,000; hypothetical 60% target). A manager wants to claim “green operations”.
+                  </p>
+                  <DomainDiagnostic value={st.g16?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q16a (5 marks). Calculate all 9 environmental performance metrics.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Baseline water intensity (L/L)" value={st.g16?.waterBase} placeholder="0.00" checked={st.g16?.checked} expected={5} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterBase: v } })} />
+                      <NumField label="Later water intensity (L/L)" value={st.g16?.waterLater} placeholder="0.00" checked={st.g16?.checked} expected={4} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterLater: v } })} />
+                      <NumField label="Intensity relative change (%)" value={st.g16?.intensityChange} placeholder="-20" checked={st.g16?.checked} expected={-20} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, intensityChange: v } })} />
+                      <NumField label="Total water use change (%)" value={st.g16?.waterChange} placeholder="-12" checked={st.g16?.checked} expected={-12} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, waterChange: v } })} />
+                      <NumField label="Finished output change (%)" value={st.g16?.outputChange} placeholder="+10" checked={st.g16?.checked} expected={10} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, outputChange: v } })} />
+                      <NumField label="Baseline recovery rate (%)" value={st.g16?.recoveryBase} placeholder="0.00%" checked={st.g16?.checked} expected={30} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, recoveryBase: v } })} />
+                      <NumField label="Later recovery rate (%)" value={st.g16?.recoveryLater} placeholder="0.00%" checked={st.g16?.checked} expected={55} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, recoveryLater: v } })} />
+                      <NumField label="Recovery change (percentage points)" value={st.g16?.recoveryChangePp} placeholder="25" checked={st.g16?.checked} expected={25} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, recoveryChangePp: v } })} />
+                      <NumField label="Gap below 60% target (percentage points)" value={st.g16?.targetGapPp} placeholder="5" checked={st.g16?.checked} expected={5} tol={0.5} readOnly={readOnly} onChange={(v) => patch({ g16: { ...st.g16, targetGapPp: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q16b (2 marks). Name the 3-pillar framework, decide if a broad green claim is justified, and cite a missing material impact.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <input type="text" disabled={readOnly} value={st.g16?.frameworkName || ''} onChange={(e) => patch({ g16: { ...st.g16, frameworkName: e.target.value } })} placeholder="Framework (e.g. Triple bottom line)..." />
+                      <ChipRow options={['No', 'Yes']} value={st.g16?.greenClaimOk || ''} checked={st.g16?.checked} expected="No" readOnly={readOnly} onSelect={(v) => tapChip({ g16: { ...st.g16, greenClaimOk: v } })} />
+                      <input type="text" disabled={readOnly} value={st.g16?.missingImpact || ''} onChange={(e) => patch({ g16: { ...st.g16, missingImpact: e.target.value } })} placeholder="Absolute vs intensity & missing impact (e.g. water access, effluent, waste-worker safety)..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q16c (3 marks). Prepare a 3-item corrective environmental scorecard (metric, owner, target/approval requirement, verification).</b>
+                    <textarea rows={3} disabled={readOnly} value={st.g16?.scorecard || ''} onChange={(e) => patch({ g16: { ...st.g16, scorecard: e.target.value } })} placeholder="3 rows: (1) Absolute water/effluent, (2) Verified recovery ≥60%, (3) Affected resident/waste-worker remedy..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={16} readOnly={readOnly} onBack={() => goToStage(15)} onCheck={() => checkGame('g16', 'Game 16 Checked!')} onAdvance={() => advance(16)} />
+                </div>
+              )}
+
+              {/* GAME 17 */}
+              {st.stage === 17 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Residents raise water, traffic, waste and job-access concerns. Leaders request a donation conditional on endorsing the plant. Grievance register: 10 opening unresolved, 30 new, 24 closed administratively, 18 of those with independently verified remedy, 32 of 40 timely acknowledgement.
+                  </p>
+                  <DomainDiagnostic value={st.g17?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q17a (4 marks). Calculate all 5 grievance register indicators.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Closing backlog" value={st.g17?.backlog} placeholder="0" checked={st.g17?.checked} expected={16} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
+                      <NumField label="Closure rate of all available cases (%)" value={st.g17?.closureRate} placeholder="0.00%" checked={st.g17?.checked} expected={60} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
+                      <NumField label="Verified remedy rate among closed cases (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" checked={st.g17?.checked} expected={75} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
+                      <NumField label="Verified remedy share of all available cases (%)" value={st.g17?.verifiedRemedyTotalRate} placeholder="0.00%" checked={st.g17?.checked} expected={45} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyTotalRate: v } })} />
+                      <NumField label="Timely acknowledgement rate (%)" value={st.g17?.ackRate} placeholder="0.00%" checked={st.g17?.checked} expected={80} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, ackRate: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q17b (3 marks). Choose a community response and apply a fairness/justice concept.</b>
+                    <ChipRow
+                      options={[
+                        'A. Reject condition, consult & verify remedies',
+                        'B. Accept donation conditional on endorsement',
+                        'C. Treat administrative closure as consent',
+                      ]}
+                      value={st.g17?.donationChoice || ''}
+                      checked={st.g17?.checked}
+                      expected="A. Reject condition, consult & verify remedies"
+                      readOnly={readOnly}
+                      onSelect={(v) => tapChip({ g17: { ...st.g17, donationChoice: v } })}
+                    />
+                    <textarea rows={2} disabled={readOnly} value={st.g17?.rationale || ''} onChange={(e) => patch({ g17: { ...st.g17, rationale: e.target.value } })} placeholder="Name fairness concept (procedural / distributive / corrective justice) and explain why donations cannot buy consent..." style={{ width: '100%', marginTop: 10 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q17c (3 marks). Resident–company dialogue &amp; action log (evidence, clarifying question, owner, unresolved dissent).</b>
+                    <textarea rows={2} disabled={readOnly} value={st.g17?.dialogueLog || ''} onChange={(e) => patch({ g17: { ...st.g17, dialogueLog: e.target.value } })} placeholder="Document resident evidence, company acknowledgement/clarification, accountable review owner, and dissent..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={17} readOnly={readOnly} onBack={() => goToStage(16)} onCheck={() => checkGame('g17', 'Game 17 Checked!')} onAdvance={() => advance(17)} />
+                </div>
+              )}
+
+              {/* GAME 18 */}
+              {st.stage === 18 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Direct headcount starts at 80, 12 are hired and 8 depart (closing 84). Third-party logistics personnel are outside direct headcount. Employees raise concerns about unpredictable scheduling, inconsistent training, and weak worker voice.
+                  </p>
+                  <DomainDiagnostic value={st.g18?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q18a (4 marks). Reconcile closing headcount, calculate average headcount &amp; turnover rate (%), and explain retention limitation.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Closing direct headcount" value={st.g18?.closingCount} placeholder="0" checked={st.g18?.checked} expected={84} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, closingCount: v } })} />
+                      <NumField label="Simple average direct headcount" value={st.g18?.avgHeadcount} placeholder="0" checked={st.g18?.checked} expected={82} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, avgHeadcount: v } })} />
+                      <NumField label="Quarterly turnover rate (%)" value={st.g18?.turnoverRate} placeholder="0.00%" checked={st.g18?.checked} expected={9.76} tol={0.15} readOnly={readOnly} onChange={(v) => patch({ g18: { ...st.g18, turnoverRate: v } })} />
+                      <input type="text" disabled={readOnly} value={st.g18?.retentionLimit || ''} onChange={(e) => patch({ g18: { ...st.g18, retentionLimit: e.target.value } })} placeholder="Why opening-cohort retention cannot be calculated from aggregate figures alone..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q18b (4 marks). Complete the 3-row HR inbox (action, owner, evidence measure) and name a relevant theory.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <input type="text" disabled={readOnly} value={st.g18?.hrSchedule || ''} onChange={(e) => patch({ g18: { ...st.g18, hrSchedule: e.target.value } })} placeholder="Inbox 1 (Scheduling): action, owner, evidence measure..." />
+                      <input type="text" disabled={readOnly} value={st.g18?.hrTraining || ''} onChange={(e) => patch({ g18: { ...st.g18, hrTraining: e.target.value } })} placeholder="Inbox 2 (Training): action, owner, evidence measure..." />
+                      <input type="text" disabled={readOnly} value={st.g18?.hrVoice || ''} onChange={(e) => patch({ g18: { ...st.g18, hrVoice: e.target.value } })} placeholder="Inbox 3 (Worker voice): action, owner, evidence measure..." />
+                      <input type="text" disabled={readOnly} value={st.g18?.theoryName || ''} onChange={(e) => patch({ g18: { ...st.g18, theoryName: e.target.value } })} placeholder="Theory linking fairness/mutual expectations (e.g. Psychological contract / Organisational justice)..." />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q18c (2 marks). Select the defensible worker-voice approach.</b>
+                    <ChipRow
+                      options={[
+                        'A. Prohibit criticism',
+                        'B. Count contractors as direct staff',
+                        'C. Facilitate protected worker voice & consultation',
+                      ]}
+                      value={st.g18?.approachChoice || ''}
+                      checked={st.g18?.checked}
+                      expected="C. Facilitate protected worker voice & consultation"
+                      readOnly={readOnly}
+                      onSelect={(v) => tapChip({ g18: { ...st.g18, approachChoice: v } })}
+                    />
+                  </div>
+                  <StageNav stage={18} readOnly={readOnly} onBack={() => goToStage(17)} onCheck={() => checkGame('g18', 'Game 18 Checked!')} onAdvance={() => advance(18)} />
+                </div>
+              )}
+
+              {/* GAME 19 */}
+              {st.stage === 19 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Warehouse metrics: 3 recordable incidents over 160,000 hours worked, near-miss reports rising from 12 to 22 after reporting protections, and 72 of 84 direct employees completing safety training. HR proposes continuous off-duty GPS monitoring and unrestricted medical-record access.
+                  </p>
+                  <DomainDiagnostic value={st.g19?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q19a (4 marks). Calculate all 4 OHS indicators.</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Recordable incident rate (per 200,000 hours)" value={st.g19?.incidentRate} placeholder="0.00" checked={st.g19?.checked} expected={3.75} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
+                      <NumField label="Near-miss report relative increase (%)" value={st.g19?.nearMissIncrease} placeholder="0.00%" checked={st.g19?.checked} expected={83.33} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, nearMissIncrease: v } })} />
+                      <NumField label="Safety training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" checked={st.g19?.checked} expected={85.71} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
+                      <NumField label="Direct employees still untrained" value={st.g19?.untrainedCount} placeholder="0" checked={st.g19?.checked} expected={12} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, untrainedCount: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q19b (3 marks). Order the Hierarchy of Controls and interpret the increase in near-miss reporting.</b>
+                    <ChipRow
+                      options={[
+                        'Elimination/substitution → engineering → administrative → PPE',
+                        'PPE → administrative → engineering → elimination/substitution',
+                        'Administrative → PPE → engineering → elimination/substitution',
+                      ]}
+                      value={st.g19?.hierarchyOrder || ''}
+                      checked={st.g19?.checked}
+                      expected="Elimination/substitution → engineering → administrative → PPE"
+                      readOnly={readOnly}
+                      onSelect={(v) => tapChip({ g19: { ...st.g19, hierarchyOrder: v } })}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g19?.nearMissInterp || ''} onChange={(e) => patch({ g19: { ...st.g19, nearMissInterp: e.target.value } })} placeholder="Why higher near-miss reports may reflect improved reporting culture rather than increased hazard..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q19c (3 marks). Select the monitoring action and specify a mandatory stop-work or training requirement.</b>
+                    <ChipRow
+                      options={[
+                        'A. Continuous off-duty GPS & unrestricted medical access',
+                        'B. Reject off-duty GPS & unrestricted medical access',
+                        'C. No worker consultation',
+                      ]}
+                      value={st.g19?.monitoringDecision || ''}
+                      checked={st.g19?.checked}
+                      expected="B. Reject off-duty GPS & unrestricted medical access"
+                      readOnly={readOnly}
+                      onSelect={(v) => tapChip({ g19: { ...st.g19, monitoringDecision: v } })}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g19?.mandatoryRule || ''} onChange={(e) => patch({ g19: { ...st.g19, mandatoryRule: e.target.value } })} placeholder="Mandatory stop-work / training requirement (e.g. restrict tasks requiring uncompleted training)..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={19} readOnly={readOnly} onBack={() => goToStage(18)} onCheck={() => checkGame('g19', 'Game 19 Checked!')} onAdvance={() => advance(19)} />
+                </div>
+              )}
+
+              {/* GAME 20 */}
+              {st.stage === 20 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    Of 100 eligible applicants for comparable roles, 12 were hired (3 women of 60 eligible; 9 men of 40 eligible). Complaints allege inconsistent criteria; no finding of discrimination has been established.
+                  </p>
+                  <DomainDiagnostic value={st.g20?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, domainClue: v } })} />
+                  <div className="sub">
+                    <b>Q20a (4 marks). Calculate women’s &amp; men’s selection rates (%), percentage-point gap, and lower-to-higher selection ratio (%).</b>
+                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                      <NumField label="Women selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" checked={st.g20?.checked} expected={5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
+                      <NumField label="Men selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" checked={st.g20?.checked} expected={22.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
+                      <NumField label="Selection gap (percentage points)" value={st.g20?.gapPp} placeholder="0.00" checked={st.g20?.checked} expected={17.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, gapPp: v } })} />
+                      <NumField label="Lower-to-higher selection ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" checked={st.g20?.checked} expected={22.22} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
+                    </div>
+                  </div>
+                  <div className="sub">
+                    <b>Q20b (3 marks). Select the most defensible interpretation and name the concept of neutral practices with disproportionate impact.</b>
+                    <ChipRow
+                      options={[
+                        'A. Ratio alone proves unlawful intent',
+                        'B. Automatically apply unverified foreign threshold',
+                        'C. Equal totals prove fairness',
+                        'D. Disparity signal requiring job/stage/criterion review',
+                      ]}
+                      value={st.g20?.interpChoice || ''}
+                      checked={st.g20?.checked}
+                      expected="D. Disparity signal requiring job/stage/criterion review"
+                      readOnly={readOnly}
+                      onSelect={(v) => tapChip({ g20: { ...st.g20, interpChoice: v } })}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g20?.conceptTerm || ''} onChange={(e) => patch({ g20: { ...st.g20, conceptTerm: e.target.value } })} placeholder="Concept (e.g. Indirect discrimination / adverse impact) + evidence needed..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <div className="sub">
+                    <b>Q20c (3 marks). Draft two fair recruitment controls and a monitored, lawful barrier-removal/affirmative action proposal with KPI &amp; privacy safeguard.</b>
+                    <textarea rows={2} disabled={readOnly} value={st.g20?.actionPlan || ''} onChange={(e) => patch({ g20: { ...st.g20, actionPlan: e.target.value } })} placeholder="2 structured controls (e.g. job-relevant scoring, independent reviewer) + targeted barrier-removal plan & privacy safeguards..." style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                  <StageNav stage={20} readOnly={readOnly} onBack={() => goToStage(19)} onCheck={() => checkGame('g20', 'Game 20 Checked!')} onAdvance={() => advance(20)} />
+                </div>
+              )}
+
+              {/* GAME 21 */}
+              {st.stage === 21 && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                    The Board reconvenes at Q3. Local-packaging permits are pending, the affected batch still has 1,100 units unaccounted for, and outstanding safety, privacy, supplier and recruitment evidence must be reviewed. Retrieve your earlier state records before revealing the Q3 pulse.
+                  </p>
+                  <DomainDiagnostic value={st.g21?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, domainClue: v } })} />
+
+                  {!st.g21?.q3Revealed && !readOnly ? (
+                    <div className="sub">
+                      <b>Step 1: Retrieve Prior Records (Q2 Baseline: 57% pooled, 32 pp gap · Programme unallocated: GH₵{Math.max(0, 600000 - evalRes.stewardshipTotal).toLocaleString()} · Reserve: GH₵72,200)</b>
+                      <div style={{ marginTop: 10 }}>
+                        <button type="button" className="sb-game-btn" onClick={() => patch({ g21: { ...st.g21, q3Revealed: true } })}>
+                          📊 Reveal Q3 Confidence Pulse Survey →
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="sub sb-pop-in">
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginBottom: 10 }}>
+                          <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Q3 Panel</th><th style={{ textAlign: 'right', padding: 5 }}>Favourable / 50</th></tr></thead>
+                          <tbody>
+                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Workers</td><td style={{ textAlign: 'right', padding: 5 }}>35</td></tr>
+                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Residents</td><td style={{ textAlign: 'right', padding: 5 }}>30</td></tr>
+                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Retailers</td><td style={{ textAlign: 'right', padding: 5 }}>38</td></tr>
+                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Public-interest participants</td><td style={{ textAlign: 'right', padding: 5 }}>31</td></tr>
+                          </tbody>
+                        </table>
+                        <b>Q21a (3 marks). Calculate Q3 rates, compare against Q2 (57%, 32 pp gap), and reconcile programme &amp; reserve balances.</b>
+                        <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                          <NumField label="Workers Q3 (%)" value={st.g21?.empConf} placeholder="0.00%" checked={st.g21?.checked} expected={70} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, empConf: v } })} />
+                          <NumField label="Residents Q3 (%)" value={st.g21?.resConf} placeholder="0.00%" checked={st.g21?.checked} expected={60} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, resConf: v } })} />
+                          <NumField label="Retailers Q3 (%)" value={st.g21?.retConf} placeholder="0.00%" checked={st.g21?.checked} expected={76} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, retConf: v } })} />
+                          <NumField label="Public-interest Q3 (%)" value={st.g21?.pubConf} placeholder="0.00%" checked={st.g21?.checked} expected={62} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, pubConf: v } })} />
+                          <NumField label="Q3 pooled confidence (%)" value={st.g21?.q3Pooled} placeholder="0.00%" checked={st.g21?.checked} expected={67} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
+                          <NumField label="Q3 highest–lowest gap (pp)" value={st.g21?.gapChange} placeholder="0" checked={st.g21?.checked} expected={16} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
+                          <NumField label="Pooled change vs Q2 (pp)" value={st.g21?.pooledDelta} placeholder="+10" checked={st.g21?.checked} expected={10} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, pooledDelta: v } })} />
+                          <NumField label="Gap change vs Q2 (pp)" value={st.g21?.gapDelta} placeholder="-16" checked={st.g21?.checked} expected={-16} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapDelta: v } })} />
+                          <NumField label="Remaining emergency reserve (GH₵)" value={st.g21?.reserveBalance} placeholder="0" checked={st.g21?.checked} expected={72200} tol={100} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, reserveBalance: v } })} />
+                        </div>
+                      </div>
+                      <div className="sub sb-pop-in">
+                        <b>Q21b (4 marks). Review Approval Dashboard statuses and select the Board route.</b>
+                        <div style={{ display: 'grid', gap: 6, margin: '8px 0 10px' }}>
+                          {evalRes.gates.map((g) => (
+                            <div key={g.id} className="row" style={{ justifyContent: 'space-between', fontSize: 12.5, padding: '6px 10px', borderRadius: 8, background: 'var(--bg-soft, #f8fafc)', border: '1px solid var(--line)' }}>
+                              <b>{g.label}</b>
+                              <span className={`tag ${g.status === 'Approved' ? 'good' : g.status === 'Not Approved' ? 'bad' : 'gold'}`} style={{ marginRight: 0 }}>{g.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <ChipRow
+                          options={[
+                            'A. Full expansion now',
+                            'B. Conditional safe unaffected activity & hold unresolved operations',
+                            'C. Pause all activity for reassessment',
+                            'D. Exit if essential protection cannot be assured',
+                          ]}
+                          value={st.g21?.boardDecision || ''}
+                          checked={st.g21?.checked}
+                          expected={[
+                            'B. Conditional safe unaffected activity & hold unresolved operations',
+                            'C. Pause all activity for reassessment',
+                            'D. Exit if essential protection cannot be assured',
+                          ]}
+                          readOnly={readOnly}
+                          onSelect={(v) => tapChip({ g21: { ...st.g21, initialDecision: st.g21?.initialDecision || v, boardDecision: v } })}
+                        />
+                      </div>
+                      <div className="sub sb-pop-in">
+                        <b>Q21c (3 marks). Submit Board resolution (100–150 words) retrieving CSP anchor, owners, targets, and record dissent/uncertainty.</b>
+                        <textarea rows={3} disabled={readOnly} value={st.g21?.resolutionText || ''} onChange={(e) => patch({ g21: { ...st.g21, resolutionText: e.target.value } })} placeholder="Formal 100–150 word Board resolution using CSP anchor, withheld actions, owners, monitoring targets, and remedy commitment..." style={{ width: '100%', marginTop: 8 }} />
+                        <input type="text" disabled={readOnly} value={st.g21?.dissentNote || ''} onChange={(e) => patch({ g21: { ...st.g21, dissentNote: e.target.value } })} placeholder="Record dissent or unresolved uncertainty..." style={{ width: '100%', marginTop: 8 }} />
+                      </div>
+                    </>
+                  )}
+                  <StageNav stage={21} readOnly={readOnly} onBack={() => goToStage(20)} onCheck={() => checkGame('g21', 'Game 21 Checked!')} onAdvance={() => advance(21)} advanceLabel="🏆 Finish & View Report →" />
+                </div>
+              )}
             </div>
-          )}
-          </div>
           </div>
 
           <aside className="card sb-topics-sidebar" style={{ marginBottom: 0 }} aria-label="Simulation Topics">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <b style={{ fontSize: 13.5 }}>Topics &amp; Units</b>
+              <b style={{ fontSize: 13.5 }}>Topics &amp; Quarters</b>
               <span className="muted" style={{ fontSize: 11.5 }}>{st.completedStages?.length || 0}/21</span>
             </div>
             <div className="sb-topics-dots">
@@ -1479,7 +1710,7 @@ export default function AdvocacyDecisionGame({
                     >
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.short}</span>
                       <span style={{ fontSize: 11, opacity: 0.85, flexShrink: 0 }}>
-                        {isDone ? '✓' : `${s.max} XP`}
+                        {isDone ? '✓' : `${s.max}m`}
                       </span>
                     </button>
                   );
