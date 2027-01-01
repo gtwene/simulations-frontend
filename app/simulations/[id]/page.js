@@ -527,8 +527,22 @@ function Play() {
     };
   }, [testStarted, testResult, testAnswers, workings]);
 
-  if (err) return <div className="card"><p className="err">{err}</p></div>;
-  if (!sim) return <LoadingScreen fullScreen label="Loading simulation" />;
+  if (err || !sim) {
+    return (
+      <DashboardShell
+        title={err ? 'Could not open simulation' : 'Opening simulation…'}
+        subtitle="Baobab Simulations"
+        nav={[{ href: '/simulations', label: 'Back to Simulations', icon: 'M19 12H5M12 19l-7-7 7-7' }]}
+        breadcrumbs={[{ label: 'Simulations', href: '/simulations' }, { label: err ? 'Error' : 'Loading…' }]}
+      >
+        {err ? (
+          <div className="card"><p className="err">{err}</p></div>
+        ) : (
+          <LoadingScreen label="Loading simulation" />
+        )}
+      </DashboardShell>
+    );
+  }
 
   const switchTab = (nextTab) => {
     if (testStarted && !testResult && activeTab === 'test' && nextTab !== 'test') {
