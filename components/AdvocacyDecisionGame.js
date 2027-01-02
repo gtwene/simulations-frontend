@@ -6,6 +6,7 @@ import AdvocacyModels from './AdvocacyModels';
 import DecisionScene3D from './DecisionScene3D';
 import InteractiveBasket3D from './InteractiveBasket3D';
 import CircularSequence from './CircularSequence';
+import StatementMatcher from './StatementMatcher';
 import {
   ADVOCACY_QUARTERS,
   ADVOCACY_UNITS,
@@ -676,33 +677,17 @@ export default function AdvocacyDecisionGame({
                   <DomainDiagnostic value={st.g2?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, domainClue: v } })} />
                   <RecallBlock id="g2_legitimacy" customOverride={recallOv.g2_legitimacy} state={st.recalls?.g2_legitimacy} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_legitimacy: r } })} />
                   <div className="sub">
-                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <b>Q2a (4 marks). Classify statements A–E and name the theory of multiple centres of organised power (for E).</b>
-                      <span className="tag" style={{ marginRight: 0 }}>{g2Statements.filter((s) => st.g2?.statements?.[s.id]).length} / {g2Statements.length} done</span>
-                    </div>
-                    <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
-                      {g2Statements.map((s, idx) => {
-                        const chosen = Boolean(st.g2?.statements?.[s.id]);
-                        return (
-                          <div key={s.id} className={`sb-item-card ${chosen ? 'is-answered' : ''}`} style={{ animationDelay: `${idx * 45}ms` }}>
-                            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{s.text}</div>
-                              {chosen && <span className="sb-pop-in" style={{ color: '#1b4d2e', fontWeight: 800, fontSize: 12 }}>✓</span>}
-                            </div>
-                            <ChipRow
-                              seedKey={`${playerSeed}-${s.id}`}
-                              options={['Pragmatic legitimacy', 'Moral legitimacy', 'Cognitive concern', 'Conflates statutory licence & social legitimacy', 'Pluralism', 'Regulatory capture', 'Shareholder primacy']}
-                              value={st.g2?.statements?.[s.id] || ''}
-                              checked={st.g2?.checked}
-                              expected={s.expected}
-                              readOnly={readOnly}
-                              onSelect={(v) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [s.id]: v } } })}
-                            />
-                          </div>
-                        );
-                      })}
-                      <input type="text" disabled={readOnly} value={st.g2?.powerTheory || ''} onChange={(e) => patch({ g2: { ...st.g2, powerTheory: e.target.value } })} placeholder="Power theory for Statement E (multiple centres of organised power)..." style={{ width: '100%' }} />
-                    </div>
+                    <b>Q2a (4 marks). Classify statements A–E and name the theory of multiple centres of organised power (for E).</b>
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q2a`}
+                      statements={g2Statements}
+                      theories={['Pragmatic legitimacy', 'Moral legitimacy', 'Cognitive concern', 'Conflates statutory licence & social legitimacy', 'Pluralism', 'Regulatory capture', 'Shareholder primacy']}
+                      value={st.g2?.statements || {}}
+                      checked={st.g2?.checked}
+                      readOnly={readOnly}
+                      onAssign={(sId, theory) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [sId]: theory } } })}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g2?.powerTheory || ''} onChange={(e) => patch({ g2: { ...st.g2, powerTheory: e.target.value } })} placeholder="Power theory for Statement E (multiple centres of organised power)..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <div className="sub">
                     <b>Q2b (3 marks). Calculate the four Q2 panel confidence rates (%), pooled rate (%), and highest–lowest gap (pp).</b>
