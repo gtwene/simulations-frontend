@@ -5283,3 +5283,31 @@ html[data-theme="dark"] .wb-drawer label {
   border: 1px solid rgba(245, 158, 11, 0.35);
   font-size: 13.5px;
 }
+
+/* Dynamic interactive item cards & chip micro-animations */
+.sb-item-card {
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  background: var(--card);
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  animation: sbCaseFadeIn 0.32s ease both;
+}
+.sb-item-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(13, 43, 69, 0.06);
+}
+.sb-item-card.is-answered {
+  border-left-color: #699e34;
+  background: rgba(105, 158, 52, 0.04);
+}
+.sb-chip {
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.sb-chip:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.sb-chip.is-active {
+  box-shadow: 0 3px 10px rgba(13, 43, 69, 0.18);
+}

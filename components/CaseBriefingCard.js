@@ -39,8 +39,27 @@ export default function CaseBriefingCard({
       .filter(Boolean);
   }, [intro]);
 
-  const overviewText = paragraphs[0] || description || '';
-  const detailParagraphs = paragraphs.length > 0 ? paragraphs.slice(1) : [];
+  const firstIsShortTitle =
+    paragraphs.length > 1 &&
+    !paragraphs[0].includes('\n') &&
+    paragraphs[0].length <= 120 &&
+    !paragraphs[0].endsWith('.');
+
+  const caseSubtitle = firstIsShortTitle ? paragraphs[0] : description || '';
+  const overviewRaw = firstIsShortTitle ? paragraphs[1] : (paragraphs[0] || description || '');
+  const detailParagraphs = firstIsShortTitle
+    ? paragraphs.slice(2)
+    : paragraphs.length > 0
+      ? paragraphs.slice(1)
+      : [];
+
+  const overviewLines = overviewRaw.split('\n');
+  const overviewHasHeading =
+    overviewLines.length > 1 &&
+    overviewLines[0].trim().length <= 75 &&
+    (/^[A-Z0-9][^.!?]{2,70}:?$/.test(overviewLines[0].trim()) || overviewLines[0].trim().endsWith(':'));
+  const overviewHeading = overviewHasHeading ? overviewLines[0].trim().replace(/:$/, '') : '';
+  const overviewText = overviewHasHeading ? overviewLines.slice(1).join('\n').trim() : overviewRaw;
 
   const wordCount = useMemo(() => {
     const full = [description, intro].filter(Boolean).join(' ').trim();
@@ -67,8 +86,8 @@ export default function CaseBriefingCard({
             )}
           </div>
           {title && <h3 style={{ margin: 0, color: '#fff', fontSize: 18 }}>{title}</h3>}
-          {description && paragraphs.length > 0 && (
-            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.4 }}>{description}</p>
+          {caseSubtitle && (
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.4 }}>{caseSubtitle}</p>
           )}
         </div>
         <button
@@ -98,7 +117,7 @@ export default function CaseBriefingCard({
             <div className="sb-case-lead" style={{ marginBottom: detailParagraphs.length > 0 && showFullCase ? 14 : 0 }}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 4 }}>
                 <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#1b4d2e' }}>
-                  Case Overview
+                  Case Overview{overviewHeading ? ` · ${overviewHeading}` : ''}
                 </div>
                 {detailParagraphs.length > 0 && (
                   <button

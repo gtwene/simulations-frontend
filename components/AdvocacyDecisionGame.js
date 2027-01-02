@@ -332,10 +332,10 @@ export default function AdvocacyDecisionGame({
   const violatedGates = evalRes.gates.filter((g) => g.violated);
   const playerSeed = String(studentId || studentName || 'baobab-advocacy');
 
-  const g1Relations = useMemo(() => seededShuffle(G1_RELATIONS, `${playerSeed}-g1`), [playerSeed]);
-  const g2Statements = useMemo(() => seededShuffle(G2_STATEMENTS, `${playerSeed}-g2`), [playerSeed]);
-  const g4Claims = useMemo(() => seededShuffle(G4_CLAIMS, `${playerSeed}-g4`), [playerSeed]);
-  const g12Regulators = useMemo(() => seededShuffle(G12_REGULATORS, `${playerSeed}-g12`), [playerSeed]);
+  const g1Relations = G1_RELATIONS;
+  const g2Statements = G2_STATEMENTS;
+  const g4Claims = G4_CLAIMS;
+  const g12Regulators = G12_REGULATORS;
 
   const recallOv = customConfig?.recalls || {};
 
@@ -676,22 +676,31 @@ export default function AdvocacyDecisionGame({
                   <DomainDiagnostic value={st.g2?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, domainClue: v } })} />
                   <RecallBlock id="g2_legitimacy" customOverride={recallOv.g2_legitimacy} state={st.recalls?.g2_legitimacy} readOnly={readOnly} soundOn={soundOn} onReward={triggerReward} onUpdate={(r) => patch({ recalls: { ...st.recalls, g2_legitimacy: r } })} />
                   <div className="sub">
-                    <b>Q2a (4 marks). Classify statements A–E and name the theory of multiple centres of organised power (for E).</b>
+                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <b>Q2a (4 marks). Classify statements A–E and name the theory of multiple centres of organised power (for E).</b>
+                      <span className="tag" style={{ marginRight: 0 }}>{g2Statements.filter((s) => st.g2?.statements?.[s.id]).length} / {g2Statements.length} done</span>
+                    </div>
                     <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
-                      {g2Statements.map((s) => (
-                        <div key={s.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{s.text}</div>
-                          <ChipRow
-                            seedKey={`${playerSeed}-${s.id}`}
-                            options={['Pragmatic legitimacy', 'Moral legitimacy', 'Cognitive concern', 'Conflates statutory licence & social legitimacy', 'Pluralism', 'Regulatory capture', 'Shareholder primacy']}
-                            value={st.g2?.statements?.[s.id] || ''}
-                            checked={st.g2?.checked}
-                            expected={s.expected}
-                            readOnly={readOnly}
-                            onSelect={(v) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [s.id]: v } } })}
-                          />
-                        </div>
-                      ))}
+                      {g2Statements.map((s, idx) => {
+                        const chosen = Boolean(st.g2?.statements?.[s.id]);
+                        return (
+                          <div key={s.id} className={`sb-item-card ${chosen ? 'is-answered' : ''}`} style={{ animationDelay: `${idx * 45}ms` }}>
+                            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{s.text}</div>
+                              {chosen && <span className="sb-pop-in" style={{ color: '#1b4d2e', fontWeight: 800, fontSize: 12 }}>✓</span>}
+                            </div>
+                            <ChipRow
+                              seedKey={`${playerSeed}-${s.id}`}
+                              options={['Pragmatic legitimacy', 'Moral legitimacy', 'Cognitive concern', 'Conflates statutory licence & social legitimacy', 'Pluralism', 'Regulatory capture', 'Shareholder primacy']}
+                              value={st.g2?.statements?.[s.id] || ''}
+                              checked={st.g2?.checked}
+                              expected={s.expected}
+                              readOnly={readOnly}
+                              onSelect={(v) => tapChip({ g2: { ...st.g2, statements: { ...(st.g2?.statements || {}), [s.id]: v } } })}
+                            />
+                          </div>
+                        );
+                      })}
                       <input type="text" disabled={readOnly} value={st.g2?.powerTheory || ''} onChange={(e) => patch({ g2: { ...st.g2, powerTheory: e.target.value } })} placeholder="Power theory for Statement E (multiple centres of organised power)..." style={{ width: '100%' }} />
                     </div>
                   </div>
@@ -1207,14 +1216,23 @@ export default function AdvocacyDecisionGame({
                   </p>
                   <DomainDiagnostic value={st.g12?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g12: { ...st.g12, domainClue: v } })} />
                   <div className="sub">
-                    <b>Q12a (4 marks). Match obligations A–F to the Ghanaian institutions and classify two as economic vs social regulation.</b>
+                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <b>Q12a (4 marks). Match obligations A–F to the Ghanaian institutions and classify two as economic vs social regulation.</b>
+                      <span className="tag" style={{ marginRight: 0 }}>{g12Regulators.filter((r) => st.g12?.regulators?.[r.id]).length} / {g12Regulators.length} matched</span>
+                    </div>
                     <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                      {g12Regulators.map((r) => (
-                        <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.issue}</div>
-                          <ChipRow seedKey={`${playerSeed}-${r.id}`} options={G12_REGULATORS.map((x) => x.expected)} value={st.g12?.regulators?.[r.id] || ''} checked={st.g12?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
-                        </div>
-                      ))}
+                      {g12Regulators.map((r, idx) => {
+                        const chosen = Boolean(st.g12?.regulators?.[r.id]);
+                        return (
+                          <div key={r.id} className={`sb-item-card ${chosen ? 'is-answered' : ''}`} style={{ animationDelay: `${idx * 45}ms` }}>
+                            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.issue}</div>
+                              {chosen && <span className="sb-pop-in" style={{ color: '#1b4d2e', fontWeight: 800, fontSize: 12 }}>✓</span>}
+                            </div>
+                            <ChipRow seedKey={`${playerSeed}-${r.id}`} options={G12_REGULATORS.map((x) => x.expected)} value={st.g12?.regulators?.[r.id] || ''} checked={st.g12?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
+                          </div>
+                        );
+                      })}
                       <input type="text" disabled={readOnly} value={st.g12?.regTypes || ''} onChange={(e) => patch({ g12: { ...st.g12, regTypes: e.target.value } })} placeholder="Classify two obligations as economic vs social regulation (e.g. excise=economic, EPA/FDA=social)..." />
                     </div>
                   </div>
