@@ -299,7 +299,6 @@ export default function AdvocacyDecisionGame({
   const [stageAnim, setStageAnim] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
   const [showModels, setShowModels] = useState(false);
-  const [showDossier, setShowDossier] = useState(false);
   const [streak, setStreak] = useState(0);
   const [xpToast, setXpToast] = useState(null);
   const [confettiBurst, setConfettiBurst] = useState(0);
@@ -415,9 +414,6 @@ export default function AdvocacyDecisionGame({
               <small style={{ display: 'block', fontSize: 10, letterSpacing: '0.06em', color: '#94a3b8' }}>SCORE ({evalRes.rawTotal}/210)</small>
               <strong style={{ fontSize: 22, color: '#34d399' }}>{evalRes.totalScore}%</strong>
             </div>
-            <button type="button" className="sb-hud-btn" onClick={() => setShowDossier((d) => !d)}>
-              {showDossier ? '📁 Hide Dossier' : '📁 Case Dossier'}
-            </button>
             <button
               type="button"
               className="sb-hud-btn"
@@ -461,39 +457,6 @@ export default function AdvocacyDecisionGame({
           </div>
         </div>
       </div>
-
-      {/* Collapsible Case Dossier Reference */}
-      {showDossier && (
-        <div className="card sb-pop-in" style={{ marginBottom: 0 }}>
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <h4 style={{ margin: 0 }}>📁 Case Dossier: Sheffield Brew’s Ghana Entry</h4>
-            <button type="button" className="btn light" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setShowDossier(false)}>Close</button>
-          </div>
-          <p style={{ margin: '0 0 10px', fontSize: 13.5, lineHeight: 1.55 }}>
-            Sheffield Brew Company Ltd (UK: £32m annual sales across Sheffield Gold Lager £12m, Steel City Ale £7m, Northern Hops IPA £9m, Sheffield Reserve Stout £4m) has conditionally launched a limited import/distributor pilot in Ghana and is considering contracted local packaging (<b>Packaging is Not Approved</b>). Scenario begins at end of Q2; Q3 evidence is revealed in Game 21.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead><tr><th style={{ textAlign: 'left', padding: 4 }}>Prior indicator</th><th style={{ textAlign: 'right', padding: 4 }}>Q1</th><th style={{ textAlign: 'right', padding: 4 }}>Q2</th></tr></thead>
-              <tbody>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Standardised product units</td><td style={{ textAlign: 'right', padding: 4 }}>100,000</td><td style={{ textAlign: 'right', padding: 4 }}>125,000</td></tr>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Net product sales (GH₵)</td><td style={{ textAlign: 'right', padding: 4 }}>1,500,000</td><td style={{ textAlign: 'right', padding: 4 }}>1,875,000</td></tr>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Total market volume</td><td style={{ textAlign: 'right', padding: 4 }}>5,000,000</td><td style={{ textAlign: 'right', padding: 4 }}>5,500,000</td></tr>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Total market value (GH₵)</td><td style={{ textAlign: 'right', padding: 4 }}>65,000,000</td><td style={{ textAlign: 'right', padding: 4 }}>71,500,000</td></tr>
-              </tbody>
-            </table>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead><tr><th style={{ textAlign: 'left', padding: 4 }}>Distinct budget / reserve</th><th style={{ textAlign: 'right', padding: 4 }}>GH₵</th></tr></thead>
-              <tbody>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Earlier marketing allocation</td><td style={{ textAlign: 'right', padding: 4 }}>5,000,000</td></tr>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>New governance/responsibility programme</td><td style={{ textAlign: 'right', padding: 4 }}>600,000</td></tr>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Separate emergency reserve</td><td style={{ textAlign: 'right', padding: 4 }}>300,000</td></tr>
-                <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 4 }}>Q2 trade accounts (170 retained)</td><td style={{ textAlign: 'right', padding: 4 }}>210 closing</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       <DecisionScene3D
         title="Sheffield Brew 3D Corporate Citizenship Stage"
