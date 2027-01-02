@@ -30,6 +30,7 @@ export default function CaseBriefingCard({
   onDownloadDoc,
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [showFullCase, setShowFullCase] = useState(false);
 
   const paragraphs = useMemo(() => {
     return String(intro || '')
@@ -37,6 +38,9 @@ export default function CaseBriefingCard({
       .map((p) => p.trim())
       .filter(Boolean);
   }, [intro]);
+
+  const overviewText = description || paragraphs[0] || '';
+  const detailParagraphs = description ? paragraphs : paragraphs.slice(1);
 
   const wordCount = useMemo(() => {
     const full = [description, intro].filter(Boolean).join(' ').trim();
@@ -87,21 +91,35 @@ export default function CaseBriefingCard({
           )}
 
           {/* Lead-in Summary */}
-          {description && (
-            <div className="sb-case-lead">
-              <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#1b4d2e', marginBottom: 4 }}>
-                Case Overview
+          {overviewText && (
+            <div className="sb-case-lead" style={{ marginBottom: detailParagraphs.length > 0 && showFullCase ? 14 : 0 }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#1b4d2e' }}>
+                  Case Overview
+                </div>
+                {detailParagraphs.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn light"
+                    onClick={() => setShowFullCase((v) => !v)}
+                    style={{ fontSize: 12, padding: '4px 11px', borderColor: '#1b4d2e', color: '#1b4d2e', fontWeight: 700 }}
+                  >
+                    {showFullCase
+                      ? '▾ Show Overview Only'
+                      : `📖 Read Full Case (${detailParagraphs.length} ${detailParagraphs.length === 1 ? 'section' : 'sections'})`}
+                  </button>
+                )}
               </div>
               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: 'var(--ink)' }}>
-                {renderHighlightedText(description)}
+                {renderHighlightedText(overviewText)}
               </p>
             </div>
           )}
 
-          {/* Structured Animated Case Paragraphs */}
-          {paragraphs.length > 0 && (
+          {/* Structured Animated Case Paragraphs (expanded on demand) */}
+          {detailParagraphs.length > 0 && showFullCase && (
             <div className="sb-case-sections">
-              {paragraphs.map((para, idx) => {
+              {detailParagraphs.map((para, idx) => {
                 const lines = para.split('\n');
                 const firstLine = lines[0]?.trim() || '';
                 const hasHeading =
@@ -115,7 +133,7 @@ export default function CaseBriefingCard({
                     className="sb-case-section"
                     style={{ animationDelay: `${Math.min(idx * 55, 330)}ms` }}
                   >
-                    {paragraphs.length > 1 && (
+                    {detailParagraphs.length > 1 && (
                       <div className="sb-case-num">{String(idx + 1).padStart(2, '0')}</div>
                     )}
                     <div style={{ flex: 1, minWidth: 0 }}>

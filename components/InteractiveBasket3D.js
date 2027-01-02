@@ -125,16 +125,17 @@ export default function InteractiveBasket3D({
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
-    // Build 3D Baskets in 1 or 2 staggered rows so labels never overlap
+    // Build 3D Baskets in 1 or 2 staggered rows so labels and baskets never overlap
     const basketMeshes = [];
     baskets.forEach((b, i) => {
       const inTwoRows = baskets.length > 4;
       const isBackRow = !inTwoRows || i < backCount;
       const rowCount = isBackRow ? backCount : baskets.length - backCount;
       const idxInRow = isBackRow ? i : i - backCount;
-      const rowSpread = Math.max(3.6, (rowCount - 1) * 3.4);
-      const x = rowCount === 1 ? 0 : -rowSpread / 2 + (idxInRow / (rowCount - 1)) * rowSpread;
-      const z = inTwoRows ? (isBackRow ? -3.4 : -1.2) : -2.2;
+      const rowSpread = Math.max(3.8, (rowCount - 1) * 3.6);
+      const staggerX = inTwoRows && rowCount === backCount ? (isBackRow ? -0.95 : 0.95) : 0;
+      const x = (rowCount === 1 ? 0 : -rowSpread / 2 + (idxInRow / (rowCount - 1)) * rowSpread) + staggerX;
+      const z = inTwoRows ? (isBackRow ? -4.3 : -1.0) : -2.2;
       const color = b.color || DEFAULT_BASKET_COLORS[i % DEFAULT_BASKET_COLORS.length];
 
       const group = new THREE.Group();
@@ -199,7 +200,7 @@ export default function InteractiveBasket3D({
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const homeX = (col - (cols - 1) / 2) * spacingX;
-      const homeZ = 0.8 + row * spacingZ;
+      const homeZ = (baskets.length > 4 ? 1.35 : 0.8) + row * spacingZ;
 
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(1.78, 0.56, 0.86),
