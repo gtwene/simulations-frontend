@@ -5,6 +5,7 @@ import AdvocacyReportCharts from './AdvocacyReportCharts';
 import AdvocacyModels from './AdvocacyModels';
 import DecisionScene3D from './DecisionScene3D';
 import InteractiveBasket3D from './InteractiveBasket3D';
+import CircularSequence from './CircularSequence';
 import {
   ADVOCACY_QUARTERS,
   ADVOCACY_UNITS,
@@ -586,7 +587,7 @@ export default function AdvocacyDecisionGame({
               />
             )}
 
-            <div key={`${st.stage}-${stageAnim}`} className="card sb-stage-enter" style={{ marginBottom: 0 }}>
+            <div key={`${st.stage}-${stageAnim}`} className="card sb-stage-enter" style={{ marginBottom: 0, padding: '16px 14px' }}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <span className="tag" style={{ marginRight: 0 }}>{activeQuarter.label} · {activeStageMeta.level}</span>
                 <div className="row" style={{ gap: 8 }}>
@@ -613,7 +614,7 @@ export default function AdvocacyDecisionGame({
                     <b>Q1a (3 marks). Explain its three original dimensions and how principles, processes and outcomes connect.</b>
                     <textarea rows={2} disabled={readOnly} value={st.recalls?.g1_anchor?.rationale || ''} onChange={(e) => patch({ recalls: { ...st.recalls, g1_anchor: { ...(st.recalls?.g1_anchor || {}), rationale: e.target.value } } })} placeholder="Dimensions (responsibilities, social issues, responsiveness) + Wood's principles–processes–outcomes..." style={{ width: '100%', marginTop: 8 }} />
                   </div>
-                  <div className="sub">
+                  <div className="sub" style={{ border: 'none', padding: 0, background: 'transparent' }}>
                     <b>Q1b (4 marks). Sort cards A–H into Market or Nonmarket components (3D Pick &amp; Drop), and identify one overlap.</b>
                     <div style={{ marginTop: 10 }}>
                       <InteractiveBasket3D
@@ -644,21 +645,22 @@ export default function AdvocacyDecisionGame({
                     <input type="text" disabled={readOnly} value={st.g1?.overlapNote || ''} onChange={(e) => patch({ g1: { ...st.g1, overlapNote: e.target.value } })} placeholder="Identify one overlap (e.g. Card C: employment has market exchange and worker rights/voice)..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <div className="sub">
-                    <b>Q1c (3 marks). Rank the five planning stages and explain why a profit-only approach is insufficient.</b>
-                    <div style={{ marginTop: 8 }}>
-                      <ChipRow
-                        options={[
-                          'Purpose → diagnosis → governance/options → implementation → outcomes/remedy',
-                          'Implementation → purpose → outcomes/remedy → diagnosis → governance/options',
-                          'Diagnosis → implementation → purpose → governance/options → outcomes/remedy',
-                        ]}
-                        value={st.g1?.sequence || ''}
-                        checked={st.g1?.checked}
-                        expected="Purpose → diagnosis → governance/options → implementation → outcomes/remedy"
-                        readOnly={readOnly}
-                        onSelect={(v) => tapChip({ g1: { ...st.g1, sequence: v } })}
-                      />
-                    </div>
+                    <b>Q1c (3 marks). Click the five planning stages in order to build the circular planning cycle, and explain why a profit-only approach is insufficient.</b>
+                    <CircularSequence
+                      seedKey={`${playerSeed}-q1c`}
+                      stages={[
+                        { id: 'purpose', short: 'Purpose', label: 'Establish responsibility & purpose' },
+                        { id: 'diagnosis', short: 'Diagnosis', label: 'Diagnose affected groups / issues' },
+                        { id: 'governance', short: 'Governance', label: 'Accountable governance & options' },
+                        { id: 'implementation', short: 'Implement', label: 'Implement and engage' },
+                        { id: 'outcomes', short: 'Outcomes', label: 'Assess results and remedy' },
+                      ]}
+                      expectedOrder={['purpose', 'diagnosis', 'governance', 'implementation', 'outcomes']}
+                      value={st.g1?.sequenceOrder || []}
+                      checked={st.g1?.checked}
+                      readOnly={readOnly}
+                      onChange={(nextOrder) => tapChip({ g1: { ...st.g1, sequenceOrder: nextOrder, sequence: nextOrder.join(' → ') } })}
+                    />
                     <textarea rows={2} disabled={readOnly} value={st.g1?.charterRationale || ''} onChange={(e) => patch({ g1: { ...st.g1, charterRationale: e.target.value } })} placeholder="In two sentences, explain why externalities, rights, and unequal power make profit-only insufficient..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <StageNav stage={1} readOnly={readOnly} onCheck={() => checkGame('g1', 'Game 1 Checked!')} onAdvance={() => advance(1)} />
@@ -811,7 +813,7 @@ export default function AdvocacyDecisionGame({
                     <b>Q4a (broader theory). Name the broader theory that includes those who can affect or are affected by the firm.</b>
                     <input type="text" disabled={readOnly} value={st.g4?.broaderTheory || ''} onChange={(e) => patch({ g4: { ...st.g4, broaderTheory: e.target.value } })} placeholder="e.g. Stakeholder theory (Freeman)..." style={{ width: '100%', marginTop: 8 }} />
                   </div>
-                  <div className="sub">
+                  <div className="sub" style={{ border: 'none', padding: 0, background: 'transparent' }}>
                     <b>Q4b (5 marks). Classify cards A–G in the 3D Pick &amp; Drop exercise into their salience types.</b>
                     <div style={{ marginTop: 10 }}>
                       <InteractiveBasket3D
