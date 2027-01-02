@@ -39,8 +39,8 @@ export default function CaseBriefingCard({
       .filter(Boolean);
   }, [intro]);
 
-  const overviewText = description || paragraphs[0] || '';
-  const detailParagraphs = description ? paragraphs : paragraphs.slice(1);
+  const overviewText = paragraphs[0] || description || '';
+  const detailParagraphs = paragraphs.length > 0 ? paragraphs.slice(1) : [];
 
   const wordCount = useMemo(() => {
     const full = [description, intro].filter(Boolean).join(' ').trim();
@@ -67,6 +67,9 @@ export default function CaseBriefingCard({
             )}
           </div>
           {title && <h3 style={{ margin: 0, color: '#fff', fontSize: 18 }}>{title}</h3>}
+          {description && paragraphs.length > 0 && (
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.4 }}>{description}</p>
+          )}
         </div>
         <button
           type="button"
