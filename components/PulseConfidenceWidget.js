@@ -1,6 +1,6 @@
 'use client';
 
-function GaugeCard({ label, icon, rawCount, total = 50, value, onChange, checked, expected, tol = 0.2, readOnly }) {
+export function GaugeCard({ label, icon, subtitle, rawCount, total = 50, value, onChange, checked, expected, tol = 0.2, readOnly }) {
   const parsed = parseFloat(String(value ?? '').replace(/,/g, '').replace(/%/g, ''));
   const hasVal = String(value ?? '').trim() !== '';
   const pct = Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 0;
@@ -65,7 +65,11 @@ function GaugeCard({ label, icon, rawCount, total = 50, value, onChange, checked
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0d2b45' }}>{label}</div>
           <div className="muted" style={{ fontSize: 12 }}>
-            <b>{rawCount}</b> / {total} favourable
+            {subtitle || (
+              <>
+                <b>{rawCount}</b> / {total} favourable
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -88,6 +92,27 @@ function GaugeCard({ label, icon, rawCount, total = 50, value, onChange, checked
         {isRight && <span style={{ color: '#10b981', fontWeight: 800 }}>✓</span>}
         {isWrong && <span style={{ color: '#ef4444', fontWeight: 800 }}>✗</span>}
       </div>
+    </div>
+  );
+}
+
+export function MetricGaugeGrid({ items = [], checked = false, readOnly = false }) {
+  return (
+    <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', marginTop: 8 }}>
+      {items.map((it) => (
+        <GaugeCard
+          key={it.key}
+          label={it.label}
+          icon={it.icon || '📊'}
+          subtitle={it.subtitle}
+          value={it.value}
+          expected={it.expected}
+          tol={it.tol ?? 0.2}
+          checked={checked}
+          readOnly={readOnly}
+          onChange={it.onChange}
+        />
+      ))}
     </div>
   );
 }

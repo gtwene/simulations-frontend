@@ -7,7 +7,7 @@ import DecisionScene3D from './DecisionScene3D';
 import InteractiveBasket3D from './InteractiveBasket3D';
 import CircularSequence from './CircularSequence';
 import StatementMatcher from './StatementMatcher';
-import PulseConfidenceWidget from './PulseConfidenceWidget';
+import PulseConfidenceWidget, { MetricGaugeGrid } from './PulseConfidenceWidget';
 import {
   ADVOCACY_QUARTERS,
   ADVOCACY_UNITS,
@@ -773,13 +773,26 @@ export default function AdvocacyDecisionGame({
                   </div>
                   <div className="sub">
                     <b>Q3c (3 marks). Match the four RDAP response styles and propose one outcome KPI (not an activity count).</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                      <div><small className="muted">Ignore concerns:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapIgnore || ''} checked={st.g3?.checked} expected="Reactive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapIgnore: v } })} /></div>
-                      <div><small className="muted">Do minimum to defend:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapMin || ''} checked={st.g3?.checked} expected="Defensive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapMin: v } })} /></div>
-                      <div><small className="muted">Recognise reasonable expectations:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapRec || ''} checked={st.g3?.checked} expected="Accommodative" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapRec: v } })} /></div>
-                      <div><small className="muted">Anticipate and prevent harm:</small><ChipRow options={['Reactive', 'Defensive', 'Accommodative', 'Proactive']} value={st.g3?.rdapAnt || ''} checked={st.g3?.checked} expected="Proactive" readOnly={readOnly} onSelect={(v) => tapChip({ g3: { ...st.g3, rdapAnt: v } })} /></div>
-                      <input type="text" disabled={readOnly} value={st.g3?.kpiSpec || ''} onChange={(e) => patch({ g3: { ...st.g3, kpiSpec: e.target.value } })} placeholder="Outcome KPI (e.g. % verified remedies among closed cases, scope & owner)..." />
-                    </div>
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q3c`}
+                      statements={[
+                        { id: 'rdapIgnore', text: 'A. Ignore stakeholder & societal concerns', expected: 'Reactive' },
+                        { id: 'rdapMin', text: 'B. Do the bare minimum to defend against pressure', expected: 'Defensive' },
+                        { id: 'rdapRec', text: 'C. Recognise reasonable expectations & adapt', expected: 'Accommodative' },
+                        { id: 'rdapAnt', text: 'D. Anticipate & prevent harm before legal enforcement', expected: 'Proactive' },
+                      ]}
+                      theories={['Reactive', 'Defensive', 'Accommodative', 'Proactive']}
+                      value={{
+                        rdapIgnore: st.g3?.rdapIgnore || '',
+                        rdapMin: st.g3?.rdapMin || '',
+                        rdapRec: st.g3?.rdapRec || '',
+                        rdapAnt: st.g3?.rdapAnt || '',
+                      }}
+                      checked={st.g3?.checked}
+                      readOnly={readOnly}
+                      onAssign={(key, val) => tapChip({ g3: { ...st.g3, [key]: val } })}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g3?.kpiSpec || ''} onChange={(e) => patch({ g3: { ...st.g3, kpiSpec: e.target.value } })} placeholder="Outcome KPI (e.g. % verified remedies among closed cases, scope & owner)..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <StageNav stage={3} readOnly={readOnly} onBack={() => goToStage(2)} onCheck={() => checkGame('g3', 'Game 3 Checked!')} onAdvance={() => advance(3)} />
                 </div>
@@ -862,14 +875,15 @@ export default function AdvocacyDecisionGame({
                   </div>
                   <div className="sub">
                     <b>Q5b (5 marks). Complete the RACI matrix (Q=Quality, CM=Country Manager, PA=Public Affairs, C=Compliance, P=Procurement, B=Conflict-free Board).</b>
-                    <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                      {G5_RACI_ROWS.map((r) => (
-                        <div key={r.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8 }}>{r.decision}</div>
-                          <ChipRow seedKey={`${playerSeed}-${r.id}`} options={[...G5_RACI_ROWS.map((x) => x.expected), 'Sales (A) / Q (R) / CM (C)']} value={st.g5?.raci?.[r.id] || ''} checked={st.g5?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [r.id]: v } } })} />
-                        </div>
-                      ))}
-                    </div>
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q5b`}
+                      statements={G5_RACI_ROWS.map((r) => ({ id: r.id, text: r.decision, expected: r.expected }))}
+                      theories={[...G5_RACI_ROWS.map((x) => x.expected), 'Sales (A) / Q (R) / CM (C)']}
+                      value={st.g5?.raci || {}}
+                      checked={st.g5?.checked}
+                      readOnly={readOnly}
+                      onAssign={(rId, val) => tapChip({ g5: { ...st.g5, raci: { ...(st.g5?.raci || {}), [rId]: val } } })}
+                    />
                   </div>
                   <div className="sub">
                     <b>Q5c (3 marks). Select the governance intervention and explain Board oversight vs operational accountability.</b>
@@ -903,14 +917,15 @@ export default function AdvocacyDecisionGame({
                   <div className="sub">
                     <b>Q6a (4 marks). Name the four-part nonmarket lens and classify inbox cards A–D.</b>
                     <input type="text" disabled={readOnly} value={st.g6?.lensName || ''} onChange={(e) => patch({ g6: { ...st.g6, lensName: e.target.value } })} placeholder="Name the four-part lens (e.g. 4Is)..." style={{ width: '100%', margin: '8px 0 10px' }} />
-                    <div style={{ display: 'grid', gap: 8 }}>
-                      {G6_INBOX_CARDS.map((c) => (
-                        <div key={c.id} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>{c.text}</div>
-                          <ChipRow options={['Issues', 'Interests', 'Institutions', 'Information']} value={st.g6?.inbox?.[c.id] || ''} checked={st.g6?.checked} expected={c.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g6: { ...st.g6, inbox: { ...(st.g6?.inbox || {}), [c.id]: v } } })} />
-                        </div>
-                      ))}
-                    </div>
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q6a`}
+                      statements={G6_INBOX_CARDS}
+                      theories={['Issues', 'Interests', 'Institutions', 'Information']}
+                      value={st.g6?.inbox || {}}
+                      checked={st.g6?.checked}
+                      readOnly={readOnly}
+                      onAssign={(cId, val) => tapChip({ g6: { ...st.g6, inbox: { ...(st.g6?.inbox || {}), [cId]: val } } })}
+                    />
                   </div>
                   <div className="sub">
                     <b>Q6b (3 marks). Select the strongest ethical performance objective and justify why.</b>
@@ -1070,9 +1085,22 @@ export default function AdvocacyDecisionGame({
                   {(st.g9?.stage2Committed || readOnly) && (
                     <>
                       <div className="sub sb-pop-in">
-                        <b>Q9b (3 marks). Stage 3 — Draft a reply to the junior employee and order the reporting actions.</b>
+                        <b>Q9b (3 marks). Stage 3 — Draft a reply to the junior employee and build the reporting action circle in order.</b>
                         <textarea rows={2} disabled={readOnly} value={st.g9?.employeeReply || ''} onChange={(e) => patch({ g9: { ...st.g9, employeeReply: e.target.value } })} placeholder="Empathetic reply confirming non-retaliation, independent reporting route & confidentiality within lawful limits..." style={{ width: '100%', marginTop: 8 }} />
-                        <input type="text" disabled={readOnly} value={st.g9?.sequenceOrder || ''} onChange={(e) => patch({ g9: { ...st.g9, sequenceOrder: e.target.value } })} placeholder="Sequence: Protected report → Preserve evidence → Independent review → Corrective action/referral" style={{ width: '100%', marginTop: 8 }} />
+                        <CircularSequence
+                          seedKey={`${playerSeed}-q9b`}
+                          stages={[
+                            { id: 'report', short: 'Protected Report', label: 'Protected confidential report' },
+                            { id: 'preserve', short: 'Preserve Evidence', label: 'Safe preservation of evidence' },
+                            { id: 'review', short: 'Indep. Review', label: 'Independent review' },
+                            { id: 'remedy', short: 'Corrective Action', label: 'Corrective action / referral' },
+                          ]}
+                          expectedOrder={['report', 'preserve', 'review', 'remedy']}
+                          value={st.g9?.sequenceArr || []}
+                          checked={st.g9?.checked}
+                          readOnly={readOnly}
+                          onChange={(nextArr) => tapChip({ g9: { ...st.g9, sequenceArr: nextArr, sequenceOrder: nextArr.join(' → ') } })}
+                        />
                       </div>
                       <div className="sub sb-pop-in">
                         <b>Q9c (3 marks). Stage 4 — Select leadership model, contrast immoral vs amoral, and redesign speed-only incentives.</b>
@@ -1094,14 +1122,32 @@ export default function AdvocacyDecisionGame({
                   <DomainDiagnostic value={st.g10?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, domainClue: v } })} />
                   <div className="sub">
                     <b>Q10a (4 marks). Calculate the three proportions (%) and assign processing status to each group.</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                      <NumField label="Documented permission (%)" value={st.g10?.pctDoc} placeholder="0.00%" checked={st.g10?.checked} expected={80} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctDoc: v } })} />
-                      <ChipRow options={['Eligible subject to checks', 'Hold pending basis/evidence', 'Suppress for this purpose']} value={st.g10?.docStatus || ''} checked={st.g10?.checked} expected="Eligible subject to checks" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, docStatus: v } })} />
-                      <NumField label="Evidence missing (%)" value={st.g10?.pctMissing} placeholder="0.00%" checked={st.g10?.checked} expected={12.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctMissing: v } })} />
-                      <ChipRow options={['Eligible subject to checks', 'Hold pending basis/evidence', 'Suppress for this purpose']} value={st.g10?.missingStatus || ''} checked={st.g10?.checked} expected="Hold pending basis/evidence" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, missingStatus: v } })} />
-                      <NumField label="Permission withdrawn (%)" value={st.g10?.pctWithdrawn} placeholder="0.00%" checked={st.g10?.checked} expected={7.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g10: { ...st.g10, pctWithdrawn: v } })} />
-                      <ChipRow options={['Eligible subject to checks', 'Hold pending basis/evidence', 'Suppress for this purpose']} value={st.g10?.withdrawnStatus || ''} checked={st.g10?.checked} expected="Suppress for this purpose" readOnly={readOnly} onSelect={(v) => tapChip({ g10: { ...st.g10, withdrawnStatus: v } })} />
-                    </div>
+                    <MetricGaugeGrid
+                      checked={st.g10?.checked}
+                      readOnly={readOnly}
+                      items={[
+                        { key: 'pctDoc', label: 'Documented permission (%)', icon: '✅', subtitle: '9,600 / 12,000 records', value: st.g10?.pctDoc, expected: 80, onChange: (v) => patch({ g10: { ...st.g10, pctDoc: v } }) },
+                        { key: 'pctMissing', label: 'Evidence missing (%)', icon: '⚠️', subtitle: '1,500 / 12,000 records', value: st.g10?.pctMissing, expected: 12.5, onChange: (v) => patch({ g10: { ...st.g10, pctMissing: v } }) },
+                        { key: 'pctWithdrawn', label: 'Permission withdrawn (%)', icon: '🚫', subtitle: '900 / 12,000 records', value: st.g10?.pctWithdrawn, expected: 7.5, onChange: (v) => patch({ g10: { ...st.g10, pctWithdrawn: v } }) },
+                      ]}
+                    />
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q10a`}
+                      statements={[
+                        { id: 'docStatus', text: 'A. Documented permission (9,600 records)', expected: 'Eligible subject to checks' },
+                        { id: 'missingStatus', text: 'B. Evidence missing (1,500 records)', expected: 'Hold pending basis/evidence' },
+                        { id: 'withdrawnStatus', text: 'C. Permission withdrawn (900 records)', expected: 'Suppress for this purpose' },
+                      ]}
+                      theories={['Eligible subject to checks', 'Hold pending basis/evidence', 'Suppress for this purpose']}
+                      value={{
+                        docStatus: st.g10?.docStatus || '',
+                        missingStatus: st.g10?.missingStatus || '',
+                        withdrawnStatus: st.g10?.withdrawnStatus || '',
+                      }}
+                      checked={st.g10?.checked}
+                      readOnly={readOnly}
+                      onAssign={(key, val) => tapChip({ g10: { ...st.g10, [key]: val } })}
+                    />
                   </div>
                   <div className="sub">
                     <b>Q10b (3 marks). Select the defensible package and explain two privacy/fairness principles.</b>
@@ -1147,15 +1193,16 @@ export default function AdvocacyDecisionGame({
                   </div>
                   <div className="sub">
                     <b>Q11b (3 marks). Classify supplier evidence cards A–D and explain why a signed code or audit is not full proof.</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                      {G11_SUPPLIER_CARDS.map((c) => (
-                        <div key={c.id} style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--line)' }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{c.text}</div>
-                          <ChipRow options={['Uncertain', 'Verified within scope', 'Uncertain / Red flag', 'Red flag requiring escalation']} value={st.g11?.cards?.[c.id] || ''} checked={st.g11?.checked} expected={c.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g11: { ...st.g11, cards: { ...(st.g11?.cards || {}), [c.id]: v } } })} />
-                        </div>
-                      ))}
-                      <input type="text" disabled={readOnly} value={st.g11?.evidenceRationale || ''} onChange={(e) => patch({ g11: { ...st.g11, evidenceRationale: e.target.value } })} placeholder="Why a signed code/audit alone is insufficient..." />
-                    </div>
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q11b`}
+                      statements={G11_SUPPLIER_CARDS}
+                      theories={['Uncertain', 'Verified within scope', 'Uncertain / Red flag', 'Red flag requiring escalation']}
+                      value={st.g11?.cards || {}}
+                      checked={st.g11?.checked}
+                      readOnly={readOnly}
+                      onAssign={(cId, val) => tapChip({ g11: { ...st.g11, cards: { ...(st.g11?.cards || {}), [cId]: val } } })}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g11?.evidenceRationale || ''} onChange={(e) => patch({ g11: { ...st.g11, evidenceRationale: e.target.value } })} placeholder="Why a signed code/audit alone is insufficient..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <div className="sub">
                     <b>Q11c (4 marks). Select the response, record Supplier Approval Status, and state the award requirement &amp; follow-up/exit rule.</b>
@@ -1191,25 +1238,17 @@ export default function AdvocacyDecisionGame({
                   </p>
                   <DomainDiagnostic value={st.g12?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g12: { ...st.g12, domainClue: v } })} />
                   <div className="sub">
-                    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <b>Q12a (4 marks). Match obligations A–F to the Ghanaian institutions and classify two as economic vs social regulation.</b>
-                      <span className="tag" style={{ marginRight: 0 }}>{g12Regulators.filter((r) => st.g12?.regulators?.[r.id]).length} / {g12Regulators.length} matched</span>
-                    </div>
-                    <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-                      {g12Regulators.map((r, idx) => {
-                        const chosen = Boolean(st.g12?.regulators?.[r.id]);
-                        return (
-                          <div key={r.id} className={`sb-item-card ${chosen ? 'is-answered' : ''}`} style={{ animationDelay: `${idx * 45}ms` }}>
-                            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.issue}</div>
-                              {chosen && <span className="sb-pop-in" style={{ color: '#1b4d2e', fontWeight: 800, fontSize: 12 }}>✓</span>}
-                            </div>
-                            <ChipRow seedKey={`${playerSeed}-${r.id}`} options={G12_REGULATORS.map((x) => x.expected)} value={st.g12?.regulators?.[r.id] || ''} checked={st.g12?.checked} expected={r.expected} readOnly={readOnly} onSelect={(v) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [r.id]: v } } })} />
-                          </div>
-                        );
-                      })}
-                      <input type="text" disabled={readOnly} value={st.g12?.regTypes || ''} onChange={(e) => patch({ g12: { ...st.g12, regTypes: e.target.value } })} placeholder="Classify two obligations as economic vs social regulation (e.g. excise=economic, EPA/FDA=social)..." />
-                    </div>
+                    <b>Q12a (4 marks). Match obligations A–F to the Ghanaian institutions and classify two as economic vs social regulation.</b>
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q12a`}
+                      statements={g12Regulators.map((r) => ({ id: r.id, text: r.issue, expected: r.expected }))}
+                      theories={G12_REGULATORS.map((x) => x.expected)}
+                      value={st.g12?.regulators || {}}
+                      checked={st.g12?.checked}
+                      readOnly={readOnly}
+                      onAssign={(rId, val) => tapChip({ g12: { ...st.g12, regulators: { ...(st.g12?.regulators || {}), [rId]: val } } })}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g12?.regTypes || ''} onChange={(e) => patch({ g12: { ...st.g12, regTypes: e.target.value } })} placeholder="Classify two obligations as economic vs social regulation (e.g. excise=economic, EPA/FDA=social)..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <div className="sub">
                     <b>Q12b (3 marks). Approvals tracker — record status for Environmental &amp; Technical approvals and scope note.</b>
@@ -1289,21 +1328,38 @@ export default function AdvocacyDecisionGame({
                   <DomainDiagnostic value={st.g14?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, domainClue: v } })} />
                   <div className="sub">
                     <b>Q14a (3 marks). Calculate the three proportions (%) and name the concept describing unequal knowledge between seller and consumer.</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                      <NumField label="Verified (%)" value={st.g14?.pctVerified} placeholder="0.00%" checked={st.g14?.checked} expected={75} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctVerified: v } })} />
-                      <NumField label="Incomplete evidence (%)" value={st.g14?.pctIncomplete} placeholder="0.00%" checked={st.g14?.checked} expected={17.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctIncomplete: v } })} />
-                      <NumField label="Misleading/unsupported (%)" value={st.g14?.pctMisleading} placeholder="0.00%" checked={st.g14?.checked} expected={7.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g14: { ...st.g14, pctMisleading: v } })} />
-                      <input type="text" disabled={readOnly} value={st.g14?.conceptTerm || ''} onChange={(e) => patch({ g14: { ...st.g14, conceptTerm: e.target.value } })} placeholder="Concept for unequal seller–consumer knowledge..." />
-                    </div>
+                    <MetricGaugeGrid
+                      checked={st.g14?.checked}
+                      readOnly={readOnly}
+                      items={[
+                        { key: 'pctVerified', label: 'Verified (%)', icon: '✅', subtitle: '150 / 200 items', value: st.g14?.pctVerified, expected: 75, onChange: (v) => patch({ g14: { ...st.g14, pctVerified: v } }) },
+                        { key: 'pctIncomplete', label: 'Incomplete evidence (%)', icon: '⚠️', subtitle: '35 / 200 items', value: st.g14?.pctIncomplete, expected: 17.5, onChange: (v) => patch({ g14: { ...st.g14, pctIncomplete: v } }) },
+                        { key: 'pctMisleading', label: 'Misleading / unsupported (%)', icon: '🚨', subtitle: '15 / 200 items', value: st.g14?.pctMisleading, expected: 7.5, onChange: (v) => patch({ g14: { ...st.g14, pctMisleading: v } }) },
+                      ]}
+                    />
+                    <input type="text" disabled={readOnly} value={st.g14?.conceptTerm || ''} onChange={(e) => patch({ g14: { ...st.g14, conceptTerm: e.target.value } })} placeholder="Concept for unequal seller–consumer knowledge..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <div className="sub">
                     <b>Q14b (4 marks). Triage records A–D and explain why a high verified rate cannot excuse misleading items.</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                      <div><small className="muted">A. Verified item:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageA || ''} checked={st.g14?.checked} expected="Maintain subject to approval" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageA: v } })} /></div>
-                      <div><small className="muted">B. Missing evidence item:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageB || ''} checked={st.g14?.checked} expected="Hold / verify" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageB: v } })} /></div>
-                      <div><small className="muted">C. Known misleading claim:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageC || ''} checked={st.g14?.checked} expected="Remove / correct immediately & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageC: v } })} /></div>
-                      <div><small className="muted">D. Omitted mandatory warning:</small><ChipRow options={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']} value={st.g14?.triageD || ''} checked={st.g14?.checked} expected="Remove / correct immediately & escalate" readOnly={readOnly} onSelect={(v) => tapChip({ g14: { ...st.g14, triageD: v } })} /></div>
-                    </div>
+                    <StatementMatcher
+                      seedKey={`${playerSeed}-q14b`}
+                      statements={[
+                        { id: 'triageA', text: 'A. Verified item', expected: 'Maintain subject to approval' },
+                        { id: 'triageB', text: 'B. Missing evidence item', expected: 'Hold / verify' },
+                        { id: 'triageC', text: 'C. Known misleading claim', expected: 'Remove / correct immediately & escalate' },
+                        { id: 'triageD', text: 'D. Omitted mandatory warning', expected: 'Remove / correct immediately & escalate' },
+                      ]}
+                      theories={['Maintain subject to approval', 'Hold / verify', 'Remove / correct immediately & escalate']}
+                      value={{
+                        triageA: st.g14?.triageA || '',
+                        triageB: st.g14?.triageB || '',
+                        triageC: st.g14?.triageC || '',
+                        triageD: st.g14?.triageD || '',
+                      }}
+                      checked={st.g14?.checked}
+                      readOnly={readOnly}
+                      onAssign={(key, val) => tapChip({ g14: { ...st.g14, [key]: val } })}
+                    />
                   </div>
                   <div className="sub">
                     <b>Q14c (3 marks). Draft a neutral corrective notice (non-promotional) and an audit &amp; remedy rule.</b>
@@ -1349,10 +1405,16 @@ export default function AdvocacyDecisionGame({
                     <>
                       <div className="sub sb-pop-in">
                         <b>Q15b (5 marks). Stage 2 Checkpoint — At review, 6,600 shipped units are physically recovered and 1,100 confirmed quarantined at trade accounts. Costs: GH₵140,000 mobilisation + GH₵6 × 8,800 shipped + GH₵35,000 support.</b>
+                        <MetricGaugeGrid
+                          checked={st.g15?.checked}
+                          readOnly={readOnly}
+                          items={[
+                            { key: 'pctRecovered', label: 'Shipped physically recovered (%)', icon: '📦', subtitle: '6,600 / 8,800 shipped', value: st.g15?.pctRecovered, expected: 75, onChange: (v) => patch({ g15: { ...st.g15, pctRecovered: v } }) },
+                            { key: 'pctShippedAccounted', label: 'Shipped accounted-for (%)', icon: '🔍', subtitle: '7,700 / 8,800 shipped', value: st.g15?.pctShippedAccounted, expected: 87.5, onChange: (v) => patch({ g15: { ...st.g15, pctShippedAccounted: v } }) },
+                            { key: 'pctBatchAccounted', label: 'Total batch accounted-for (%)', icon: '🏭', subtitle: '10,900 / 12,000 total', value: st.g15?.pctBatchAccounted, expected: 90.83, onChange: (v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } }) },
+                          ]}
+                        />
                         <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-                          <NumField label="Physically recovered share of shipped units (%)" value={st.g15?.pctRecovered} placeholder="0.00%" checked={st.g15?.checked} expected={75} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctRecovered: v } })} />
-                          <NumField label="Accounted-for share of shipped units (%)" value={st.g15?.pctShippedAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={87.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctShippedAccounted: v } })} />
-                          <NumField label="Total batch accounted-for share (%)" value={st.g15?.pctBatchAccounted} placeholder="0.00%" checked={st.g15?.checked} expected={90.83} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, pctBatchAccounted: v } })} />
                           <NumField label="Unaccounted units remaining" value={st.g15?.unaccounted} placeholder="0" checked={st.g15?.checked} expected={1100} tol={5} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, unaccounted: v } })} />
                           <NumField label="Total emergency provision (GH₵)" value={st.g15?.emergencyCost} placeholder="0" checked={st.g15?.checked} expected={227800} tol={100} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, emergencyCost: v } })} />
                           <NumField label="Remaining emergency reserve (GH₵)" value={st.g15?.remainingReserve} placeholder="0" checked={st.g15?.checked} expected={72200} tol={100} readOnly={readOnly} onChange={(v) => patch({ g15: { ...st.g15, remainingReserve: v } })} />
@@ -1415,12 +1477,18 @@ export default function AdvocacyDecisionGame({
                   <DomainDiagnostic value={st.g17?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, domainClue: v } })} />
                   <div className="sub">
                     <b>Q17a (4 marks). Calculate all 5 grievance register indicators.</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                      <NumField label="Closing backlog" value={st.g17?.backlog} placeholder="0" checked={st.g17?.checked} expected={16} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
-                      <NumField label="Closure rate of all available cases (%)" value={st.g17?.closureRate} placeholder="0.00%" checked={st.g17?.checked} expected={60} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, closureRate: v } })} />
-                      <NumField label="Verified remedy rate among closed cases (%)" value={st.g17?.verifiedRemedyRate} placeholder="0.00%" checked={st.g17?.checked} expected={75} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } })} />
-                      <NumField label="Verified remedy share of all available cases (%)" value={st.g17?.verifiedRemedyTotalRate} placeholder="0.00%" checked={st.g17?.checked} expected={45} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, verifiedRemedyTotalRate: v } })} />
-                      <NumField label="Timely acknowledgement rate (%)" value={st.g17?.ackRate} placeholder="0.00%" checked={st.g17?.checked} expected={80} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, ackRate: v } })} />
+                    <MetricGaugeGrid
+                      checked={st.g17?.checked}
+                      readOnly={readOnly}
+                      items={[
+                        { key: 'closureRate', label: 'Closure rate (%)', icon: '📂', subtitle: '24 / 40 available cases', value: st.g17?.closureRate, expected: 60, onChange: (v) => patch({ g17: { ...st.g17, closureRate: v } }) },
+                        { key: 'verifiedRemedyRate', label: 'Verified remedy of closed (%)', icon: '🤝', subtitle: '18 / 24 closed cases', value: st.g17?.verifiedRemedyRate, expected: 75, onChange: (v) => patch({ g17: { ...st.g17, verifiedRemedyRate: v } }) },
+                        { key: 'verifiedRemedyTotalRate', label: 'Verified remedy of all (%)', icon: '⚖️', subtitle: '18 / 40 available cases', value: st.g17?.verifiedRemedyTotalRate, expected: 45, onChange: (v) => patch({ g17: { ...st.g17, verifiedRemedyTotalRate: v } }) },
+                        { key: 'ackRate', label: 'Timely acknowledgement (%)', icon: '⏱️', subtitle: '32 / 40 cases', value: st.g17?.ackRate, expected: 80, onChange: (v) => patch({ g17: { ...st.g17, ackRate: v } }) },
+                      ]}
+                    />
+                    <div style={{ marginTop: 10 }}>
+                      <NumField label="Closing backlog (unresolved cases)" value={st.g17?.backlog} placeholder="0" checked={st.g17?.checked} expected={16} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g17: { ...st.g17, backlog: v } })} />
                     </div>
                   </div>
                   <div className="sub">
@@ -1500,28 +1568,36 @@ export default function AdvocacyDecisionGame({
                   <DomainDiagnostic value={st.g19?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, domainClue: v } })} />
                   <div className="sub">
                     <b>Q19a (4 marks). Calculate all 4 OHS indicators.</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                    <MetricGaugeGrid
+                      checked={st.g19?.checked}
+                      readOnly={readOnly}
+                      items={[
+                        { key: 'trainingRate', label: 'Safety training completion (%)', icon: '🦺', subtitle: '72 / 84 direct employees', value: st.g19?.trainingRate, expected: 85.71, onChange: (v) => patch({ g19: { ...st.g19, trainingRate: v } }) },
+                        { key: 'nearMissIncrease', label: 'Near-miss increase (%)', icon: '📈', subtitle: '12 → 22 reports', value: st.g19?.nearMissIncrease, expected: 83.33, onChange: (v) => patch({ g19: { ...st.g19, nearMissIncrease: v } }) },
+                      ]}
+                    />
+                    <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
                       <NumField label="Recordable incident rate (per 200,000 hours)" value={st.g19?.incidentRate} placeholder="0.00" checked={st.g19?.checked} expected={3.75} tol={0.1} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, incidentRate: v } })} />
-                      <NumField label="Near-miss report relative increase (%)" value={st.g19?.nearMissIncrease} placeholder="0.00%" checked={st.g19?.checked} expected={83.33} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, nearMissIncrease: v } })} />
-                      <NumField label="Safety training completion rate (%)" value={st.g19?.trainingRate} placeholder="0.00%" checked={st.g19?.checked} expected={85.71} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, trainingRate: v } })} />
                       <NumField label="Direct employees still untrained" value={st.g19?.untrainedCount} placeholder="0" checked={st.g19?.checked} expected={12} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g19: { ...st.g19, untrainedCount: v } })} />
                     </div>
                   </div>
                   <div className="sub">
-                    <b>Q19b (3 marks). Order the Hierarchy of Controls and interpret the increase in near-miss reporting.</b>
-                    <ChipRow
-                      options={[
-                        'Elimination/substitution → engineering → administrative → PPE',
-                        'PPE → administrative → engineering → elimination/substitution',
-                        'Administrative → PPE → engineering → elimination/substitution',
+                    <b>Q19b (3 marks). Click to build the Hierarchy of Controls circle (preferred → last resort) and interpret near-miss reporting.</b>
+                    <CircularSequence
+                      seedKey={`${playerSeed}-q19b`}
+                      stages={[
+                        { id: 'elim', short: 'Eliminate / Sub.', label: 'Elimination / substitution' },
+                        { id: 'eng', short: 'Engineering', label: 'Engineering controls' },
+                        { id: 'admin', short: 'Administrative', label: 'Administrative controls' },
+                        { id: 'ppe', short: 'PPE', label: 'Personal protective equipment (PPE)' },
                       ]}
-                      value={st.g19?.hierarchyOrder || ''}
+                      expectedOrder={['elim', 'eng', 'admin', 'ppe']}
+                      value={st.g19?.hierarchyArr || []}
                       checked={st.g19?.checked}
-                      expected="Elimination/substitution → engineering → administrative → PPE"
                       readOnly={readOnly}
-                      onSelect={(v) => tapChip({ g19: { ...st.g19, hierarchyOrder: v } })}
+                      onChange={(nextArr) => tapChip({ g19: { ...st.g19, hierarchyArr: nextArr, hierarchyOrder: nextArr.join(' → ') } })}
                     />
-                    <input type="text" disabled={readOnly} value={st.g19?.nearMissInterp || ''} onChange={(e) => patch({ g19: { ...st.g19, nearMissInterp: e.target.value } })} placeholder="Why higher near-miss reports may reflect improved reporting culture rather than increased hazard..." style={{ width: '100%', marginTop: 8 }} />
+                    <input type="text" disabled={readOnly} value={st.g19?.nearMissInterp || ''} onChange={(e) => patch({ g19: { ...st.g19, nearMissInterp: e.target.value } })} placeholder="Why higher near-miss reports may reflect improved reporting culture rather than increased hazard..." style={{ width: '100%', marginTop: 10 }} />
                   </div>
                   <div className="sub">
                     <b>Q19c (3 marks). Select the monitoring action and specify a mandatory stop-work or training requirement.</b>
@@ -1552,11 +1628,17 @@ export default function AdvocacyDecisionGame({
                   <DomainDiagnostic value={st.g20?.domainClue} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, domainClue: v } })} />
                   <div className="sub">
                     <b>Q20a (4 marks). Calculate women’s &amp; men’s selection rates (%), percentage-point gap, and lower-to-higher selection ratio (%).</b>
-                    <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                      <NumField label="Women selection rate (%)" value={st.g20?.womenRate} placeholder="0.00%" checked={st.g20?.checked} expected={5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, womenRate: v } })} />
-                      <NumField label="Men selection rate (%)" value={st.g20?.menRate} placeholder="0.00%" checked={st.g20?.checked} expected={22.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, menRate: v } })} />
+                    <MetricGaugeGrid
+                      checked={st.g20?.checked}
+                      readOnly={readOnly}
+                      items={[
+                        { key: 'womenRate', label: 'Women selection rate (%)', icon: '👩', subtitle: '3 / 60 eligible', value: st.g20?.womenRate, expected: 5, onChange: (v) => patch({ g20: { ...st.g20, womenRate: v } }) },
+                        { key: 'menRate', label: 'Men selection rate (%)', icon: '👨', subtitle: '9 / 40 eligible', value: st.g20?.menRate, expected: 22.5, onChange: (v) => patch({ g20: { ...st.g20, menRate: v } }) },
+                        { key: 'selectionRatio', label: 'Lower-to-higher ratio (%)', icon: '⚖️', subtitle: 'Adverse impact check', value: st.g20?.selectionRatio, expected: 22.22, onChange: (v) => patch({ g20: { ...st.g20, selectionRatio: v } }) },
+                      ]}
+                    />
+                    <div style={{ marginTop: 10 }}>
                       <NumField label="Selection gap (percentage points)" value={st.g20?.gapPp} placeholder="0.00" checked={st.g20?.checked} expected={17.5} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, gapPp: v } })} />
-                      <NumField label="Lower-to-higher selection ratio (%)" value={st.g20?.selectionRatio} placeholder="0.00%" checked={st.g20?.checked} expected={22.22} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g20: { ...st.g20, selectionRatio: v } })} />
                     </div>
                   </div>
                   <div className="sub">
@@ -1604,21 +1686,18 @@ export default function AdvocacyDecisionGame({
                   ) : (
                     <>
                       <div className="sub sb-pop-in">
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginBottom: 10 }}>
-                          <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Q3 Panel</th><th style={{ textAlign: 'right', padding: 5 }}>Favourable / 50</th></tr></thead>
-                          <tbody>
-                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Workers</td><td style={{ textAlign: 'right', padding: 5 }}>35</td></tr>
-                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Residents</td><td style={{ textAlign: 'right', padding: 5 }}>30</td></tr>
-                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Retailers</td><td style={{ textAlign: 'right', padding: 5 }}>38</td></tr>
-                            <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Public-interest participants</td><td style={{ textAlign: 'right', padding: 5 }}>31</td></tr>
-                          </tbody>
-                        </table>
                         <b>Q21a (3 marks). Calculate Q3 rates, compare against Q2 (57%, 32 pp gap), and reconcile programme &amp; reserve balances.</b>
-                        <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                          <NumField label="Workers Q3 (%)" value={st.g21?.empConf} placeholder="0.00%" checked={st.g21?.checked} expected={70} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, empConf: v } })} />
-                          <NumField label="Residents Q3 (%)" value={st.g21?.resConf} placeholder="0.00%" checked={st.g21?.checked} expected={60} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, resConf: v } })} />
-                          <NumField label="Retailers Q3 (%)" value={st.g21?.retConf} placeholder="0.00%" checked={st.g21?.checked} expected={76} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, retConf: v } })} />
-                          <NumField label="Public-interest Q3 (%)" value={st.g21?.pubConf} placeholder="0.00%" checked={st.g21?.checked} expected={62} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, pubConf: v } })} />
+                        <MetricGaugeGrid
+                          checked={st.g21?.checked}
+                          readOnly={readOnly}
+                          items={[
+                            { key: 'empConf', label: 'Workers Q3 (%)', icon: '👷', subtitle: '35 / 50 favourable', value: st.g21?.empConf, expected: 70, onChange: (v) => patch({ g21: { ...st.g21, empConf: v } }) },
+                            { key: 'resConf', label: 'Residents Q3 (%)', icon: '🏘️', subtitle: '30 / 50 favourable', value: st.g21?.resConf, expected: 60, onChange: (v) => patch({ g21: { ...st.g21, resConf: v } }) },
+                            { key: 'retConf', label: 'Retailers Q3 (%)', icon: '🏪', subtitle: '38 / 50 favourable', value: st.g21?.retConf, expected: 76, onChange: (v) => patch({ g21: { ...st.g21, retConf: v } }) },
+                            { key: 'pubConf', label: 'Public-interest Q3 (%)', icon: '⚖️', subtitle: '31 / 50 favourable', value: st.g21?.pubConf, expected: 62, onChange: (v) => patch({ g21: { ...st.g21, pubConf: v } }) },
+                          ]}
+                        />
+                        <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
                           <NumField label="Q3 pooled confidence (%)" value={st.g21?.q3Pooled} placeholder="0.00%" checked={st.g21?.checked} expected={67} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, q3Pooled: v } })} />
                           <NumField label="Q3 highest–lowest gap (pp)" value={st.g21?.gapChange} placeholder="0" checked={st.g21?.checked} expected={16} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, gapChange: v } })} />
                           <NumField label="Pooled change vs Q2 (pp)" value={st.g21?.pooledDelta} placeholder="+10" checked={st.g21?.checked} expected={10} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g21: { ...st.g21, pooledDelta: v } })} />
