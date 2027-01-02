@@ -7,6 +7,7 @@ import DecisionScene3D from './DecisionScene3D';
 import InteractiveBasket3D from './InteractiveBasket3D';
 import CircularSequence from './CircularSequence';
 import StatementMatcher from './StatementMatcher';
+import PulseConfidenceWidget from './PulseConfidenceWidget';
 import {
   ADVOCACY_QUARTERS,
   ADVOCACY_UNITS,
@@ -691,23 +692,12 @@ export default function AdvocacyDecisionGame({
                   </div>
                   <div className="sub">
                     <b>Q2b (3 marks). Calculate the four Q2 panel confidence rates (%), pooled rate (%), and highest–lowest gap (pp).</b>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, margin: '8px 0 10px' }}>
-                      <thead><tr><th style={{ textAlign: 'left', padding: 5 }}>Q2 Panel</th><th style={{ textAlign: 'right', padding: 5 }}>Favourable / 50</th></tr></thead>
-                      <tbody>
-                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Workers</td><td style={{ textAlign: 'right', padding: 5 }}>32</td></tr>
-                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Residents</td><td style={{ textAlign: 'right', padding: 5 }}>21</td></tr>
-                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Retailers</td><td style={{ textAlign: 'right', padding: 5 }}>37</td></tr>
-                        <tr style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: 5 }}>Public-interest participants</td><td style={{ textAlign: 'right', padding: 5 }}>24</td></tr>
-                      </tbody>
-                    </table>
-                    <div style={{ display: 'grid', gap: 8 }}>
-                      <NumField label="Workers (%)" value={st.g2?.workersPct} placeholder="0.00%" checked={st.g2?.checked} expected={64} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, workersPct: v } })} />
-                      <NumField label="Residents (%)" value={st.g2?.residentsPct} placeholder="0.00%" checked={st.g2?.checked} expected={42} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, residentsPct: v } })} />
-                      <NumField label="Retailers (%)" value={st.g2?.retailersPct} placeholder="0.00%" checked={st.g2?.checked} expected={74} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, retailersPct: v } })} />
-                      <NumField label="Public-interest (%)" value={st.g2?.publicPct} placeholder="0.00%" checked={st.g2?.checked} expected={48} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, publicPct: v } })} />
-                      <NumField label="Pooled Q2 confidence rate (%)" value={st.g2?.pooledPct} placeholder="0.00%" checked={st.g2?.checked} expected={57} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, pooledPct: v } })} />
-                      <NumField label="Highest–lowest gap (percentage points)" value={st.g2?.gapPp} placeholder="0" checked={st.g2?.checked} expected={32} tol={0.2} readOnly={readOnly} onChange={(v) => patch({ g2: { ...st.g2, gapPp: v } })} />
-                    </div>
+                    <PulseConfidenceWidget
+                      state={st.g2 || {}}
+                      checked={st.g2?.checked}
+                      readOnly={readOnly}
+                      onChangeField={(field, val) => patch({ g2: { ...st.g2, [field]: val } })}
+                    />
                   </div>
                   <div className="sub">
                     <b>Q2c (3 marks). Select the defensible response and explain how to address unequal voice and maintain/repair acceptance.</b>
